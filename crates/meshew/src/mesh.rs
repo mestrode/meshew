@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 David Meeker
+// SPDX-FileCopyrightText: 2026 mestrode
+
+//! Mesh data structures transliterated from `tangle.cpp`.
+
+#![allow(non_camel_case_types)]
+#![allow(non_snake_case)]
+
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(i32)]
+pub enum TangleStatus {
+    TANGLE_OK = 0,
+    TANGLE_ERR_USAGE = 1,
+    TANGLE_ERR_NO_FILE = 2,
+    TANGLE_ERR_PARSE = 3,
+    TANGLE_ERR_MESH = 4,
+    TANGLE_ERR_OPTION = 5,
+}
+
+pub(crate) const MINANGLE_MAX_VAL: f64 = 33.8;
+
+pub(crate) fn cppMin(a: f64, b: f64) -> f64 {
+    if b < a { b } else { a }
+}
+
+pub(crate) fn cppMax(a: f64, b: f64) -> f64 {
+    if a < b { b } else { a }
+}
+
+/// GCC's x86-64 cvttsd2si result for the C++ floating-to-int casts.
+pub(crate) fn cppIntCast(value: f64) -> i32 {
+    if value.is_nan() || value < -2_147_483_648.0 || value >= 2_147_483_648.0 {
+        i32::MIN
+    } else {
+        value.trunc() as i32
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Options {
+    pub pslg: bool,
+    pub no_poly_out: bool,
+    pub dump_poly: bool,
+    pub jettison: bool,
+    pub quality: bool,
+    pub min_angle: f64,
+    pub edges: bool,
+    pub regions: bool,
+    pub area_limit: bool,
+    pub max_area: f64,
+    pub zero_indexed: bool,
+    pub quiet: bool,
+    pub suppress_iter: bool,
+    pub no_holes: bool,
+    pub no_steiner: bool,
+    pub neighbors: bool,
+    pub stamp: bool,
+    pub clean_pslg: bool,
+    pub clean_tol: f64,
+    pub no_lfs_output: bool,
+    pub reorder: bool,
+    pub first_index: i32,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            pslg: false,
+            no_poly_out: false,
+            dump_poly: false,
+            jettison: false,
+            quality: false,
+            min_angle: 20.0,
+            edges: false,
+            regions: false,
+            area_limit: false,
+            max_area: -1.0,
+            zero_indexed: false,
+            quiet: false,
+            suppress_iter: false,
+            no_holes: false,
+            no_steiner: false,
+            neighbors: false,
+            stamp: false,
+            clean_pslg: false,
+            clean_tol: -1.0,
+            no_lfs_output: false,
+            reorder: false,
+            first_index: 1,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+    pub id: i32,
+    pub marker: i32,
+    pub attribs: Vec<f64>,
+    pub lfs: f64,
+}
+
+impl Default for Point {
+    fn default() -> Self {
+        Self {
+            x: 0.0,
+            y: 0.0,
+            id: 0,
+            marker: 0,
+            attribs: Vec::new(),
+            lfs: -1.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Segment {
+    pub v0: i32,
+    pub v1: i32,
+    pub marker: i32,
+    pub lfs: f64,
+    pub pbc_type: i32,
+    pub no_split: bool,
+    pub pbc_side: i32,
+    pub pbc_partner: i32,
+}
+
+impl Default for Segment {
+    fn default() -> Self {
+        Self {
+            v0: 0,
+            v1: 0,
+            marker: 0,
+            lfs: -1.0,
+            pbc_type: -1,
+            no_split: false,
+            pbc_side: -1,
+            pbc_partner: -1,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hole {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Region {
+    pub x: f64,
+    pub y: f64,
+    pub attrib: f64,
+    pub max_area: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Triangle {
+    pub v: [i32; 3],
+    pub neighbors: [i32; 3],
+    pub region_attrib: f64,
+    pub region_max_area: f64,
+    pub marker: i32,
+    pub generation: i32,
+}
+
+impl Default for Triangle {
+    fn default() -> Self {
+        Self {
+            v: [0; 3],
+            neighbors: [0; 3],
+            region_attrib: 0.0,
+            region_max_area: 0.0,
+            marker: 0,
+            generation: 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PBCNodePair {
+    pub node_a: i32,
+    pub node_b: i32,
+    pub type_: i32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PBCDef {
+    pub marker_a: i32,
+    pub marker_b: i32,
+    pub type_: i32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AGEDef {
+    pub name: String,
+    pub format: i32,
+    pub innerAngle: f64,
+    pub outerAngle: f64,
+    pub ri: f64,
+    pub ro: f64,
+    pub totalArcLength: f64,
+    pub cx: f64,
+    pub cy: f64,
+    pub n: i32,
+    pub innerNodes: Vec<i32>,
+    pub outerNodes: Vec<i32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mesh {
+    pub vertices: Vec<Point>,
+    pub triangles: Vec<Triangle>,
+    pub segments: Vec<Segment>,
+    pub holes: Vec<Hole>,
+    pub regions: Vec<Region>,
+    pub edges: Vec<(i32, i32)>,
+    pub edge_boundary: Vec<u8>,
+    pub pbc_pairs: Vec<PBCNodePair>,
+    pub pbc_twin: BTreeMap<i32, i32>,
+    pub pbc_node_type: BTreeMap<i32, i32>,
+    pub pbc_defs: Vec<PBCDef>,
+    pub age_defs: Vec<AGEDef>,
+}

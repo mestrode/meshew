@@ -1,0 +1,48 @@
+status 0
+nAttribs 0
+nMarkers 0
+option pslg 1
+option no_poly_out 1
+option dump_poly 0
+option jettison 1
+option quality 1
+option edges 1
+option regions 1
+option area_limit 1
+option zero_indexed 1
+option quiet 0
+option suppress_iter 1
+option no_holes 0
+option no_steiner 0
+option neighbors 0
+option stamp 0
+option clean_pslg 1
+option no_lfs_output 1
+option reorder 1
+option min_angle 4040e66666666666
+option max_area bff0000000000000
+option clean_tol bff0000000000000
+option first_index 0
+points 5
+point 0 0 131074 0000000000000000 0000000000000000 3fd0000000000000 0
+point 1 1 65536 3ff0000000000000 0000000000000000 3fd0000000000000 0
+point 2 2 3 0000000000000000 3ff0000000000000 bff0000000000000 0
+point 3 3 0 3fe74254813d25a0 3fd8f7729771a6e0 bff0000000000000 0
+point 4 4 0 3fd8f7729771a6dd 3fe74254813d25a0 bff0000000000000 0
+segments 4
+segment 0 0 1 -131074 3fd0000000000000 -1 0 -1 -1
+segment 1 1 3 -196611 bff0000000000000 -1 0 -1 -1
+segment 2 3 4 -196611 bff0000000000000 -1 0 -1 -1
+segment 3 4 2 -196611 bff0000000000000 -1 0 -1 -1
+holes 1
+hole 0 3fc999999999999a 3fc999999999999a
+regions 1
+region 0 3fe0000000000000 3fe0000000000000 3ff0000000000000 3fc921fb54442d18
+triangles 0
+edges 0
+edge_boundary 0
+pbc_pairs 0
+pbc_twin 0
+pbc_node_type 0
+pbc_defs 0
+age_defs 0

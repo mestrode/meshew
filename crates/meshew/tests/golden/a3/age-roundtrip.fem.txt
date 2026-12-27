@@ -1,0 +1,124 @@
+status 0
+nAttribs 0
+nMarkers 0
+option pslg 1
+option no_poly_out 1
+option dump_poly 0
+option jettison 1
+option quality 1
+option edges 1
+option regions 1
+option area_limit 1
+option zero_indexed 1
+option quiet 0
+option suppress_iter 1
+option no_holes 0
+option no_steiner 0
+option neighbors 0
+option stamp 0
+option clean_pslg 1
+option no_lfs_output 1
+option reorder 1
+option min_angle 4034000000000000
+option max_area bff0000000000000
+option clean_tol bff0000000000000
+option first_index 0
+points 30
+point 0 0 0 3ff0000000000000 0000000000000000 bff0000000000000 0
+point 1 1 0 0000000000000000 3ff0000000000000 bff0000000000000 0
+point 2 2 0 4000000000000000 0000000000000000 bff0000000000000 0
+point 3 3 0 0000000000000000 4000000000000000 bff0000000000000 0
+point 4 4 0 3fefcc7d8c64135e 3fbca9b4332d6f61 bff0000000000000 0
+point 5 5 0 3fef329c0558e968 3fcc7b90e3024582 bff0000000000000 0
+point 6 6 0 3fee344ad05d3f85 3fd5234aca69a9fe bff0000000000000 0
+point 7 7 0 3fecd4bca9cb5c70 3fdbc4c04d71abc1 bff0000000000000 0
+point 8 8 0 3feb185d590d5a43 3fe106682221cd8a bff0000000000000 0
+point 9 9 0 3fe904c37505de4a 3fe3f3a0e28bedd1 bff0000000000000 0
+point 10 10 0 3fe6a09e667f3bcc 3fe6a09e667f3bcc bff0000000000000 0
+point 11 11 0 3fe3f3a0e28bedd1 3fe904c37505de4b bff0000000000000 0
+point 12 12 0 3fe106682221cd8a 3feb185d590d5a45 bff0000000000000 0
+point 13 13 0 3fdbc4c04d71abc1 3fecd4bca9cb5c72 bff0000000000000 0
+point 14 14 0 3fd5234aca69a9fe 3fee344ad05d3f87 bff0000000000000 0
+point 15 15 0 3fcc7b90e3024582 3fef329c0558e96a bff0000000000000 0
+point 16 16 0 3fbca9b4332d6f5f 3fefcc7d8c641361 bff0000000000000 0
+point 17 17 0 3fffcc7d8c64135e 3fcca9b4332d6f61 bff0000000000000 0
+point 18 18 0 3fff329c0558e968 3fdc7b90e3024582 bff0000000000000 0
+point 19 19 0 3ffe344ad05d3f85 3fe5234aca69a9fe bff0000000000000 0
+point 20 20 0 3ffcd4bca9cb5c70 3febc4c04d71abc1 bff0000000000000 0
+point 21 21 0 3ffb185d590d5a43 3ff106682221cd8a bff0000000000000 0
+point 22 22 0 3ff904c37505de4a 3ff3f3a0e28bedd1 bff0000000000000 0
+point 23 23 0 3ff6a09e667f3bcc 3ff6a09e667f3bcc bff0000000000000 0
+point 24 24 0 3ff3f3a0e28bedd1 3ff904c37505de4b bff0000000000000 0
+point 25 25 0 3ff106682221cd8a 3ffb185d590d5a45 bff0000000000000 0
+point 26 26 0 3febc4c04d71abc1 3ffcd4bca9cb5c72 bff0000000000000 0
+point 27 27 0 3fe5234aca69a9fe 3ffe344ad05d3f87 bff0000000000000 0
+point 28 28 0 3fdc7b90e3024582 3fff329c0558e96a bff0000000000000 0
+point 29 29 0 3fcca9b4332d6f5f 3fffcc7d8c641361 bff0000000000000 0
+segments 28
+segment 0 0 4 -2 bff0000000000000 -1 1 -1 -1
+segment 1 4 5 -2 bff0000000000000 -1 1 -1 -1
+segment 2 5 6 -2 bff0000000000000 -1 1 -1 -1
+segment 3 6 7 -2 bff0000000000000 -1 1 -1 -1
+segment 4 7 8 -2 bff0000000000000 -1 1 -1 -1
+segment 5 8 9 -2 bff0000000000000 -1 1 -1 -1
+segment 6 9 10 -2 bff0000000000000 -1 1 -1 -1
+segment 7 10 11 -2 bff0000000000000 -1 1 -1 -1
+segment 8 11 12 -2 bff0000000000000 -1 1 -1 -1
+segment 9 12 13 -2 bff0000000000000 -1 1 -1 -1
+segment 10 13 14 -2 bff0000000000000 -1 1 -1 -1
+segment 11 14 15 -2 bff0000000000000 -1 1 -1 -1
+segment 12 15 16 -2 bff0000000000000 -1 1 -1 -1
+segment 13 16 1 -2 bff0000000000000 -1 1 -1 -1
+segment 14 2 17 -2 bff0000000000000 -1 1 -1 -1
+segment 15 17 18 -2 bff0000000000000 -1 1 -1 -1
+segment 16 18 19 -2 bff0000000000000 -1 1 -1 -1
+segment 17 19 20 -2 bff0000000000000 -1 1 -1 -1
+segment 18 20 21 -2 bff0000000000000 -1 1 -1 -1
+segment 19 21 22 -2 bff0000000000000 -1 1 -1 -1
+segment 20 22 23 -2 bff0000000000000 -1 1 -1 -1
+segment 21 23 24 -2 bff0000000000000 -1 1 -1 -1
+segment 22 24 25 -2 bff0000000000000 -1 1 -1 -1
+segment 23 25 26 -2 bff0000000000000 -1 1 -1 -1
+segment 24 26 27 -2 bff0000000000000 -1 1 -1 -1
+segment 25 27 28 -2 bff0000000000000 -1 1 -1 -1
+segment 26 28 29 -2 bff0000000000000 -1 1 -1 -1
+segment 27 29 3 -2 bff0000000000000 -1 1 -1 -1
+holes 0
+regions 0
+triangles 0
+edges 0
+edge_boundary 0
+pbc_pairs 0
+pbc_twin 0
+pbc_node_type 0
+pbc_defs 0
+age_defs 1
+age 0 676170 0 0000000000000000 0000000000000000 3ff0000000000001 4000000000000001 4056800000000000 bcb0000000000000 bcb0000000000000 14 14 14
+age_inner 0 0 0
+age_inner 0 1 4
+age_inner 0 2 5
+age_inner 0 3 6
+age_inner 0 4 7
+age_inner 0 5 8
+age_inner 0 6 9
+age_inner 0 7 10
+age_inner 0 8 11
+age_inner 0 9 12
+age_inner 0 10 13
+age_inner 0 11 14
+age_inner 0 12 15
+age_inner 0 13 16
+age_outer 0 0 2
+age_outer 0 1 17
+age_outer 0 2 18
+age_outer 0 3 19
+age_outer 0 4 20
+age_outer 0 5 21
+age_outer 0 6 22
+age_outer 0 7 23
+age_outer 0 8 24
+age_outer 0 9 25
+age_outer 0 10 26
+age_outer 0 11 27
+age_outer 0 12 28
+age_outer 0 13 29

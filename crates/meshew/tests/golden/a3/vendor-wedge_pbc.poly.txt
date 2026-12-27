@@ -1,0 +1,63 @@
+status 0
+nAttribs 0
+nMarkers 0
+option pslg 1
+option no_poly_out 0
+option dump_poly 0
+option jettison 0
+option quality 0
+option edges 0
+option regions 0
+option area_limit 0
+option zero_indexed 0
+option quiet 0
+option suppress_iter 0
+option no_holes 0
+option no_steiner 0
+option neighbors 0
+option stamp 0
+option clean_pslg 0
+option no_lfs_output 0
+option reorder 0
+option min_angle 4034000000000000
+option max_area bff0000000000000
+option clean_tol bff0000000000000
+option first_index 1
+points 12
+point 0 1 10 3ff0000000000000 0000000000000000 bff0000000000000 0
+point 1 2 10 4008000000000000 0000000000000000 bff0000000000000 0
+point 2 3 11 3fe6a09e65dc27df 3fe6a09e65dc27df bff0000000000000 0
+point 3 4 11 4000f876cc651de7 4000f876cc651de7 bff0000000000000 0
+point 4 4 0 4007b45b6f045241 3fde09111afbb0b5 bff0000000000000 0
+point 5 5 0 4006d34a8e36f60f 3fedaa66d23416dc bff0000000000000 0
+point 6 6 0 4005625815988427 3ff5caa29ff79bfd bff0000000000000 0
+point 7 7 0 40036a99b447c21c 3ffc36b485fa9bb1 bff0000000000000 0
+point 8 8 0 3fef9b249405c301 3fc4060b675275ce bff0000000000000 0
+point 9 9 0 3fee6f0e12f3f2bf 3fd3c6ef36cd6492 bff0000000000000 0
+point 10 10 0 3fec83201ccb5ade 3fdd0e2e2a9f7aa7 bff0000000000000 0
+point 11 11 0 3fe9e3779b0a5824 3fe2cf2303fc67cc bff0000000000000 0
+segments 12
+segment 0 0 1 10 bff0000000000000 0 0 0 -1
+segment 1 2 3 11 bff0000000000000 0 0 1 -1
+segment 2 1 4 0 bff0000000000000 -1 0 -1 -1
+segment 3 4 5 0 bff0000000000000 -1 0 -1 -1
+segment 4 5 6 0 bff0000000000000 -1 0 -1 -1
+segment 5 6 7 0 bff0000000000000 -1 0 -1 -1
+segment 6 7 3 0 bff0000000000000 -1 0 -1 -1
+segment 7 0 8 0 bff0000000000000 -1 0 -1 -1
+segment 8 8 9 0 bff0000000000000 -1 0 -1 -1
+segment 9 9 10 0 bff0000000000000 -1 0 -1 -1
+segment 10 10 11 0 bff0000000000000 -1 0 -1 -1
+segment 11 11 2 0 bff0000000000000 -1 0 -1 -1
+holes 0
+regions 1
+region 0 3ff8000000000000 3fd3333333333333 3ff0000000000000 3fb999999999999a
+triangles 0
+edges 0
+edge_boundary 0
+pbc_pairs 0
+pbc_twin 0
+pbc_node_type 0
+pbc_defs 1
+pbc_def 0 10 11 0
+age_defs 0

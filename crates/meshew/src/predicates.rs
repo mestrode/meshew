@@ -8,18 +8,7 @@
 #![allow(non_snake_case)]
 
 use crate::float256_impl::float256;
-
-/// Point data members used by the tangle geometry pipeline.
-#[derive(Clone, Debug)]
-pub struct Point {
-    pub x: f64,
-    pub y: f64,
-    pub id: i32,
-    pub marker: i32,
-    pub attribs: Vec<f64>,
-    /// Local feature size constraint; -1.0 means none.
-    pub lfs: f64,
-}
+use crate::mesh::Point;
 
 // Match std::max(initializer_list), including its NaN comparison behavior.
 fn max_abs(values: &[f64]) -> f64 {
