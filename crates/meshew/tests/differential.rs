@@ -18,8 +18,10 @@ fn live_cpp_oracle_matches_golden_and_rust() {
     fs::create_dir_all(&work).expect("create differential work directory");
     let binary = work.join("pred_test");
 
+    // Disable host-specific FMA contraction so the oracle keeps C++ operation order.
     let compile = Command::new("g++")
         .arg("-O3")
+        .arg("-ffp-contract=off")
         .arg("-std=c++17")
         .arg("-static")
         .arg("-I")
