@@ -1,0 +1,13 @@
+[MinAngle] = 40
+[NumPoints] = 3
+0 0 1 0 0.5
+1 0 0 0 0
+0 1 2 0
+[NumSegments] = 1
+0 1 0.25 1 0 0
+[NumArcSegments] = 1
+1 2 30 10 2 0 0
+[NumHoles] = 1
+0.2 0.2
+[NumBlockLabels] = 1
+0.5 0.5 0 0.5 0 0 0 1 0

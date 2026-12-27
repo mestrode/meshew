@@ -1,0 +1,15 @@
+[BdryProps] = 1
+<BdryName> = "gap"
+<BdryType> = 6
+<InnerAngle> = 0
+<OuterAngle> = 0
+<EndBdry>
+[NumPoints] = 4
+1 0 0 0
+0.6427876096865394 0.766044443118978 0 0
+2 0 0 0
+1.2855752193730787 1.532088886237956 0 0
+[NumSegments] = 0
+[NumArcSegments] = 2
+0 1 50 5.7 1 0 0
+2 3 50 5.7 1 0 0

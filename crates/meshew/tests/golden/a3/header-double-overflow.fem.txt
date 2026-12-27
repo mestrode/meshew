@@ -1,0 +1,37 @@
+status 0
+nAttribs 0
+nMarkers 0
+option pslg 1
+option no_poly_out 1
+option dump_poly 0
+option jettison 1
+option quality 1
+option edges 1
+option regions 1
+option area_limit 1
+option zero_indexed 1
+option quiet 0
+option suppress_iter 1
+option no_holes 0
+option no_steiner 0
+option neighbors 0
+option stamp 0
+option clean_pslg 1
+option no_lfs_output 1
+option reorder 1
+option min_angle 4040e66666666666
+option max_area bff0000000000000
+option clean_tol bff0000000000000
+option first_index 0
+points 0
+segments 0
+holes 0
+regions 0
+triangles 0
+edges 0
+edge_boundary 0
+pbc_pairs 0
+pbc_twin 0
+pbc_node_type 0
+pbc_defs 0
+age_defs 0
