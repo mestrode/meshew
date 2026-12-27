@@ -1,0 +1,71 @@
+status 0
+eps 3df36fd255a2213c
+nAttribs 0
+nMarkers 0
+option pslg 1
+option no_poly_out 0
+option dump_poly 0
+option jettison 1
+option quality 0
+option edges 1
+option regions 0
+option area_limit 0
+option zero_indexed 0
+option quiet 1
+option suppress_iter 0
+option no_holes 0
+option no_steiner 0
+option neighbors 0
+option stamp 0
+option clean_pslg 0
+option no_lfs_output 0
+option reorder 1
+option min_angle 4034000000000000
+option max_area bff0000000000000
+option clean_tol bff0000000000000
+option first_index 1
+points 5
+point 0 3 1 4000000000000000 4000000000000000 bff0000000000000 0
+point 1 4 0 3ff0000000000000 3ff0000000000000 bff0000000000000 0
+point 2 4 1 0000000000000000 4000000000000000 bff0000000000000 0
+point 3 2 1 4000000000000000 0000000000000000 bff0000000000000 0
+point 4 1 1 0000000000000000 0000000000000000 bff0000000000000 0
+segments 8
+segment 0 4 3 1 bff0000000000000 -1 0 -1 -1
+segment 1 3 0 1 bff0000000000000 -1 0 -1 -1
+segment 2 0 2 1 bff0000000000000 -1 0 -1 -1
+segment 3 2 4 1 bff0000000000000 -1 0 -1 -1
+segment 4 4 1 2 bff0000000000000 -1 0 -1 -1
+segment 5 3 1 2 bff0000000000000 -1 0 -1 -1
+segment 6 1 0 2 bff0000000000000 -1 0 -1 -1
+segment 7 1 2 2 bff0000000000000 -1 0 -1 -1
+holes 0
+regions 0
+triangles 4
+triangle 0 2 1 0 1 2 -1 0000000000000000 bff0000000000000 0 0
+triangle 1 1 3 0 0 -1 3 0000000000000000 bff0000000000000 0 0
+triangle 2 2 4 1 -1 0 3 0000000000000000 bff0000000000000 0 0
+triangle 3 1 4 3 1 -1 2 0000000000000000 bff0000000000000 0 0
+edges 8
+edge 0 1 4
+edge 1 4 3
+edge 2 3 1
+edge 3 2 4
+edge 4 1 2
+edge 5 3 0
+edge 6 0 1
+edge 7 0 2
+edge_boundary 8
+edge_boundary 0 0
+edge_boundary 1 1
+edge_boundary 2 0
+edge_boundary 3 1
+edge_boundary 4 0
+edge_boundary 5 1
+edge_boundary 6 0
+edge_boundary 7 1
+pbc_pairs 0
+pbc_twin 0
+pbc_node_type 0
+pbc_defs 0
+age_defs 0
