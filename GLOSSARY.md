@@ -23,3 +23,11 @@ _Avoid_: golden master, reference implementation
 **Corpus**:
 The fixed set of input fixtures (.poly/.fem/.feh/.fee, negative/refusal cases, the option-set matrix) that every slice and rung must reproduce byte-identically.
 _Avoid_: test suite (too general), benchmark set
+
+**Compat surface**:
+The three ways host code reaches the mesher: the tangle-compatible CLI, the C ABI mirroring tangle_c.h, and the C++ tangle_mesh_fem shim. Upstream symbol and type names live in this layer only.
+_Avoid_: API, interface layer
+
+**Shim**:
+The C++ tangle_mesh_fem reconstruction over the C ABI that lets femm-qt compile unmodified against the Rust port. It reconstructs data, never meshing semantics.
+_Avoid_: wrapper, binding
