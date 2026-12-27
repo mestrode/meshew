@@ -12,6 +12,30 @@ _Avoid_: translation, porting (too general)
 One step of the fixed idiomatization ladder that follows stage 0 (error flow, module boundaries, types/ownership, naming). One rung is one PR and lands only when the corpus stays byte-identical.
 _Avoid_: phase, sprint
 
+**Parity case**:
+One manifest-declared oracle and candidate invocation with identical fixture bytes and options, gated on exit status and the complete output manifest.
+_Avoid_: test case (too general)
+
+**Option-set matrix**:
+The risk-based selection of fixture and switch combinations covering every parsed switch and the R1-R16 divergence interactions. It is not a full cross-product.
+_Avoid_: test matrix, coverage grid
+
+**Output manifest**:
+The complete sorted set of relative output filenames and their bytes produced by one parity case. Missing, unexpected, and renamed files are divergences.
+_Avoid_: golden files, expected outputs
+
+**Generated fixture**:
+A deterministic input produced at parity time by a pinned upstream generator and verified against its manifest SHA-256.
+_Avoid_: golden fixture
+
+**Synthetic fixture**:
+A meshew-owned input or derived replacement created to exercise a documented divergence risk, with provenance and an R-number mapping. It is not an exact upstream artifact unless separately sourced.
+_Avoid_: fake fixture, upstream fixture
+
+**Legacy fixture**:
+An exact historical battery input tracked outside the active corpus until its provenance and bytes are sourced.
+_Avoid_: missing test, optional fixture
+
 **Byte identity**:
 The property that meshew's output files (.node/.ele/.edge/.neigh/.poly/.pbc), exit codes and refusal behavior match the oracle exactly on every corpus fixture. Permanent and serial.
 _Avoid_: numerical equivalence, approximate match
