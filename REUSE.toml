@@ -27,10 +27,18 @@ path = [
   "GLOSSARY.md",
   "REUSE.toml",
   "crates/meshew/**",
+  "crates/meshew-cli/**",
   "docs/**",
   "rust-toolchain.toml",
+  "tests/parity/**",
 ]
 SPDX-FileCopyrightText = "2026 mestrode"
+SPDX-License-Identifier = "MIT"
+
+# Exact FEMM fixtures retain their upstream copyright and MIT license.
+[[annotations]]
+path = "tests/parity/fixtures/femm-qt/**"
+SPDX-FileCopyrightText = "2026 David Meeker and contributors"
 SPDX-License-Identifier = "MIT"
 
 # Root license file (MIT, standard GitHub location).

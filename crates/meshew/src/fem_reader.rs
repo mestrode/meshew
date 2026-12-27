@@ -16,7 +16,7 @@
     clippy::needless_range_loop
 )]
 
-use crate::file_io::openWithRetry;
+use crate::file_io::{OpenMode, openWithRetry};
 use crate::mesh::{
     AGEDef, Hole, MINANGLE_MAX_VAL, Options, Point, Region, Segment, cppIntCast, cppMax, cppMin,
 };
@@ -309,7 +309,7 @@ pub fn readFemFile(
     opts: &mut Options,
     ageDefs: &mut Vec<AGEDef>,
 ) -> bool {
-    let Some(mut file) = openWithRetry(filename, true) else {
+    let Some(mut file) = openWithRetry(filename, OpenMode::Input, true) else {
         eprintln!("Cannot open {filename}");
         return false;
     };

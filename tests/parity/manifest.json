@@ -1,0 +1,4543 @@
+{
+  "version": 1,
+  "description": "Active A5 CLI byte-parity corpus. All repository artifacts are English.",
+  "oracle": {
+    "source_dir": "vendor/tangle",
+    "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+    "build_command": [
+      "g++",
+      "-O3",
+      "-std=c++17",
+      "-static",
+      "-o",
+      "tangle",
+      "tangle.cpp",
+      "float256.cpp",
+      "-lm"
+    ],
+    "fp_contract": "GCC upstream default (fast); no -ffp-contract=off",
+    "locale": "C",
+    "mxcsr": "Initial x86-64 Default 0x1f80 per ADR 0005; no nondefault-MXCSR CLI guarantee."
+  },
+  "candidate": {
+    "package": "meshew-cli",
+    "binary": "meshew",
+    "build_command": [
+      "cargo",
+      "build",
+      "--release",
+      "-p",
+      "meshew-cli"
+    ],
+    "rustflags": [
+      "-C",
+      "target-cpu=x86-64"
+    ],
+    "fast_math": false,
+    "target_cpu_native": false
+  },
+  "required_switches": [
+    "p",
+    "P",
+    "g",
+    "j",
+    "q",
+    "e",
+    "A",
+    "a",
+    "z",
+    "Q",
+    "I",
+    "O",
+    "Y",
+    "n",
+    "x",
+    "R",
+    "C"
+  ],
+  "fixtures": [
+    {
+      "id": "upstream:myExample.poly",
+      "path": "vendor/tangle/myExample.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "myExample.poly",
+        "license": "MIT"
+      },
+      "sha256": "1f13390a139a44c3028a2c377276c0bb7b86738b90bab2d5ebefb4709a2cdd26",
+      "active": true
+    },
+    {
+      "id": "upstream:rmb.poly",
+      "path": "vendor/tangle/rmb.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "rmb.poly",
+        "license": "MIT"
+      },
+      "sha256": "5eaf4209366b6e18196ddea2985ea6c735579cbf0eaf7ada8426a40fab4c20a4",
+      "active": true
+    },
+    {
+      "id": "upstream:motor1.poly",
+      "path": "vendor/tangle/motor1.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "motor1.poly",
+        "license": "MIT"
+      },
+      "sha256": "d963c3c66e69b9ded9a96450d400294972b61cc91293a254fdaf3505fb6fa7a6",
+      "active": true
+    },
+    {
+      "id": "upstream:motor2.poly",
+      "path": "vendor/tangle/motor2.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "motor2.poly",
+        "license": "MIT"
+      },
+      "sha256": "275cc5b941198d95384a503c29f23643f8ad62b656de8582f9277323ecb19302",
+      "active": true
+    },
+    {
+      "id": "upstream:roters1b.poly",
+      "path": "vendor/tangle/roters1b.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "roters1b.poly",
+        "license": "MIT"
+      },
+      "sha256": "4d1e15ee31d26e417645623a0ab2eb295fdfd9fd9b923e2a04663d5644d93712",
+      "active": true
+    },
+    {
+      "id": "upstream:CircleOnBoundary.poly",
+      "path": "vendor/tangle/CircleOnBoundary.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "CircleOnBoundary.poly",
+        "license": "MIT"
+      },
+      "sha256": "72cf496840bfda88e64957b6bda200b3f61feb73b8d0802d4fd5910496473149",
+      "active": true
+    },
+    {
+      "id": "upstream:bubbles.poly",
+      "path": "vendor/tangle/bubbles.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "bubbles.poly",
+        "license": "MIT"
+      },
+      "sha256": "016da8073e4dde22ffe93d23cef7f063c0c4781c6cb54d7de3bec1b90d713947",
+      "active": true
+    },
+    {
+      "id": "upstream:dslim1.poly",
+      "path": "vendor/tangle/dslim1.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "dslim1.poly",
+        "license": "MIT"
+      },
+      "sha256": "deac91c233b5b73e1fd4229e61d557935d8ff6cd80aad296d5a53eb2e24b9481",
+      "active": true
+    },
+    {
+      "id": "upstream:bigGrid2.poly",
+      "path": "vendor/tangle/bigGrid2.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "bigGrid2.poly",
+        "license": "MIT"
+      },
+      "sha256": "8e4c3683552bcc7ad69d12f10ca62d3aee99d4774dc446e50d60903d866bfac3",
+      "active": true
+    },
+    {
+      "id": "upstream:grid2.poly",
+      "path": "vendor/tangle/grid2.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "grid2.poly",
+        "license": "MIT"
+      },
+      "sha256": "395ee48c14b479786741301d56d4e68fd48bd819d3fb68a5596ccba0b94d18ea",
+      "active": true
+    },
+    {
+      "id": "upstream:grid3.poly",
+      "path": "vendor/tangle/grid3.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "grid3.poly",
+        "license": "MIT"
+      },
+      "sha256": "ba7203014487f78457b97f2cecdd7c6bd8f51a90b95bdd5134749b70ee18b83b",
+      "active": true
+    },
+    {
+      "id": "upstream:grid4.poly",
+      "path": "vendor/tangle/grid4.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "grid4.poly",
+        "license": "MIT"
+      },
+      "sha256": "027a540649fe270b1580aed9f37d505c1672bc7d9b4d07b3ca52507e0f02cbbb",
+      "active": true
+    },
+    {
+      "id": "upstream:lrk.poly",
+      "path": "vendor/tangle/lrk.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "lrk.poly",
+        "license": "MIT"
+      },
+      "sha256": "9e10be4ebc65c3698e058cba140b4eac93e9dae359a7a1f9edd37759fbc0c6ee",
+      "active": true
+    },
+    {
+      "id": "upstream:two_circles.poly",
+      "path": "vendor/tangle/two_circles.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "two_circles.poly",
+        "license": "MIT"
+      },
+      "sha256": "1ddb9db3c02e56044a7eac15777b2e7584303c89f7862706bdfd9fcfdd5f809f",
+      "active": true
+    },
+    {
+      "id": "upstream:wedge_pbc.poly",
+      "path": "vendor/tangle/wedge_pbc.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "wedge_pbc.poly",
+        "license": "MIT"
+      },
+      "sha256": "a146887b529b730d94111348dbda080dbf3e8eefa6d39e30935659ca00240ca2",
+      "active": true
+    },
+    {
+      "id": "upstream:nearline.poly",
+      "path": "vendor/tangle/nearline.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "nearline.poly",
+        "license": "MIT"
+      },
+      "sha256": "cd4084c02501ac2e5535e49f687f60cc26e20efbe5a7f8bc5b21ea85e7063654",
+      "active": true
+    },
+    {
+      "id": "upstream:kelvin_half.poly",
+      "path": "vendor/tangle/kelvin_half.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "kelvin_half.poly",
+        "license": "MIT"
+      },
+      "sha256": "3daaffa03b35f0526d5bec6dd7d086d10d103850484a879a0281adba4597d4a0",
+      "active": true
+    },
+    {
+      "id": "upstream:kelvin_touch.poly",
+      "path": "vendor/tangle/kelvin_touch.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "kelvin_touch.poly",
+        "license": "MIT"
+      },
+      "sha256": "ce8e55d908e3fd339f9b1de4dfb888fecbcddeea0e5ceebb08d9f54726f79aa1",
+      "active": true
+    },
+    {
+      "id": "upstream:corridor_spur.poly",
+      "path": "vendor/tangle/corridor_spur.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "corridor_spur.poly",
+        "license": "MIT"
+      },
+      "sha256": "8ce2279c5e640679364bf578d6935eb03ee1187d0aec1810f9a62f85fc9ce4ba",
+      "active": true
+    },
+    {
+      "id": "upstream:heat_rad.feh",
+      "path": "vendor/tangle/heat_rad.feh",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "heat_rad.feh",
+        "license": "MIT"
+      },
+      "sha256": "8102fbf625ec1173ad19160b08fa41dadd870d1def796c220c2d0cf60bd97305",
+      "active": true
+    },
+    {
+      "id": "upstream:heat_per.feh",
+      "path": "vendor/tangle/heat_per.feh",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "heat_per.feh",
+        "license": "MIT"
+      },
+      "sha256": "a3ee8e1f04ca7a190bf563ffc6360c76ec46b8ad543bec1de11565f61f8994e0",
+      "active": true
+    },
+    {
+      "id": "upstream:heat_anti.feh",
+      "path": "vendor/tangle/heat_anti.feh",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "heat_anti.feh",
+        "license": "MIT"
+      },
+      "sha256": "8867b493a4d8419f65f5cbe16e68b6d74c69c32610ca67459a57324dfea4dccd",
+      "active": true
+    },
+    {
+      "id": "upstream:strips.fee",
+      "path": "vendor/tangle/strips.fee",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "strips.fee",
+        "license": "MIT"
+      },
+      "sha256": "10d3f501dbd3ffe8f50c259a1a2a0decdb5b462e4194a8192c302cb50cd425ce",
+      "active": true
+    },
+    {
+      "id": "upstream:seg_in_hole.poly",
+      "path": "vendor/tangle/seg_in_hole.poly",
+      "group": "upstream",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "seg_in_hole.poly",
+        "license": "MIT"
+      },
+      "sha256": "bacafeec0571f1f5eddc4ffa96d99f97ea3474af5c32f5749d3533c79ea8b2ca",
+      "active": true
+    },
+    {
+      "id": "negative:upstream/pbc_mismatch.poly",
+      "path": "vendor/tangle/pbc_mismatch.poly",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "pbc_mismatch.poly",
+        "license": "MIT",
+        "negative_fixture": true
+      },
+      "sha256": "fca9ee736af90ac7f9ac7361211f2e057490ea0a0f5c415d5fe2484be14354f0",
+      "active": true
+    },
+    {
+      "id": "negative:upstream/badseg_idx.poly",
+      "path": "vendor/tangle/badseg_idx.poly",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "badseg_idx.poly",
+        "license": "MIT",
+        "negative_fixture": true
+      },
+      "sha256": "dc258d73ddddb15baba5fdd5e302956f78bacbe0a72d3a144951b6726edd77b6",
+      "active": true
+    },
+    {
+      "id": "negative:upstream/badarc_idx.poly",
+      "path": "vendor/tangle/badarc_idx.poly",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "upstream",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "original_path": "badarc_idx.poly",
+        "license": "MIT",
+        "negative_fixture": true
+      },
+      "sha256": "91e57e1f45337a459af2c18a7a33707336f85bb120b0cc27232c3b5fff5d7363",
+      "active": true
+    },
+    {
+      "id": "femm-qt:testing/age_sector.fem",
+      "path": "tests/parity/fixtures/femm-qt/testing/age_sector.fem",
+      "group": "femm-qt",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "testing/age_sector.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e"
+      },
+      "sha256": "55748fc09e8940f88c526f2ec7598a159acefb60a8af1620a387c1e9618717ce",
+      "active": true
+    },
+    {
+      "id": "femm-qt:testing/age_twocopy.fem",
+      "path": "tests/parity/fixtures/femm-qt/testing/age_twocopy.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "testing/age_twocopy.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e",
+        "negative_fixture": true
+      },
+      "sha256": "72617fbdceb52ca541b93e835a6bb2cdbd349cacbc4d4b285e3947b20bc51128",
+      "active": true
+    },
+    {
+      "id": "femm-qt:testing/age_span100.fem",
+      "path": "tests/parity/fixtures/femm-qt/testing/age_span100.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "testing/age_span100.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e",
+        "negative_fixture": true
+      },
+      "sha256": "3276acd8f405852bdc9739721caf7732cb074f761d40979ac8f51536be9c7011",
+      "active": true
+    },
+    {
+      "id": "femm-qt:testing/pbc_foursegs.fem",
+      "path": "tests/parity/fixtures/femm-qt/testing/pbc_foursegs.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "testing/pbc_foursegs.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e",
+        "negative_fixture": true
+      },
+      "sha256": "0c6ef8e72409aa2c7237db6360296fd5fecc0d77ce14089858901955183d8b1c",
+      "active": true
+    },
+    {
+      "id": "femm-qt:testing/pbc_oneseg.fem",
+      "path": "tests/parity/fixtures/femm-qt/testing/pbc_oneseg.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "testing/pbc_oneseg.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e",
+        "negative_fixture": true
+      },
+      "sha256": "de5b70afd4d9a570bd4a48b24e464741b9dc5eb63a0eaf8267e957e2366c3b97",
+      "active": true
+    },
+    {
+      "id": "femm-qt:testing/kelvin_arcround.fem",
+      "path": "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+      "group": "femm-qt",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "testing/kelvin_arcround.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e"
+      },
+      "sha256": "f51a611cfdb136d4f3601c08a0e2e5cb8d88cdb57135e44411a36015133d012c",
+      "active": true
+    },
+    {
+      "id": "femm-qt:testing/kelvin_touch.fem",
+      "path": "tests/parity/fixtures/femm-qt/testing/kelvin_touch.fem",
+      "group": "femm-qt",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "testing/kelvin_touch.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e"
+      },
+      "sha256": "8dc3d306fb3fda5bc76b0baabb14cc9c23921ee21777ac12eb7ec6cceb084a69",
+      "active": true
+    },
+    {
+      "id": "femm-qt:examples/lrk.fem",
+      "path": "tests/parity/fixtures/femm-qt/examples/lrk.fem",
+      "group": "femm-qt",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "examples/lrk.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e"
+      },
+      "sha256": "8e828948e2893e88cc5f13c413157f9f6e924885409eda62891a6434a2a5af4d",
+      "active": true
+    },
+    {
+      "id": "femm-qt:examples/roters1b.fem",
+      "path": "tests/parity/fixtures/femm-qt/examples/roters1b.fem",
+      "group": "femm-qt",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "examples/roters1b.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e"
+      },
+      "sha256": "9ce382c2c590fccc3e80f5fc45fb069d499c6f05ad3e278f5573d71b09474021",
+      "active": true
+    },
+    {
+      "id": "femm-qt:examples/my_SPM_motor_AGB.fem",
+      "path": "tests/parity/fixtures/femm-qt/examples/my_SPM_motor_AGB.fem",
+      "group": "femm-qt",
+      "provenance": {
+        "origin_group": "femm-qt",
+        "source": "https://github.com/dcm3c/femm-qt",
+        "commit": "7314bf9077b65bee1932a04d924cc545c377f754",
+        "original_path": "examples/my_SPM_motor_AGB.fem",
+        "license": "MIT",
+        "license_file": "tests/parity/fixtures/femm-qt/LICENSE-MIT",
+        "license_sha256": "7282de29815adde5d613ca6fcef01ea640e73bfffb82d332f853d65d6c4fe97e"
+      },
+      "sha256": "f94f01e1733861916e27f04c428f417a4d2ae0c629e038d3694162bd17336ccb",
+      "active": true
+    },
+    {
+      "id": "generated:age_sector.fem",
+      "path": "age_sector.fem",
+      "group": "generated",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only."
+      },
+      "sha256": "2e0dbfa5ee68e8f7c9424ba63cb17d51c504f3f92232c903de05ba62776e70ce",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_age_fixtures.py",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "2e0dbfa5ee68e8f7c9424ba63cb17d51c504f3f92232c903de05ba62776e70ce",
+      "active": true
+    },
+    {
+      "id": "negative:generated:age_twocopy.fem",
+      "path": "age_twocopy.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only.",
+        "negative_fixture": true
+      },
+      "sha256": "e21a8973d8c4c60a1ac8eb4ec50faae436690f08ac57dad40c7b9f1c54219418",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_age_fixtures.py",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "e21a8973d8c4c60a1ac8eb4ec50faae436690f08ac57dad40c7b9f1c54219418",
+      "active": true
+    },
+    {
+      "id": "negative:generated:age_span100.fem",
+      "path": "age_span100.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only.",
+        "negative_fixture": true
+      },
+      "sha256": "8b5c41a71bd26f975c124a591533b9d48eb55e3c1b9384dc8765a9ddeded4d56",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_age_fixtures.py",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "8b5c41a71bd26f975c124a591533b9d48eb55e3c1b9384dc8765a9ddeded4d56",
+      "active": true
+    },
+    {
+      "id": "negative:generated:pbc_foursegs.fem",
+      "path": "pbc_foursegs.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only.",
+        "negative_fixture": true
+      },
+      "sha256": "1226e6dcd15fc48653baafdca05d84a597a0f4e727d716a024c64a7598d00777",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_age_fixtures.py",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "1226e6dcd15fc48653baafdca05d84a597a0f4e727d716a024c64a7598d00777",
+      "active": true
+    },
+    {
+      "id": "negative:generated:pbc_oneseg.fem",
+      "path": "pbc_oneseg.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only.",
+        "negative_fixture": true
+      },
+      "sha256": "cb5713c712519a066a9a72b2c8b6365be81e3d91f55bd1a06bd7da55068029c0",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_age_fixtures.py",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "cb5713c712519a066a9a72b2c8b6365be81e3d91f55bd1a06bd7da55068029c0",
+      "active": true
+    },
+    {
+      "id": "generated:age_stray.fem",
+      "path": "age_stray.fem",
+      "group": "generated",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only.",
+        "risks": [
+          "R4(d)",
+          "AGE renumbering"
+        ]
+      },
+      "sha256": "daf18f9c6fbbd3ae342c3b95cbbd0aeece9bd46249d62423e5da41d8a9174b7d",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_age_stray.py",
+        "{generated_dir}/age_sector.fem",
+        "{generated_dir}/age_stray.fem"
+      ],
+      "expected_generated_output_sha256": "daf18f9c6fbbd3ae342c3b95cbbd0aeece9bd46249d62423e5da41d8a9174b7d",
+      "active": true
+    },
+    {
+      "id": "generated:kelvin_half.poly",
+      "path": "kelvin_half.poly",
+      "group": "generated",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only."
+      },
+      "sha256": "3daaffa03b35f0526d5bec6dd7d086d10d103850484a879a0281adba4597d4a0",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_kelvin_poly.py",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "3daaffa03b35f0526d5bec6dd7d086d10d103850484a879a0281adba4597d4a0",
+      "active": true
+    },
+    {
+      "id": "generated:kelvin_touch.poly",
+      "path": "kelvin_touch.poly",
+      "group": "generated",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only."
+      },
+      "sha256": "ce8e55d908e3fd339f9b1de4dfb888fecbcddeea0e5ceebb08d9f54726f79aa1",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_kelvin_poly.py",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "ce8e55d908e3fd339f9b1de4dfb888fecbcddeea0e5ceebb08d9f54726f79aa1",
+      "active": true
+    },
+    {
+      "id": "generated:thin_gap_1um.fem",
+      "path": "thin_gap_1um.fem",
+      "group": "generated",
+      "provenance": {
+        "origin_group": "generated",
+        "source": "https://github.com/dcm3c/tangle",
+        "commit": "8d6adc341347e023d6cc20e7418e4e98d1ca1da2",
+        "license": "MIT",
+        "note": "Generated at parity time by the pinned upstream script; vendor/ is read-only.",
+        "risks": [
+          "R8",
+          "R9"
+        ]
+      },
+      "sha256": "ed01bbc57b3bda73989ce63ec575a25ad1877fb3b728677a8ce0f0c41e86f3c3",
+      "generator_command": [
+        "python3",
+        "vendor/tangle/make_thin_gap.py",
+        "0.001",
+        "{generated_dir}/thin_gap_1um.fem"
+      ],
+      "expected_generated_output_sha256": "ed01bbc57b3bda73989ce63ec575a25ad1877fb3b728677a8ce0f0c41e86f3c3",
+      "active": true
+    },
+    {
+      "id": "synthetic:kelvin_half.fem",
+      "path": "kelvin_half.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "kelvin_half.fem",
+        "risks": [
+          "R4(d)",
+          "R9",
+          "R11"
+        ],
+        "note": "Synthetic derivative; not the missing exact legacy file tracked in issue #14."
+      },
+      "sha256": "e813e7014f5a0f1ef101732be1d8cb5f5654524de28a04a15a234df744acfd1d",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_synthetics.py",
+        "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "e813e7014f5a0f1ef101732be1d8cb5f5654524de28a04a15a234df744acfd1d",
+      "active": true
+    },
+    {
+      "id": "synthetic:kelvin_half_auxfirst.fem",
+      "path": "kelvin_half_auxfirst.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "kelvin_half_auxfirst.fem",
+        "risks": [
+          "R4(d)",
+          "R9",
+          "R11"
+        ],
+        "note": "Synthetic derivative; not the missing exact legacy file tracked in issue #14."
+      },
+      "sha256": "05643480506c1473a0d5c020d2834ebeb9077daa20a11a3d6b01da5ab08bb2de",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_synthetics.py",
+        "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "05643480506c1473a0d5c020d2834ebeb9077daa20a11a3d6b01da5ab08bb2de",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic:malformed.poly",
+      "path": "malformed.poly",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "malformed.poly",
+        "negative_fixture": true,
+        "risks": [
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "312838e8cf84a3faed915d03a1ae3ca7dc00e4dab7344c294cb9d3c1bd63d5e1",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_synthetics.py",
+        "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "312838e8cf84a3faed915d03a1ae3ca7dc00e4dab7344c294cb9d3c1bd63d5e1",
+      "active": true
+    },
+    {
+      "id": "synthetic:strtod-grammar.fem",
+      "path": "strtod-grammar.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "strtod-grammar.fem",
+        "risks": [
+          "R3"
+        ]
+      },
+      "sha256": "bbf08c2e6632b3a3912dab49c84bbe58af6e25f35d8b166fe428ce902f000b8d",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_synthetics.py",
+        "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "bbf08c2e6632b3a3912dab49c84bbe58af6e25f35d8b166fe428ce902f000b8d",
+      "active": true
+    },
+    {
+      "id": "synthetic:strtod-special.fem",
+      "path": "strtod-special.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "strtod-special.fem",
+        "risks": [
+          "R3"
+        ]
+      },
+      "sha256": "72457eb0887d0e6b4b91efdd84a922d91c7b19ef81b66ce2b65345e325864d80",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_synthetics.py",
+        "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "72457eb0887d0e6b4b91efdd84a922d91c7b19ef81b66ce2b65345e325864d80",
+      "active": true
+    },
+    {
+      "id": "synthetic:companion-square.node",
+      "path": "companion-square.node",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "companion-square.node",
+        "risks": [
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "a2f46d80b6e4584b39a1d91e652d1f4d4722cf6449ba32dc48ee1909c13d5762",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_synthetics.py",
+        "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "a2f46d80b6e4584b39a1d91e652d1f4d4722cf6449ba32dc48ee1909c13d5762",
+      "active": true
+    },
+    {
+      "id": "synthetic:companion-square.poly",
+      "path": "companion-square.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "companion-square.poly",
+        "risks": [
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "69e7b35c10defbf410c31bd6503f8bc2b14278c89c1ae5957845c352093f6d9a",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_synthetics.py",
+        "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "69e7b35c10defbf410c31bd6503f8bc2b14278c89c1ae5957845c352093f6d9a",
+      "active": true
+    },
+    {
+      "id": "synthetic:zero-indexed.poly",
+      "path": "zero-indexed.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "zero-indexed.poly",
+        "risks": [
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "c8b84ed0fb4dd2d10883018f61f772d48e5d514666d0c2c392f7afe3c67e22df",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_synthetics.py",
+        "tests/parity/fixtures/femm-qt/testing/kelvin_arcround.fem",
+        "{generated_dir}"
+      ],
+      "expected_generated_output_sha256": "c8b84ed0fb4dd2d10883018f61f772d48e5d514666d0c2c392f7afe3c67e22df",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:lfs.node",
+      "path": "crates/meshew/tests/fixtures/readers/lfs.node",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/lfs.node",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "576104aa972780b779effb31edbb4843ab026848e3cc43ef007baaae6291e1a0",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:companion.node",
+      "path": "crates/meshew/tests/fixtures/readers/companion.node",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/companion.node",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "f9bf9d99d7d627226903691b94f854c303e758c636ce9cc162d7c636e9d4e8c4",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:companion.poly",
+      "path": "crates/meshew/tests/fixtures/readers/companion.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/companion.poly",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "616decaf26ba07047d898a5551620a83196cac094f6e58b17118b4ad203bef16",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:base-min.poly",
+      "path": "crates/meshew/tests/fixtures/readers/base-min.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/base-min.poly",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "cdb4a348a7fb8353c4136e5bf786b8193f143957ef00f572ea1fe0f9919571e8",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:arc-clamp.poly",
+      "path": "crates/meshew/tests/fixtures/readers/arc-clamp.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/arc-clamp.poly",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "cb3c6dde105dba4c5954befaef66b3deaff6c631186dba0d691dddd6593e27a0",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:pbc-valid.poly",
+      "path": "crates/meshew/tests/fixtures/readers/pbc-valid.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/pbc-valid.poly",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "321d39f542337bd573153694c82b4d45217dc78c3474348d0893959fa703c9d4",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:pbc-arcs.poly",
+      "path": "crates/meshew/tests/fixtures/readers/pbc-arcs.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/pbc-arcs.poly",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "9836c95ed15bfc3ae37741c3bf280ec2a6aef991e5529034869104f04bc7807e",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/readers:pbc-refusal.poly",
+      "path": "crates/meshew/tests/fixtures/readers/pbc-refusal.poly",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/pbc-refusal.poly",
+        "negative_fixture": true,
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "8f0cb5cb05923a4a9b31d1d9f954da8ade4d4896a0af75a289e82adbafc9663d",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:markers.fem",
+      "path": "crates/meshew/tests/fixtures/readers/markers.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/markers.fem",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "1c1ad30264e9607c3e7c78dd6a7a35b569794d93a09a3a7e0daa1ee803c4e14b",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:markers.fee",
+      "path": "crates/meshew/tests/fixtures/readers/markers.fee",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/markers.fee",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "09221870edf05556aa17e84bbcdea30b46e7e2453021bc8ab29c31fb87d0853b",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:markers.feh",
+      "path": "crates/meshew/tests/fixtures/readers/markers.feh",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/markers.feh",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "09221870edf05556aa17e84bbcdea30b46e7e2453021bc8ab29c31fb87d0853b",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:markers.fec",
+      "path": "crates/meshew/tests/fixtures/readers/markers.fec",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/markers.fec",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "09221870edf05556aa17e84bbcdea30b46e7e2453021bc8ab29c31fb87d0853b",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:first-arc.fem",
+      "path": "crates/meshew/tests/fixtures/readers/first-arc.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/first-arc.fem",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "403801c302fd43123b0f1ec0d4e5609457da95ec32b6bae69c98de5f441afc17",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:age-roundtrip.fem",
+      "path": "crates/meshew/tests/fixtures/readers/age-roundtrip.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/age-roundtrip.fem",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "2288a99416067818ca3a2e6f098caef3b8f5076cae635d23ab0b1080eaaa3002",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:age-percent1e.fem",
+      "path": "crates/meshew/tests/fixtures/readers/age-percent1e.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/age-percent1e.fem",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "048fde1ecf9728837197c0d1ec826343d033c4c9e814ef9839768414902ccd6a",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/readers:age-bad-ring.fem",
+      "path": "crates/meshew/tests/fixtures/readers/age-bad-ring.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/age-bad-ring.fem",
+        "negative_fixture": true,
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "6896fcc6424a8a59bcb4a30464e87fb9a3d44ff25a4c29a146bb594861670d00",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/readers:age-radii.fem",
+      "path": "crates/meshew/tests/fixtures/readers/age-radii.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/age-radii.fem",
+        "negative_fixture": true,
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "5cdabe2f7e4755b28d47f2f43012ae763ebc7bf731ecefc0b0c723ab3b9592a5",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/readers:pbc-refusal.fem",
+      "path": "crates/meshew/tests/fixtures/readers/pbc-refusal.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/pbc-refusal.fem",
+        "negative_fixture": true,
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "727cbfc6306c8d4a0ef460f1f51366d7764246e2221ef746a7777246fb621f80",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/readers:pbc-count-arcs.fem",
+      "path": "crates/meshew/tests/fixtures/readers/pbc-count-arcs.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/pbc-count-arcs.fem",
+        "negative_fixture": true,
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "e2fb0d15292a2dff6f18a15cdddaf8ce75180bbf2e9598320629c556700628bb",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/readers:bad-endpoint.fem",
+      "path": "crates/meshew/tests/fixtures/readers/bad-endpoint.fem",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/bad-endpoint.fem",
+        "negative_fixture": true,
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "ad1ca20a3170f3f9d2bf7f18c8d74aabccf1a386e0edcfaff606b5bf635fe121",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:header-int.fem",
+      "path": "crates/meshew/tests/fixtures/readers/header-int.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/header-int.fem",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "751b005cb8d5edd7dca867293e46a6319a719811489d9fb97a349fe8f809dcad",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:header-double-hex.fem",
+      "path": "crates/meshew/tests/fixtures/readers/header-double-hex.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/header-double-hex.fem",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "0c250f767e82ac1e738d07e19554ea6056957d0c6c272da0cc82bdf837108b00",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:header-double-invalid.fem",
+      "path": "crates/meshew/tests/fixtures/readers/header-double-invalid.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/header-double-invalid.fem",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "55ed9e80288acd1f703a39f1dfc3acfbc304b79fc5deb81469656e9af53f81d8",
+      "active": true
+    },
+    {
+      "id": "synthetic:readers:header-double-overflow.fem",
+      "path": "crates/meshew/tests/fixtures/readers/header-double-overflow.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/readers/header-double-overflow.fem",
+        "risks": [
+          "R3",
+          "R9",
+          "R11",
+          "R16"
+        ]
+      },
+      "sha256": "7ca87495cca568f8cdde4a57a7dee8013b35d963a9ddca341bc64d1b422188c2",
+      "active": true
+    },
+    {
+      "id": "synthetic:a4:square.poly",
+      "path": "crates/meshew/tests/fixtures/a4/square.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/square.poly",
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "6186b3befe98ba233c8b0946cb262aad0366f86304eefe27a842fb761d7f741e",
+      "active": true
+    },
+    {
+      "id": "synthetic:a4:clean-crossing.poly",
+      "path": "crates/meshew/tests/fixtures/a4/clean-crossing.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/clean-crossing.poly",
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "7cdcef50be02d89e35f4db6e86cc925632cc6d7b1184ba2770fb7d869d0f5360",
+      "active": true
+    },
+    {
+      "id": "synthetic:a4:clean-duplicates.poly",
+      "path": "crates/meshew/tests/fixtures/a4/clean-duplicates.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/clean-duplicates.poly",
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "bcbc69cf391b202b61b860589b4c42e4205d1bb4799c6f3e0ef70631428f0b17",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/a4:collinear.poly",
+      "path": "crates/meshew/tests/fixtures/a4/collinear.poly",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/collinear.poly",
+        "negative_fixture": true,
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "0042cdcc00c15edeada076c19af9b7b07cb094c7f265997c4b15bd37cf938a91",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/a4:duplicate-refusal.poly",
+      "path": "crates/meshew/tests/fixtures/a4/duplicate-refusal.poly",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/duplicate-refusal.poly",
+        "negative_fixture": true,
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "ce584f063aeb67d084d0dfd62b4a6be723602cb047a47a0cddcd9803906ef771",
+      "active": true
+    },
+    {
+      "id": "synthetic:a4:hole-region.poly",
+      "path": "crates/meshew/tests/fixtures/a4/hole-region.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/hole-region.poly",
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "25bf77e06745d4260e321b319d4d1a898b1698e3dbb2ca286baf76eefee74b9f",
+      "active": true
+    },
+    {
+      "id": "negative:synthetic/a4:pbc-refusal.poly",
+      "path": "crates/meshew/tests/fixtures/a4/pbc-refusal.poly",
+      "group": "negative",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/pbc-refusal.poly",
+        "negative_fixture": true,
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "1a6ee2f39d02475a9b49dc374656f7f8fe015c0034c5d383b91f529cdb463fb5",
+      "active": true
+    },
+    {
+      "id": "synthetic:a4:pbc-success.poly",
+      "path": "crates/meshew/tests/fixtures/a4/pbc-success.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/pbc-success.poly",
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "ce5bc12e210094270ae53a14e09ac72cc509861f8816ba5fb2e49cce3b5d1297",
+      "active": true
+    },
+    {
+      "id": "synthetic:a4:rcm-ties.poly",
+      "path": "crates/meshew/tests/fixtures/a4/rcm-ties.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/rcm-ties.poly",
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "2a07c387df73100f734618b084c8fa3cb4e18ea4696bdf9004a38cc946c5889c",
+      "active": true
+    },
+    {
+      "id": "synthetic:a4:regions.poly",
+      "path": "crates/meshew/tests/fixtures/a4/regions.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/regions.poly",
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "7fe72d89a264ec859a55ed3a896deeb735d6e88b2fac41e97d35208638ee3da2",
+      "active": true
+    },
+    {
+      "id": "synthetic:a4:shift-roundtrip.poly",
+      "path": "crates/meshew/tests/fixtures/a4/shift-roundtrip.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "license": "MIT",
+        "original_path": "crates/meshew/tests/fixtures/a4/shift-roundtrip.poly",
+        "risks": [
+          "R4",
+          "R6",
+          "R7",
+          "R10",
+          "R13"
+        ]
+      },
+      "sha256": "e3da2b04250fb5477b24f64ab9bebfba4f8247b74c0602f12c6297c58b46bb7e",
+      "active": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "upstream-baseline-myExample",
+      "fixture": "upstream:myExample.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "myExample"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-rmb",
+      "fixture": "upstream:rmb.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "rmb"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-motor1",
+      "fixture": "upstream:motor1.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "motor1"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-motor2",
+      "fixture": "upstream:motor2.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "motor2"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-roters1b",
+      "fixture": "upstream:roters1b.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "roters1b"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-CircleOnBoundary",
+      "fixture": "upstream:CircleOnBoundary.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "CircleOnBoundary"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-bubbles",
+      "fixture": "upstream:bubbles.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "bubbles"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-dslim1",
+      "fixture": "upstream:dslim1.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "dslim1"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-bigGrid2",
+      "fixture": "upstream:bigGrid2.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "bigGrid2"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-grid2",
+      "fixture": "upstream:grid2.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "grid2"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-grid3",
+      "fixture": "upstream:grid3.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "grid3"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-grid4",
+      "fixture": "upstream:grid4.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "grid4"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-lrk",
+      "fixture": "upstream:lrk.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "lrk"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-two_circles",
+      "fixture": "upstream:two_circles.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "two_circles"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-wedge_pbc",
+      "fixture": "upstream:wedge_pbc.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "wedge_pbc"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-nearline",
+      "fixture": "upstream:nearline.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "nearline"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-kelvin_half",
+      "fixture": "upstream:kelvin_half.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "kelvin_half"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-kelvin_touch",
+      "fixture": "upstream:kelvin_touch.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "kelvin_touch"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-corridor_spur",
+      "fixture": "upstream:corridor_spur.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "corridor_spur"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ],
+      "note": "sanity_check.sh POLY baseline"
+    },
+    {
+      "id": "upstream-baseline-heat_rad.feh",
+      "fixture": "upstream:heat_rad.feh",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh OTHER baseline"
+    },
+    {
+      "id": "upstream-baseline-heat_per.feh",
+      "fixture": "upstream:heat_per.feh",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh OTHER baseline"
+    },
+    {
+      "id": "upstream-baseline-heat_anti.feh",
+      "fixture": "upstream:heat_anti.feh",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh OTHER baseline"
+    },
+    {
+      "id": "upstream-baseline-strips.fee",
+      "fixture": "upstream:strips.fee",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh OTHER baseline"
+    },
+    {
+      "id": "upstream-seg-in-hole-jettison",
+      "fixture": "upstream:seg_in_hole.poly",
+      "args": [
+        "-pjq30",
+        "-Q",
+        "seg_in_hole"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "j",
+        "q",
+        "Q"
+      ],
+      "note": "sanity_check.sh seg_in_hole special baseline"
+    },
+    {
+      "id": "negative-upstream-pbc_mismatch",
+      "fixture": "negative:upstream/pbc_mismatch.poly",
+      "args": [
+        "-pq30",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ],
+      "note": "sanity_check.sh NEG_POLY baseline"
+    },
+    {
+      "id": "negative-upstream-badseg_idx",
+      "fixture": "negative:upstream/badseg_idx.poly",
+      "args": [
+        "-pq30",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ],
+      "note": "sanity_check.sh NEG_POLY baseline"
+    },
+    {
+      "id": "negative-upstream-badarc_idx",
+      "fixture": "negative:upstream/badarc_idx.poly",
+      "args": [
+        "-pq30",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ],
+      "note": "sanity_check.sh NEG_POLY baseline"
+    },
+    {
+      "id": "focused-myExample-no-a",
+      "fixture": "upstream:myExample.poly",
+      "args": [
+        "-pq30Q",
+        "myExample"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ],
+      "note": "sanity_check.sh region area-limit check"
+    },
+    {
+      "id": "focused-myExample-bare-a",
+      "fixture": "upstream:myExample.poly",
+      "args": [
+        "-pq30aQ",
+        "myExample"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "a",
+        "Q"
+      ],
+      "note": "sanity_check.sh region area-limit check"
+    },
+    {
+      "id": "focused-myExample-bare-a-A",
+      "fixture": "upstream:myExample.poly",
+      "args": [
+        "-pq30aAQ",
+        "myExample"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "a",
+        "A",
+        "Q"
+      ],
+      "note": "sanity_check.sh region area-limit check"
+    },
+    {
+      "id": "femm-qt-baseline-testing/age_sector.fem",
+      "fixture": "femm-qt:testing/age_sector.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-testing/age_twocopy.fem",
+      "fixture": "femm-qt:testing/age_twocopy.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ],
+      "note": "sanity_check.sh NEG_FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-testing/age_span100.fem",
+      "fixture": "femm-qt:testing/age_span100.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ],
+      "note": "sanity_check.sh NEG_FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-testing/pbc_foursegs.fem",
+      "fixture": "femm-qt:testing/pbc_foursegs.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ],
+      "note": "sanity_check.sh NEG_FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-testing/pbc_oneseg.fem",
+      "fixture": "femm-qt:testing/pbc_oneseg.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ],
+      "note": "sanity_check.sh NEG_FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-testing/kelvin_arcround.fem",
+      "fixture": "femm-qt:testing/kelvin_arcround.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-testing/kelvin_touch.fem",
+      "fixture": "femm-qt:testing/kelvin_touch.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-examples/lrk.fem",
+      "fixture": "femm-qt:examples/lrk.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-examples/roters1b.fem",
+      "fixture": "femm-qt:examples/roters1b.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "sanity_check.sh FEM baseline"
+    },
+    {
+      "id": "femm-qt-baseline-examples/my_SPM_motor_AGB.fem",
+      "fixture": "femm-qt:examples/my_SPM_motor_AGB.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "Additional exact AGB variant; not a substitute for missing my_SPM_motor.fem."
+    },
+    {
+      "id": "generated-baseline-age_sector.fem",
+      "fixture": "generated:age_sector.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": []
+    },
+    {
+      "id": "generated-baseline-age_twocopy.fem",
+      "fixture": "negative:generated:age_twocopy.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "generated-baseline-age_span100.fem",
+      "fixture": "negative:generated:age_span100.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "generated-baseline-pbc_foursegs.fem",
+      "fixture": "negative:generated:pbc_foursegs.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "generated-baseline-pbc_oneseg.fem",
+      "fixture": "negative:generated:pbc_oneseg.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "generated-baseline-age-stray",
+      "fixture": "generated:age_stray.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "AGE stray-point renumbering baseline"
+    },
+    {
+      "id": "generated-baseline-kelvin_half.poly",
+      "fixture": "generated:kelvin_half.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "kelvin_half"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "generated-baseline-kelvin_touch.poly",
+      "fixture": "generated:kelvin_touch.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "kelvin_touch"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "generated-baseline-thin-gap",
+      "fixture": "generated:thin_gap_1um.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 180,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ],
+      "note": "sanity_check.sh generated thin-gap baseline"
+    },
+    {
+      "id": "synthetic-baseline-kelvin_half.fem",
+      "fixture": "synthetic:kelvin_half.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "Synthetic Kelvin derivative baseline"
+    },
+    {
+      "id": "synthetic-baseline-kelvin_half_auxfirst.fem",
+      "fixture": "synthetic:kelvin_half_auxfirst.fem",
+      "args": [
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "Synthetic Kelvin derivative baseline"
+    },
+    {
+      "id": "negative-malformed-input",
+      "fixture": "negative:synthetic:malformed.poly",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "numeric-strtod-grammar.fem-dump",
+      "fixture": "synthetic:strtod-grammar.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "strtod grammar through live CLI reader and defaultfloat writer"
+    },
+    {
+      "id": "numeric-strtod-special.fem-dump",
+      "fixture": "synthetic:strtod-special.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "strtod grammar through live CLI reader and defaultfloat writer"
+    },
+    {
+      "id": "reader-companion-square-success",
+      "fixture": "synthetic:companion-square.poly",
+      "args": [
+        "-p",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [
+        {
+          "fixture": "synthetic:companion-square.node",
+          "name": "companion-square.node"
+        }
+      ],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "Q"
+      ],
+      "note": "R16 companion .node input"
+    },
+    {
+      "id": "reader-zero-indexed-default-output",
+      "fixture": "synthetic:zero-indexed.poly",
+      "args": [
+        "-p",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-zero-indexed-z-output",
+      "fixture": "synthetic:zero-indexed.poly",
+      "args": [
+        "-p",
+        "-z",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "z",
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-lfs-and-tstamp-formatters",
+      "fixture": "synthetic:readers:lfs.node",
+      "args": [
+        "-Q",
+        "-I",
+        "-x",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "I",
+        "x",
+        "Q"
+      ],
+      "note": "appendG17 node/ele and defaultfloat precision-15 tstamp"
+    },
+    {
+      "id": "reader-mesh-companion.node",
+      "fixture": "synthetic:readers:companion.node",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-mesh-companion.poly",
+      "fixture": "synthetic:readers:companion.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [
+        {
+          "fixture": "synthetic:readers:companion.node",
+          "name": "companion.node"
+        }
+      ],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-mesh-base-min.poly",
+      "fixture": "synthetic:readers:base-min.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-mesh-arc-clamp.poly",
+      "fixture": "synthetic:readers:arc-clamp.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-mesh-pbc-valid.poly",
+      "fixture": "synthetic:readers:pbc-valid.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-mesh-pbc-arcs.poly",
+      "fixture": "synthetic:readers:pbc-arcs.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-mesh-pbc-refusal.poly",
+      "fixture": "negative:synthetic/readers:pbc-refusal.poly",
+      "args": [
+        "-pq30",
+        "-e",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "reader-dump-markers.fem",
+      "fixture": "synthetic:readers:markers.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-markers.fee",
+      "fixture": "synthetic:readers:markers.fee",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-markers.feh",
+      "fixture": "synthetic:readers:markers.feh",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-markers.fec",
+      "fixture": "synthetic:readers:markers.fec",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-first-arc.fem",
+      "fixture": "synthetic:readers:first-arc.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-age-roundtrip.fem",
+      "fixture": "synthetic:readers:age-roundtrip.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-age-percent1e.fem",
+      "fixture": "synthetic:readers:age-percent1e.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-age-bad-ring.fem",
+      "fixture": "negative:synthetic/readers:age-bad-ring.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-age-radii.fem",
+      "fixture": "negative:synthetic/readers:age-radii.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-pbc-refusal.fem",
+      "fixture": "negative:synthetic/readers:pbc-refusal.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-pbc-count-arcs.fem",
+      "fixture": "negative:synthetic/readers:pbc-count-arcs.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-bad-endpoint.fem",
+      "fixture": "negative:synthetic/readers:bad-endpoint.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 3
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-header-int.fem",
+      "fixture": "synthetic:readers:header-int.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-header-double-hex.fem",
+      "fixture": "synthetic:readers:header-double-hex.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-header-double-invalid.fem",
+      "fixture": "synthetic:readers:header-double-invalid.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "reader-dump-header-double-overflow.fem",
+      "fixture": "synthetic:readers:header-double-overflow.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Live reader-to-PSLG bytes; covers markers, arcs, AGE rounding, and header grammar"
+    },
+    {
+      "id": "cli-no-arguments",
+      "fixture": null,
+      "args": [],
+      "expected": {
+        "exit": 1
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": []
+    },
+    {
+      "id": "cli-switches-but-no-input",
+      "fixture": null,
+      "args": [
+        "-Q"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-missing-input",
+      "fixture": null,
+      "args": [
+        "-Q",
+        "missing.poly"
+      ],
+      "expected": {
+        "exit": 2
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-bare-default-node-missing",
+      "fixture": null,
+      "args": [
+        "model"
+      ],
+      "expected": {
+        "exit": 2
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "note": "Default bare-base .node probe path"
+    },
+    {
+      "id": "cli-bare-default-poly-missing",
+      "fixture": null,
+      "args": [
+        "-p",
+        "model"
+      ],
+      "expected": {
+        "exit": 2
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p"
+      ],
+      "note": "Default bare-base .poly probe path"
+    },
+    {
+      "id": "cli-default-output",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-focused-output-naming",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-P",
+        "-I",
+        "-z",
+        "-e",
+        "-n",
+        "-x",
+        "-R",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "P",
+        "I",
+        "z",
+        "e",
+        "n",
+        "x",
+        "R",
+        "Q"
+      ],
+      "note": "Output base, zero/one-based indices, edge/neigh/poly suppression, RCM, and tstamp naming"
+    },
+    {
+      "id": "cli-unknown-switch-ignored",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-Z",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "Q"
+      ],
+      "note": "Observed oracle behavior: unknown switches are ignored"
+    },
+    {
+      "id": "cli-invalid-g",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 5
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-valid-g",
+      "fixture": "upstream:heat_rad.feh",
+      "args": [
+        "-Q",
+        "-g",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "g",
+        "Q"
+      ],
+      "note": "Valid FEMM -g and <base>_pslg.poly naming"
+    },
+    {
+      "id": "cli-output-open-failure",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [
+        "square.1.node"
+      ],
+      "covering_switches": [
+        "p",
+        "Q"
+      ],
+      "note": "Output-open failure remains nonfatal and preserves status 0"
+    },
+    {
+      "id": "cli-q-bare",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-q",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-q-valid-value",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-q0.5",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-q-malformed-value",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-q.",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "signal": 6
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-q-multi-dot-value",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-q1.2.3",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ],
+      "note": "Observed std::stod prefix parsing"
+    },
+    {
+      "id": "cli-a-bare",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-a",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "a",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-a-valid-value",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-a0.5",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "a",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-a-malformed-value",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-a.",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "signal": 6
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "a",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-a-multi-dot-value",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-a1.2.3",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "a",
+        "Q"
+      ],
+      "note": "Observed std::stod prefix parsing"
+    },
+    {
+      "id": "cli-q-overflow",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-q9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "signal": 6
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-a-subnormal",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-a0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "signal": 6
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "a",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-q-valid-angle",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-q25",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-Y-no-steiner",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-p",
+        "-q20",
+        "-Y",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "q",
+        "Y",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-C-default-tolerance",
+      "fixture": "synthetic:a4:clean-duplicates.poly",
+      "args": [
+        "-p",
+        "-C",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-C-explicit-tolerance",
+      "fixture": "synthetic:a4:clean-duplicates.poly",
+      "args": [
+        "-p",
+        "-C0.000001",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-C-malformed-value",
+      "fixture": "synthetic:a4:clean-duplicates.poly",
+      "args": [
+        "-p",
+        "-C.",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "signal": 6
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-C-multi-dot-value",
+      "fixture": "synthetic:a4:clean-duplicates.poly",
+      "args": [
+        "-p",
+        "-C1.2.3",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-C-overflow",
+      "fixture": "synthetic:a4:clean-duplicates.poly",
+      "args": [
+        "-p",
+        "-C9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "signal": 6
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ]
+    },
+    {
+      "id": "synthetic-clean-crossing",
+      "fixture": "synthetic:a4:clean-crossing.poly",
+      "args": [
+        "-p",
+        "-C0.000001",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ]
+    },
+    {
+      "id": "negative-collinear-mesh-refusal",
+      "fixture": "negative:synthetic/a4:collinear.poly",
+      "args": [
+        "-p",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "Q"
+      ]
+    },
+    {
+      "id": "negative-duplicate-clean-refusal",
+      "fixture": "negative:synthetic/a4:duplicate-refusal.poly",
+      "args": [
+        "-p",
+        "-C0",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ]
+    },
+    {
+      "id": "synthetic-hole-region-attributes",
+      "fixture": "synthetic:a4:hole-region.poly",
+      "args": [
+        "-p",
+        "-A",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "A",
+        "Q"
+      ]
+    },
+    {
+      "id": "cli-O-no-holes",
+      "fixture": "synthetic:a4:hole-region.poly",
+      "args": [
+        "-p",
+        "-O",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "O",
+        "Q"
+      ]
+    },
+    {
+      "id": "negative-pbc-refusal",
+      "fixture": "negative:synthetic/a4:pbc-refusal.poly",
+      "args": [
+        "-p",
+        "-e",
+        "-j",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 4
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": true,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "e",
+        "j",
+        "Q"
+      ]
+    },
+    {
+      "id": "synthetic-pbc-success",
+      "fixture": "synthetic:a4:pbc-success.poly",
+      "args": [
+        "-p",
+        "-e",
+        "-j",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "e",
+        "j",
+        "Q"
+      ]
+    },
+    {
+      "id": "synthetic-rcm-ties",
+      "fixture": "synthetic:a4:rcm-ties.poly",
+      "args": [
+        "-p",
+        "-A",
+        "-a",
+        "-e",
+        "-j",
+        "-R",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "A",
+        "a",
+        "e",
+        "j",
+        "R",
+        "Q"
+      ]
+    },
+    {
+      "id": "synthetic-region-attributes",
+      "fixture": "synthetic:a4:regions.poly",
+      "args": [
+        "-p",
+        "-A",
+        "-a",
+        "-e",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "A",
+        "a",
+        "e",
+        "Q"
+      ]
+    },
+    {
+      "id": "synthetic-shift-roundtrip-determinism",
+      "fixture": "synthetic:a4:shift-roundtrip.poly",
+      "args": [
+        "-p",
+        "-e",
+        "-j",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 3,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "covering_switches": [
+        "p",
+        "e",
+        "j",
+        "Q"
+      ],
+      "note": "Three isolated serial repetitions of both binaries"
+    },
+    {
+      "id": "probe-poly-before-femm",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-Q",
+        "model"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [
+        {
+          "fixture": "synthetic:readers:markers.fem",
+          "name": "model.fem"
+        },
+        {
+          "fixture": "synthetic:readers:markers.fee",
+          "name": "model.fee"
+        },
+        {
+          "fixture": "synthetic:readers:markers.feh",
+          "name": "model.feh"
+        },
+        {
+          "fixture": "synthetic:readers:markers.fec",
+          "name": "model.fec"
+        }
+      ],
+      "precreate_dirs": [],
+      "input_name": "model.poly",
+      "covering_switches": [
+        "Q"
+      ]
+    },
+    {
+      "id": "probe-bare-fem-order",
+      "fixture": "synthetic:readers:markers.fem",
+      "args": [
+        "-Q",
+        "-g",
+        "model"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [
+        {
+          "fixture": "synthetic:readers:markers.fee",
+          "name": "model.fee"
+        },
+        {
+          "fixture": "synthetic:readers:markers.feh",
+          "name": "model.feh"
+        },
+        {
+          "fixture": "synthetic:readers:markers.fec",
+          "name": "model.fec"
+        }
+      ],
+      "precreate_dirs": [],
+      "input_name": "model.fem",
+      "covering_switches": [
+        "g",
+        "Q"
+      ]
+    },
+    {
+      "id": "probe-bare-fee-order",
+      "fixture": "synthetic:readers:markers.fee",
+      "args": [
+        "-Q",
+        "-g",
+        "model"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [
+        {
+          "fixture": "synthetic:readers:markers.feh",
+          "name": "model.feh"
+        },
+        {
+          "fixture": "synthetic:readers:markers.fec",
+          "name": "model.fec"
+        }
+      ],
+      "precreate_dirs": [],
+      "input_name": "model.fee",
+      "covering_switches": [
+        "g",
+        "Q"
+      ]
+    },
+    {
+      "id": "probe-bare-feh-order",
+      "fixture": "synthetic:readers:markers.feh",
+      "args": [
+        "-Q",
+        "-g",
+        "model"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [
+        {
+          "fixture": "synthetic:readers:markers.fec",
+          "name": "model.fec"
+        }
+      ],
+      "precreate_dirs": [],
+      "input_name": "model.feh",
+      "covering_switches": [
+        "g",
+        "Q"
+      ]
+    },
+    {
+      "id": "probe-bare-fec-order",
+      "fixture": "synthetic:readers:markers.fec",
+      "args": [
+        "-Q",
+        "-g",
+        "model"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [],
+      "precreate_dirs": [],
+      "input_name": "model.fec",
+      "covering_switches": [
+        "g",
+        "Q"
+      ]
+    },
+    {
+      "id": "probe-full-filename-honored",
+      "fixture": "synthetic:a4:square.poly",
+      "args": [
+        "-Q",
+        "-g",
+        "model.fee"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "timeout": 60,
+      "repeat": 1,
+      "expect_empty_outputs": false,
+      "companions": [
+        {
+          "fixture": "synthetic:readers:markers.fem",
+          "name": "model.fem"
+        },
+        {
+          "fixture": "synthetic:readers:markers.fee",
+          "name": "model.fee"
+        },
+        {
+          "fixture": "synthetic:readers:markers.feh",
+          "name": "model.feh"
+        },
+        {
+          "fixture": "synthetic:readers:markers.fec",
+          "name": "model.fec"
+        }
+      ],
+      "precreate_dirs": [],
+      "input_name": "model.poly",
+      "covering_switches": [
+        "g",
+        "Q"
+      ]
+    }
+  ],
+  "coverage_limitation": {
+    "issue": 14,
+    "statement": "The active manifest is not the complete historical battery. These 17 exact legacy files remain absent and nonblocking; no parity claim is made for them.",
+    "missing_exact_files": [
+      "adjpbc.poly",
+      "vf.poly",
+      "test_orig.poly",
+      "ex/A.poly",
+      "ex/airfoil_exterior.poly",
+      "ex/airfoil_interior.poly",
+      "ex/double_hex.poly",
+      "ex/double_hex3.poly",
+      "ex/la.poly",
+      "Antunes.fem",
+      "my_SPM_motor.fem",
+      "bigModel.fem",
+      "TinyTriAngleTest.fem",
+      "2horseAGE.fem",
+      "2horseAGE_dup.fem",
+      "kelvin_half.fem",
+      "kelvin_half_auxfirst.fem"
+    ],
+    "synthetic_derivatives": "The active kelvin_half.fem and kelvin_half_auxfirst.fem entries are meshew-owned synthetic derivatives, not the missing exact legacy files.",
+    "mxcsr": "R8 coverage assumes initial x86-64 Default MXCSR 0x1f80. Permanent nondefault-MXCSR tests belong to C1 under ADR 0005."
+  },
+  "toolchain": {
+    "python": "3.11.2",
+    "gcc": "12.2.0",
+    "rustc": "1.101.0",
+    "container_image": "debian:12@sha256:33fc44453a598baa52b37ff6508fda79efcf6a2accca7c211eb59251ced5c300",
+    "container_digest": "sha256:33fc44453a598baa52b37ff6508fda79efcf6a2accca7c211eb59251ced5c300",
+    "container_index_digest": "sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6",
+    "architecture": "x86-64"
+  }
+}

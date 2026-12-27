@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 concurrency:
@@ -30,3 +29,81 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       - name: Run REUSE lint
         uses: fsfe/reuse-action@v4
+
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: debian:12@sha256:33fc44453a598baa52b37ff6508fda79efcf6a2accca7c211eb59251ced5c300
+      options: --platform linux/amd64
+    env:
+      PARITY_CONTAINER_DIGEST: sha256:33fc44453a598baa52b37ff6508fda79efcf6a2accca7c211eb59251ced5c300
+      PARITY_CONTAINER_IMAGE: debian:12@sha256:33fc44453a598baa52b37ff6508fda79efcf6a2accca7c211eb59251ced5c300
+      PARITY_CONTAINER_INDEX_DIGEST: sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install and verify the pinned parity toolchain
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends g++ python3 curl ca-certificates
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+          sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain 1.101.0
+          . "$HOME/.cargo/env"
+          uname -m | grep -qx x86_64
+          g++ -dumpfullversion | grep -qx 12.2.0
+          python3 --version | grep -qx 'Python 3.11.2'
+          rustc --version | grep -q '^rustc 1.101.0 '
+          cat /etc/os-release
+          g++ --version | head -1
+          python3 --version
+          rustc --version
+      - name: Run the complete active parity corpus
+        run: |
+          set -euo pipefail
+          . "$HOME/.cargo/env"
+          python3 tests/parity/run_parity.py --work-dir "$RUNNER_TEMP/meshew-parity"
+      - name: Retain both output trees and console logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meshew-parity-failure
+          path: ${{ runner.temp }}/meshew-parity
+          retention-days: 7
+          if-no-files-found: warn
+
+  windows-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up MSYS2 MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-toolchain
+      - name: Install the pinned GNU Rust toolchain
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          curl -sSf https://win.rustup.rs/x86_64 -o /tmp/rustup-init.exe
+          /tmp/rustup-init.exe -y --profile minimal --default-toolchain 1.101.0 --default-host x86_64-pc-windows-gnu
+      - name: Build meshew and run one small fixture
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          source "$HOME/.cargo/env"
+          cd "$GITHUB_WORKSPACE"
+          rustc --version
+          cargo build -p meshew-cli
+          rm -rf target/windows-smoke
+          mkdir -p target/windows-smoke
+          cp crates/meshew/tests/fixtures/a4/square.poly target/windows-smoke/
+          cd target/windows-smoke
+          ../debug/meshew.exe -p -Q square.poly
+          test -f square.1.node
+          test -f square.1.ele
+          test -f square.1.poly
