@@ -25,6 +25,7 @@ path = [
   "Cargo.lock",
   "Cargo.toml",
   "GLOSSARY.md",
+  "REUSE.toml",
   "crates/meshew/**",
   "docs/**",
   "rust-toolchain.toml",
