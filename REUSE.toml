@@ -1,0 +1,23 @@
+version = 1
+
+# Vendored snapshot of the upstream C++ implementation of the tangle mesher.
+# Source: https://github.com/dcm3c/tangle (master @ 8d6adc3, 2026-12-19).
+[[annotations]]
+path = "vendor/tangle/**"
+SPDX-FileCopyrightText = "2026 David Meeker"
+SPDX-License-Identifier = "MIT"
+
+# Project's own documentation.
+[[annotations]]
+path = [
+  "README.md",
+  "vendor/README.md",
+]
+SPDX-FileCopyrightText = "2026 mestrode"
+SPDX-License-Identifier = "MIT"
+
+# Root license file (MIT, standard GitHub location).
+[[annotations]]
+path = "LICENSE"
+SPDX-FileCopyrightText = "2026 mestrode"
+SPDX-License-Identifier = "MIT"
