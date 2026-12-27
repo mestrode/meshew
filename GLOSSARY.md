@@ -55,3 +55,11 @@ _Avoid_: API, interface layer
 **Shim**:
 The C++ tangle_mesh_fem reconstruction over the C ABI that lets femm-qt compile unmodified against the Rust port. It reconstructs data, never meshing semantics.
 _Avoid_: wrapper, binding
+
+**CLI parity**:
+The milestone at stage-0 slice A5: the CLI entry is complete and the full corpus gate becomes binding permanently. The compat phase (capi crate and shim) starts only after CLI parity.
+_Avoid_: feature parity, full parity
+
+**Re-baselining**:
+An explicit decision that replaces the oracle pin, the toolchain, or the parity evidence (new upstream version, new compiler, new container), requiring fresh parity evidence and a recorded decision. Never routine maintenance.
+_Avoid_: routine update, drift
