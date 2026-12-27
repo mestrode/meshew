@@ -1,0 +1,126 @@
+status 0
+eps 3df5773b26b8068a
+nAttribs 0
+nMarkers 0
+option pslg 1
+option no_poly_out 0
+option dump_poly 0
+option jettison 1
+option quality 0
+option edges 1
+option regions 0
+option area_limit 0
+option zero_indexed 0
+option quiet 1
+option suppress_iter 0
+option no_holes 0
+option no_steiner 0
+option neighbors 0
+option stamp 0
+option clean_pslg 0
+option no_lfs_output 0
+option reorder 1
+option min_angle 4034000000000000
+option max_area bff0000000000000
+option clean_tol bff0000000000000
+option first_index 1
+points 12
+point 0 3 11 3fe6a09e65dc27e0 3fe6a09e65dc27df bff0000000000000 0
+point 1 4 11 4000f876cc651de7 4000f876cc651de7 bff0000000000000 0
+point 2 11 0 3fe9e3779b0a5824 3fe2cf2303fc67cc bff0000000000000 0
+point 3 7 0 40036a99b447c21c 3ffc36b485fa9bb1 bff0000000000000 0
+point 4 10 0 3fec83201ccb5ade 3fdd0e2e2a9f7aa8 bff0000000000000 0
+point 5 6 0 4005625815988427 3ff5caa29ff79bfd bff0000000000000 0
+point 6 9 0 3fee6f0e12f3f2bf 3fd3c6ef36cd6492 bff0000000000000 0
+point 7 5 0 4006d34a8e36f60f 3fedaa66d23416dc bff0000000000000 0
+point 8 8 0 3fef9b249405c301 3fc4060b675275d0 bff0000000000000 0
+point 9 4 0 4007b45b6f045241 3fde09111afbb0b4 bff0000000000000 0
+point 10 1 10 3ff0000000000000 0000000000000000 bff0000000000000 0
+point 11 2 10 4008000000000000 0000000000000000 bff0000000000000 0
+segments 12
+segment 0 10 11 10 bff0000000000000 0 0 0 1
+segment 1 1 0 11 bff0000000000000 0 0 1 0
+segment 2 11 9 0 bff0000000000000 -1 0 -1 -1
+segment 3 9 7 0 bff0000000000000 -1 0 -1 -1
+segment 4 7 5 0 bff0000000000000 -1 0 -1 -1
+segment 5 5 3 0 bff0000000000000 -1 0 -1 -1
+segment 6 3 1 0 bff0000000000000 -1 0 -1 -1
+segment 7 10 8 0 bff0000000000000 -1 0 -1 -1
+segment 8 8 6 0 bff0000000000000 -1 0 -1 -1
+segment 9 6 4 0 bff0000000000000 -1 0 -1 -1
+segment 10 4 2 0 bff0000000000000 -1 0 -1 -1
+segment 11 2 0 0 bff0000000000000 -1 0 -1 -1
+holes 0
+regions 1
+region 0 bfd6a09e65dc27e0 bfe85753ff30a234 3ff0000000000000 3fb999999999999a
+triangles 10
+triangle 0 0 2 1 -1 4 -1 0000000000000000 bff0000000000000 0 0
+triangle 1 1 2 3 0 3 -1 0000000000000000 bff0000000000000 0 0
+triangle 2 2 4 3 -1 6 4 0000000000000000 bff0000000000000 0 0
+triangle 3 3 4 5 3 5 -1 0000000000000000 bff0000000000000 0 0
+triangle 4 4 6 5 -1 8 6 0000000000000000 bff0000000000000 0 0
+triangle 5 5 6 7 5 7 -1 0000000000000000 bff0000000000000 0 0
+triangle 6 6 8 7 -1 2 8 0000000000000000 bff0000000000000 0 0
+triangle 7 7 8 9 7 1 -1 0000000000000000 bff0000000000000 0 0
+triangle 8 8 10 9 -1 9 2 0000000000000000 bff0000000000000 0 0
+triangle 9 9 10 11 1 -1 -1 0000000000000000 bff0000000000000 0 0
+edges 21
+edge 0 0 2
+edge 1 2 1
+edge 2 1 0
+edge 3 8 10
+edge 4 10 9
+edge 5 9 8
+edge 6 7 8
+edge 7 9 7
+edge 8 2 4
+edge 9 4 3
+edge 10 3 2
+edge 11 3 1
+edge 12 4 6
+edge 13 6 5
+edge 14 5 4
+edge 15 5 3
+edge 16 6 8
+edge 17 7 6
+edge 18 7 5
+edge 19 10 11
+edge 20 11 9
+edge_boundary 21
+edge_boundary 0 1
+edge_boundary 1 0
+edge_boundary 2 1
+edge_boundary 3 1
+edge_boundary 4 0
+edge_boundary 5 0
+edge_boundary 6 0
+edge_boundary 7 1
+edge_boundary 8 1
+edge_boundary 9 0
+edge_boundary 10 0
+edge_boundary 11 1
+edge_boundary 12 1
+edge_boundary 13 0
+edge_boundary 14 0
+edge_boundary 15 1
+edge_boundary 16 1
+edge_boundary 17 0
+edge_boundary 18 1
+edge_boundary 19 1
+edge_boundary 20 1
+pbc_pairs 2
+pbc_pair 0 10 0 0
+pbc_pair 1 11 1 0
+pbc_twin 4
+pbc_twin 0 2
+pbc_twin 1 3
+pbc_twin 2 0
+pbc_twin 3 1
+pbc_node_type 4
+pbc_node_type 0 0
+pbc_node_type 1 0
+pbc_node_type 2 0
+pbc_node_type 3 0
+pbc_defs 1
+pbc_def 0 10 11 0
+age_defs 0

@@ -26,6 +26,7 @@ impl ReaderKind {
     }
 }
 
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
 pub struct ReaderDump {
     pub status: i32,
     pub text: String,
@@ -194,7 +195,7 @@ fn dump_age(out: &mut String, index: usize, age: &AGEDef) {
     }
 }
 
-fn dump_mesh(out: &mut String, mesh: &Mesh, options: &Options, n_attribs: i32, n_markers: i32) {
+pub fn dump_mesh(out: &mut String, mesh: &Mesh, options: &Options, n_attribs: i32, n_markers: i32) {
     writeln!(out, "nAttribs {n_attribs}").expect("write attribute count");
     writeln!(out, "nMarkers {n_markers}").expect("write marker count");
     dump_options(out, options);
@@ -249,6 +250,7 @@ fn dump_mesh(out: &mut String, mesh: &Mesh, options: &Options, n_attribs: i32, n
     }
 }
 
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
 fn finished(
     status: i32,
     mesh: Mesh,
@@ -263,6 +265,7 @@ fn finished(
     ReaderDump { status, text }
 }
 
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
 pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
     let filename = path.to_str().expect("UTF-8 fixture path");
     if !fileExists(filename) || openWithRetry(filename, true).is_none() {
@@ -304,6 +307,69 @@ pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
     finished(if ok { 0 } else { 3 }, mesh, options, n_attribs, n_markers)
 }
 
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
+pub struct MeshInput {
+    pub status: i32,
+    pub mesh: Mesh,
+    pub options: Options,
+    pub n_attribs: i32,
+    pub n_markers: i32,
+}
+
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
+pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
+    let filename = path.to_str().expect("UTF-8 fixture path");
+    if !fileExists(filename) || openWithRetry(filename, true).is_none() {
+        return MeshInput {
+            status: 2,
+            mesh: Mesh::default(),
+            options: Options::default(),
+            n_attribs: 0,
+            n_markers: 0,
+        };
+    }
+    let mut mesh = Mesh::default();
+    let mut options = Options::default();
+    let mut n_attribs = 0;
+    let mut n_markers = 0;
+    let ok = match kind {
+        ReaderKind::Node => {
+            readNodeFile(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers)
+        }
+        ReaderKind::Poly => {
+            options.pslg = true;
+            readPolyFile(filename, &mut mesh, &mut n_attribs)
+        }
+        ReaderKind::Fem => {
+            let Mesh {
+                vertices,
+                segments,
+                holes,
+                regions,
+                age_defs,
+                ..
+            } = &mut mesh;
+            readFemFile(
+                filename,
+                vertices,
+                segments,
+                holes,
+                regions,
+                &mut options,
+                age_defs,
+            )
+        }
+    };
+    MeshInput {
+        status: if ok { 0 } else { 3 },
+        mesh,
+        options,
+        n_attribs,
+        n_markers,
+    }
+}
+
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
 pub fn assert_same(case: &str, expected: &ReaderDump, actual: &ReaderDump) {
     assert_eq!(expected.status, actual.status, "{case}: reader status");
     if expected.text == actual.text {

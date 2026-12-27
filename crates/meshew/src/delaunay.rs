@@ -1,0 +1,633 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 mestrode
+
+//! Bowyer-Watson Delaunay construction transliterated from `tangle.cpp`.
+
+#![allow(non_snake_case)]
+#![allow(unused_assignments)]
+// Stage 0 preserves C++ index loops and test assertions.
+#![allow(clippy::needless_range_loop, clippy::manual_range_contains)]
+
+use std::collections::{HashMap, HashSet};
+
+use crate::cpp_sort::cppSortBy;
+use crate::geometry::{EPS_SCALE, PipelineState};
+use crate::mesh::{Mesh, Point, Triangle, cppMax, cppMin};
+use crate::predicates::{inCircle, orient2d};
+
+#[derive(Clone, Copy)]
+struct BndEdge {
+    v0: i32,
+    v1: i32,
+    outerTri: i32,
+    outerLocalEdge: i32,
+}
+
+pub(crate) fn deadTriangle() -> Triangle {
+    Triangle {
+        v: [-1, -1, -1],
+        neighbors: [-1, -1, -1],
+        region_attrib: 0.0,
+        region_max_area: -1.0,
+        marker: 0,
+        generation: 0,
+    }
+}
+
+#[doc(hidden)]
+pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
+    let n = mesh.vertices.len() as i32;
+    if n == 0 {
+        mesh.triangles.clear();
+        return;
+    }
+
+    {
+        let pts = &mut mesh.vertices;
+        let mut minX = pts[0].x;
+        let mut maxX = pts[0].x;
+        let mut minY = pts[0].y;
+        let mut maxY = pts[0].y;
+        for p in pts.iter() {
+            minX = cppMin(minX, p.x);
+            maxX = cppMax(maxX, p.x);
+            minY = cppMin(minY, p.y);
+            maxY = cppMax(maxY, p.y);
+        }
+        let dx = maxX - minX;
+        let dy = maxY - minY;
+        let d = cppMax(dx, dy) * 10.0;
+        let bboxDiag = (dx * dx + dy * dy).sqrt();
+        state.eps = bboxDiag * EPS_SCALE;
+        pts.push(Point {
+            x: minX - d,
+            y: minY - 3.0 * d,
+            id: n,
+            marker: 0,
+            attribs: vec![],
+            lfs: -1.0,
+        });
+        pts.push(Point {
+            x: minX + 3.0 * d,
+            y: minY - d,
+            id: n + 1,
+            marker: 0,
+            attribs: vec![],
+            lfs: -1.0,
+        });
+        pts.push(Point {
+            x: minX - d,
+            y: minY + 3.0 * d,
+            id: n + 2,
+            marker: 0,
+            attribs: vec![],
+            lfs: -1.0,
+        });
+
+        let tris = &mut mesh.triangles;
+        tris.clear();
+        tris.push(Triangle {
+            v: [n, n + 1, n + 2],
+            neighbors: [-1, -1, -1],
+            region_attrib: 0.0,
+            region_max_area: -1.0,
+            marker: 0,
+            generation: 0,
+        });
+
+        let mut order: Vec<i32> = (0..n).collect();
+        cppSortBy(&mut order, |a, b| {
+            pts[*a as usize].x < pts[*b as usize].x
+                || (pts[*a as usize].x == pts[*b as usize].x
+                    && pts[*a as usize].y < pts[*b as usize].y)
+        });
+
+        let mut lastTri = 0;
+        let mut visitEpoch: Vec<i32> = vec![];
+        let mut epoch = 0;
+        let mut bad: Vec<i32> = vec![];
+        let mut stk: Vec<i32> = vec![];
+        let mut slots: Vec<i32> = vec![];
+        let mut badEpoch: Vec<i32> = vec![];
+        let mut pidxFan: Vec<(i32, (i32, i32))> = vec![];
+        let mut skippedPts = 0;
+
+        for ii in 0..n {
+            let pidx = order[ii as usize];
+            let p = &pts[pidx as usize];
+            let mut startTri = -1;
+            {
+                let mut cur = lastTri.min(tris.len() as i32 - 1);
+                for _step in 0..tris.len() as i32 * 2 {
+                    let t = &tris[cur as usize];
+                    if t.v[0] < 0 {
+                        cur = 0;
+                        continue;
+                    }
+                    let o0 = orient2d(&pts[t.v[0] as usize], &pts[t.v[1] as usize], p);
+                    let o1 = orient2d(&pts[t.v[1] as usize], &pts[t.v[2] as usize], p);
+                    let o2 = orient2d(&pts[t.v[2] as usize], &pts[t.v[0] as usize], p);
+                    if o0 >= -state.eps && o1 >= -state.eps && o2 >= -state.eps {
+                        startTri = cur;
+                        break;
+                    }
+                    let mut w: i32 = -1;
+                    let mut wv = 0.0;
+                    if o0 < wv {
+                        wv = o0;
+                        w = 0;
+                    }
+                    if o1 < wv {
+                        wv = o1;
+                        w = 1;
+                    }
+                    if o2 < wv {
+                        wv = o2;
+                        w = 2;
+                    }
+                    if w >= 0 && t.neighbors[w as usize] >= 0 {
+                        cur = t.neighbors[w as usize];
+                    } else {
+                        break;
+                    }
+                }
+                if startTri < 0 {
+                    for i in 0..tris.len() as i32 {
+                        let t = &tris[i as usize];
+                        if t.v[0] < 0 {
+                            continue;
+                        }
+                        if orient2d(&pts[t.v[0] as usize], &pts[t.v[1] as usize], p) >= -state.eps
+                            && orient2d(&pts[t.v[1] as usize], &pts[t.v[2] as usize], p)
+                                >= -state.eps
+                            && orient2d(&pts[t.v[2] as usize], &pts[t.v[0] as usize], p)
+                                >= -state.eps
+                        {
+                            startTri = i;
+                            break;
+                        }
+                    }
+                }
+            }
+            if startTri < 0 {
+                skippedPts += 1;
+                continue;
+            }
+
+            for _refine in 0..tris.len() as i32 {
+                let t = &tris[startTri as usize];
+                let mut negEdge = -1;
+                for j in 0..3 {
+                    if orient2d(&pts[t.v[j] as usize], &pts[t.v[(j + 1) % 3] as usize], p) < 0.0 {
+                        negEdge = j as i32;
+                        break;
+                    }
+                }
+                if negEdge < 0 {
+                    break;
+                }
+                let nb = t.neighbors[negEdge as usize];
+                if nb < 0 {
+                    break;
+                }
+                startTri = nb;
+            }
+
+            epoch += 1;
+            visitEpoch.resize(tris.len(), 0);
+            badEpoch.resize(tris.len(), 0);
+            bad.clear();
+            stk.clear();
+            stk.push(startTri);
+            while let Some(cur) = stk.pop() {
+                if cur < 0 || cur >= tris.len() as i32 || visitEpoch[cur as usize] == epoch {
+                    continue;
+                }
+                visitEpoch[cur as usize] = epoch;
+                let t = &tris[cur as usize];
+                if t.v[0] < 0 {
+                    continue;
+                }
+                if inCircle(
+                    &pts[t.v[0] as usize],
+                    &pts[t.v[1] as usize],
+                    &pts[t.v[2] as usize],
+                    p,
+                ) > 0.0
+                {
+                    bad.push(cur);
+                    badEpoch[cur as usize] = epoch;
+                    for j in 0..3 {
+                        if t.neighbors[j] >= 0 && visitEpoch[t.neighbors[j] as usize] != epoch {
+                            stk.push(t.neighbors[j]);
+                        }
+                    }
+                }
+            }
+
+            if bad.is_empty() {
+                skippedPts += 1;
+                continue;
+            }
+
+            let mut poly: Vec<BndEdge> = vec![];
+            for &bi in &bad {
+                let t = &tris[bi as usize];
+                for j in 0..3 {
+                    let nb = t.neighbors[j];
+                    if nb < 0 || badEpoch[nb as usize] != epoch {
+                        let mut oe = -1;
+                        if nb >= 0 {
+                            for k in 0..3 {
+                                if tris[nb as usize].neighbors[k] == bi {
+                                    oe = k as i32;
+                                    break;
+                                }
+                            }
+                        }
+                        poly.push(BndEdge {
+                            v0: t.v[j],
+                            v1: t.v[(j + 1) % 3],
+                            outerTri: nb,
+                            outerLocalEdge: oe,
+                        });
+                    }
+                }
+            }
+
+            let nNew = poly.len() as i32;
+            cppSortBy(&mut bad, |a, b| a < b);
+            slots.clear();
+            for i in 0..nNew.min(bad.len() as i32) {
+                slots.push(bad[i as usize]);
+            }
+            while slots.len() < nNew as usize {
+                slots.push(tris.len() as i32);
+                tris.push(deadTriangle());
+            }
+            for i in nNew..bad.len() as i32 {
+                tris[bad[i as usize] as usize].v = [-1, -1, -1];
+                tris[bad[i as usize] as usize].neighbors = [-1, -1, -1];
+            }
+
+            for i in 0..nNew as usize {
+                let s = slots[i] as usize;
+                tris[s].v = [poly[i].v0, poly[i].v1, pidx];
+                tris[s].neighbors = [-1, -1, -1];
+                tris[s].region_attrib = 0.0;
+                tris[s].region_max_area = -1.0;
+                tris[s].marker = 0;
+            }
+
+            for i in 0..nNew as usize {
+                let s = slots[i] as usize;
+                if poly[i].outerTri < 0 {
+                    continue;
+                }
+                for j in 0..3 {
+                    let a = tris[s].v[j];
+                    let b = tris[s].v[(j + 1) % 3];
+                    if (a == poly[i].v0 && b == poly[i].v1) || (a == poly[i].v1 && b == poly[i].v0)
+                    {
+                        tris[s].neighbors[j] = poly[i].outerTri;
+                        if poly[i].outerLocalEdge >= 0 {
+                            tris[poly[i].outerTri as usize].neighbors
+                                [poly[i].outerLocalEdge as usize] = s as i32;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            pidxFan.clear();
+            for i in 0..nNew as usize {
+                let s = slots[i] as usize;
+                for j in 0..3 {
+                    let a = tris[s].v[j];
+                    let b = tris[s].v[(j + 1) % 3];
+                    if a != pidx && b != pidx {
+                        continue;
+                    }
+                    let other = if a == pidx { b } else { a };
+                    let mut found = -1;
+                    for q in 0..pidxFan.len() {
+                        if pidxFan[q].0 == other {
+                            found = q as i32;
+                            break;
+                        }
+                    }
+                    if found >= 0 {
+                        let (os, oe) = pidxFan[found as usize].1;
+                        tris[s].neighbors[j] = os;
+                        tris[os as usize].neighbors[oe as usize] = s as i32;
+                        pidxFan.swap_remove(found as usize);
+                    } else {
+                        pidxFan.push((other, (s as i32, j as i32)));
+                    }
+                }
+            }
+            lastTri = slots[0];
+        }
+        if skippedPts > 0 {
+            eprintln!(
+                "Warning: {} point{} could not be inserted (duplicate or unlocatable); left unconnected.",
+                skippedPts,
+                if skippedPts == 1 { "" } else { "s" }
+            );
+        }
+
+        let mut keep = vec![false; tris.len()];
+        for i in 0..tris.len() {
+            if tris[i].v[0] < 0 {
+                continue;
+            }
+            if tris[i].v[0] >= n || tris[i].v[1] >= n || tris[i].v[2] >= n {
+                continue;
+            }
+            keep[i] = true;
+        }
+        let mut remap = vec![-1; tris.len()];
+        let mut newTris: Vec<Triangle> = vec![];
+        for i in 0..tris.len() {
+            if keep[i] {
+                remap[i] = newTris.len() as i32;
+                newTris.push(tris[i].clone());
+            }
+        }
+        for t in &mut newTris {
+            for j in 0..3 {
+                t.neighbors[j] = if t.neighbors[j] >= 0 {
+                    remap[t.neighbors[j] as usize]
+                } else {
+                    -1
+                };
+            }
+        }
+        *tris = newTris;
+        pts.truncate(n as usize);
+    }
+
+    mesh.rebuildAdjacency();
+    let mut orphanVisitEpoch: Vec<i32> = vec![];
+    let mut orphanEpoch = 0;
+    for _retry in 0..10 {
+        let n = mesh.vertices.len() as i32;
+        let mut inMesh = vec![false; n as usize];
+        for t in &mesh.triangles {
+            if t.v[0] >= 0 {
+                for j in 0..3 {
+                    if t.v[j] < n {
+                        inMesh[t.v[j] as usize] = true;
+                    }
+                }
+            }
+        }
+        let mut orphans = vec![];
+        for i in 0..n {
+            if !inMesh[i as usize] {
+                orphans.push(i);
+            }
+        }
+        if orphans.is_empty() {
+            break;
+        }
+
+        for pidx in orphans {
+            let (px, py) = {
+                let p = &mesh.vertices[pidx as usize];
+                (p.x, p.y)
+            };
+            let containTri = mesh.locateTriangle(px, py, 0, state);
+            if containTri < 0 {
+                continue;
+            }
+            let pts = &mut mesh.vertices;
+            let tris = &mut mesh.triangles;
+            let p = &pts[pidx as usize];
+            let mut tooClose = false;
+            for j in 0..3 {
+                let dx2 = pts[tris[containTri as usize].v[j] as usize].x - p.x;
+                let dy2 = pts[tris[containTri as usize].v[j] as usize].y - p.y;
+                if dx2 * dx2 + dy2 * dy2 < state.eps * state.eps {
+                    tooClose = true;
+                    break;
+                }
+            }
+            if tooClose {
+                continue;
+            }
+
+            orphanEpoch += 1;
+            orphanVisitEpoch.resize(tris.len(), 0);
+            let mut bad: Vec<i32> = vec![];
+            let mut stk = vec![containTri];
+            while let Some(cur) = stk.pop() {
+                if cur < 0
+                    || cur >= tris.len() as i32
+                    || orphanVisitEpoch[cur as usize] == orphanEpoch
+                {
+                    continue;
+                }
+                orphanVisitEpoch[cur as usize] = orphanEpoch;
+                let t = &tris[cur as usize];
+                if t.v[0] < 0 {
+                    continue;
+                }
+                if inCircle(
+                    &pts[t.v[0] as usize],
+                    &pts[t.v[1] as usize],
+                    &pts[t.v[2] as usize],
+                    p,
+                ) > 0.0
+                {
+                    bad.push(cur);
+                    for j in 0..3 {
+                        if t.neighbors[j] >= 0
+                            && orphanVisitEpoch[t.neighbors[j] as usize] != orphanEpoch
+                        {
+                            stk.push(t.neighbors[j]);
+                        }
+                    }
+                }
+            }
+            if bad.is_empty() {
+                bad.push(containTri);
+            }
+
+            let badSet: HashSet<i32> = bad.iter().copied().collect();
+            let mut poly: Vec<BndEdge> = vec![];
+            for &bi in &bad {
+                let t = &tris[bi as usize];
+                for j in 0..3 {
+                    let nb = t.neighbors[j];
+                    if nb < 0 || !badSet.contains(&nb) {
+                        let mut oe = -1;
+                        if nb >= 0 {
+                            for k in 0..3 {
+                                if tris[nb as usize].neighbors[k] == bi {
+                                    oe = k as i32;
+                                    break;
+                                }
+                            }
+                        }
+                        poly.push(BndEdge {
+                            v0: t.v[j],
+                            v1: t.v[(j + 1) % 3],
+                            outerTri: nb,
+                            outerLocalEdge: oe,
+                        });
+                    }
+                }
+            }
+
+            let nNew = poly.len() as i32;
+            cppSortBy(&mut bad, |a, b| a < b);
+            let mut slots: Vec<i32> = vec![];
+            for i in 0..nNew.min(bad.len() as i32) {
+                slots.push(bad[i as usize]);
+            }
+            while slots.len() < nNew as usize {
+                slots.push(tris.len() as i32);
+                tris.push(deadTriangle());
+            }
+            for i in nNew..bad.len() as i32 {
+                tris[bad[i as usize] as usize].v = [-1, -1, -1];
+                tris[bad[i as usize] as usize].neighbors = [-1, -1, -1];
+            }
+
+            for i in 0..nNew as usize {
+                let s = slots[i] as usize;
+                tris[s].v = [poly[i].v0, poly[i].v1, pidx];
+                tris[s].neighbors = [-1, -1, -1];
+                tris[s].region_attrib = 0.0;
+                tris[s].region_max_area = -1.0;
+                tris[s].marker = 0;
+                if orient2d(
+                    &pts[tris[s].v[0] as usize],
+                    &pts[tris[s].v[1] as usize],
+                    &pts[tris[s].v[2] as usize],
+                ) < 0.0
+                {
+                    tris[s].v.swap(0, 1);
+                }
+            }
+
+            for i in 0..nNew as usize {
+                let s = slots[i] as usize;
+                if poly[i].outerTri < 0 {
+                    continue;
+                }
+                for j in 0..3 {
+                    let a = tris[s].v[j];
+                    let b = tris[s].v[(j + 1) % 3];
+                    if (a == poly[i].v0 && b == poly[i].v1) || (a == poly[i].v1 && b == poly[i].v0)
+                    {
+                        tris[s].neighbors[j] = poly[i].outerTri;
+                        if poly[i].outerLocalEdge >= 0 {
+                            tris[poly[i].outerTri as usize].neighbors
+                                [poly[i].outerLocalEdge as usize] = s as i32;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            let mut pidxEdges: HashMap<i32, (i32, i32)> = HashMap::new();
+            for i in 0..nNew as usize {
+                let s = slots[i] as usize;
+                for j in 0..3 {
+                    let a = tris[s].v[j];
+                    let b = tris[s].v[(j + 1) % 3];
+                    if a != pidx && b != pidx {
+                        continue;
+                    }
+                    let other = if a == pidx { b } else { a };
+                    if let Some((os, oe)) = pidxEdges.remove(&other) {
+                        tris[s].neighbors[j] = os;
+                        tris[os as usize].neighbors[oe as usize] = s as i32;
+                    } else {
+                        pidxEdges.insert(other, (s as i32, j as i32));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn point(x: f64, y: f64, id: i32) -> Point {
+        Point {
+            x,
+            y,
+            id,
+            ..Point::default()
+        }
+    }
+
+    #[test]
+    fn empty_input_clears_triangles() {
+        let mut mesh = Mesh::default();
+        let mut state = PipelineState::default();
+        buildDelaunay(&mut mesh, &mut state);
+        assert!(mesh.triangles.is_empty());
+    }
+
+    #[test]
+    fn square_has_two_ccw_triangles_and_no_super_vertices() {
+        let mut mesh = Mesh {
+            vertices: vec![
+                point(0.0, 0.0, 0),
+                point(1.0, 0.0, 1),
+                point(1.0, 1.0, 2),
+                point(0.0, 1.0, 3),
+            ],
+            ..Mesh::default()
+        };
+        let mut state = PipelineState::default();
+        buildDelaunay(&mut mesh, &mut state);
+        assert_eq!(mesh.vertices.len(), 4);
+        assert_eq!(mesh.triangles.len(), 2);
+        assert_eq!(state.eps, (2.0f64.sqrt()) * EPS_SCALE);
+        for t in &mesh.triangles {
+            assert!(t.v.iter().all(|&v| v >= 0 && v < 4));
+            assert!(
+                orient2d(
+                    &mesh.vertices[t.v[0] as usize],
+                    &mesh.vertices[t.v[1] as usize],
+                    &mesh.vertices[t.v[2] as usize],
+                ) > 0.0
+            );
+        }
+        let mut v2t = vec![vec![]; mesh.vertices.len()];
+        for (ti, t) in mesh.triangles.iter().enumerate() {
+            for &v in &t.v {
+                v2t[v as usize].push(ti as i32);
+            }
+        }
+        for t in &mesh.triangles {
+            for j in 0..3 {
+                assert!(mesh.hasEdge(t.v[j], t.v[(j + 1) % 3], &v2t));
+            }
+        }
+    }
+
+    #[test]
+    fn duplicate_coordinates_are_left_unconnected() {
+        let mut mesh = Mesh {
+            vertices: vec![
+                point(0.0, 0.0, 0),
+                point(1.0, 0.0, 1),
+                point(0.0, 1.0, 2),
+                point(0.0, 0.0, 3),
+            ],
+            ..Mesh::default()
+        };
+        let mut state = PipelineState::default();
+        buildDelaunay(&mut mesh, &mut state);
+        assert_eq!(mesh.vertices.len(), 4);
+        assert!(!mesh.triangles.iter().any(|t| t.v.contains(&3)));
+    }
+}
