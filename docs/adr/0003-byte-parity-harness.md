@@ -28,7 +28,7 @@ The complete historical sanity battery is not publicly available from the pinned
 
 ### Declared coverage limitation
 
-The 17 unavailable exact battery filenames are historical behavior references only, not a sourcing checklist. ADR 0006 stops exact-file sourcing and assigns the R1-R16 evidence map and gap dispositions to `tests/parity/coverage.md`. Synthetic coverage does not establish exact legacy parity or complete historical-battery coverage. Issue #14 remains open until its declared behavioral reviews are complete; the R5 and R12 dispositions are recorded in `tests/parity/coverage.md`.
+The 17 unavailable exact battery filenames are historical behavior references only, not a sourcing checklist. ADR 0006 stops exact-file sourcing and assigns the R1-R16 evidence map and gap dispositions to `tests/parity/coverage.md`. Synthetic coverage does not establish exact legacy parity or complete historical-battery coverage. The declared behavioral reviews and the R5 and R12 dispositions are complete and recorded in `tests/parity/coverage.md` and `tests/parity/historical-behavior-review.md`.
 
 Stage-0 implementation may proceed. Parity claims are limited to active manifest coverage and the explicit accepted, partial, indirect, and deferred limitations in the coverage map.
 
