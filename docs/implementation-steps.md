@@ -1,14 +1,14 @@
 # Implementation steps
 
-Binding sequence for the meshew port, fixed in the map-completion review (issue #10, map #3). Derived from ADR 0001 (port strategy), ADR 0002 (compat layer contract), ADR 0003 (byte-parity harness) and ADR 0004 (workspace and CI). Implementation happens outside the wayfinder map, in separate steps; this document is the handoff. Any deviation is an explicit decision, not routine maintenance.
+Binding sequence for the meshew port, fixed in the map-completion review (issue #10, map #3). Derived from ADR 0001 (port strategy), ADR 0002 (compat layer contract), ADR 0003 (byte-parity harness), ADR 0004 (workspace and CI), and ADR 0006 (synthetic coverage). Implementation happens outside the wayfinder map, in separate steps; this document is the handoff. Any deviation is an explicit decision, not routine maintenance.
 
 ## Phase A: stage 0 transliteration
 
 Five slices, one PR each, in fixed order. Interim gate per slice: unit and golden tests plus the quality job (fmt --check, clippy -D warnings, test, doc -D warnings). The full corpus gate becomes binding at A5 and stays binding from then on. Stage 0 targets the CLI path only.
 
 - A1 float256 + predicates (orient2d/inCircle). Creates the meshew package and .github/workflows/ci.yml (quality job). Exit gate: unit/golden tests green; differential test against a live-compiled C++ micro-harness (float256.cpp plus a small driver: recreated pred_test.cpp cases and random vectors); quality job green.
-- A2 number formatters, both families. Exit gate: golden tests byte-identical; numeric synthetic cases (R1/R2/R3/R8/R9) green.
-- A3 readers (.node/.poly/.fem/.fee/.feh/.fec). Exit gate: reader synthetic cases (R11/R12/R16) green; unit/golden tests green.
+- A2 number formatters, both families. Exit gate: golden tests byte-identical; numeric synthetic cases (R1/R3/R9) green. R2 remains an accepted non-C-locale limitation and R8 belongs to C1 under ADR 0005.
+- A3 readers (.node/.poly/.fem/.fee/.feh/.fec). Exit gate: active reader synthetic cases (R11/R12/R16) green; unit/golden tests green. The CLI-reachable Steiner-cap gap remains explicit in `tests/parity/coverage.md`.
 - A4 pipeline stages 0-12. Exit gate: interim unit/golden tests green.
 - A5 CLI entry. Creates meshew-cli (binary meshew), the parity job and Windows smoke step 1. Exit gate: full active manifest byte-identical in a local build-server run with the CI runner script and in CI. Milestone: CLI parity; from here the corpus gate is binding permanently.
 
@@ -36,4 +36,4 @@ Settled in the map-completion review (issue #10):
 
 - Upstream drift: the compat target is the vendored tangle 0.4.30 @ 8d6adc3 permanently. Any newer upstream release triggers an explicit re-baselining decision (re-vendor, new oracle pin, fresh parity evidence, new ADR), never automatic adoption.
 - Publish and versioning: crates stay unpublished (no crates.io). femm-qt pins an exact meshew git tag. The tag numbering scheme is decided when the capi phase approaches.
-- Legacy fixtures: issue #14 (sourcing the 17 exact legacy files) runs independently and does not block phase A; parity claims stay limited to active manifest coverage per ADR 0003 until it resolves.
+- Synthetic coverage: issue #14 tracks risk-mapped synthetic coverage under ADR 0006, not exact-file sourcing. Parity claims stay limited to active manifest coverage and `tests/parity/coverage.md`. R5/R12 follow-ups and the C1/C2 deferrals for R8/R14/R15 remain explicit; no exact legacy or complete historical-battery claim is made.

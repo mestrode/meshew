@@ -1,0 +1,55 @@
+# Parity coverage map
+
+This map is the active R1-R16 evidence register required by ADR 0006. It describes behavioral coverage, not historical filename completeness. No exact legacy parity or complete historical-battery claim is made.
+
+Statuses mean:
+
+- Covered: existing unit, differential, golden, or active parity evidence addresses the risk.
+- Partial: useful evidence exists, but a specific behavior remains untested in the active CLI corpus.
+- Indirect: code audit and broad differential tests apply, but no focused fixture isolates the named interaction.
+- Deferred: an accepted ADR assigns the work to a later compat phase.
+- Accepted limitation: the current parity contract explicitly excludes the behavior.
+
+## Evidence baseline
+
+The active manifest contains 92 fixtures, 130 parity cases, and one output relation. Fixtures by provenance origin are 27 upstream, 10 femm-qt, 9 generated, and 46 synthetic. The 46 synthetic-origin fixtures comprise 36 in the `synthetic` group and 10 in the `negative` group. Seventy-five active cases use synthetic-origin fixtures.
+
+The first synthetic-coverage slice adds three original meshew-owned fixtures and five cases:
+
+| Fixture | SHA-256 | Cases and assertions |
+| --- | --- | --- |
+| `clean-sort-ties.poly` | `7479aca6d72cf36f72fb30076f10fbb7aa1875bc7b576d365dcc1e90bbd99f9c` | Default hygiene, bare `-C`, and explicit `-C0.000001`; successful meshing, complete output parity, repeated determinism, and oracle-selected merge representatives 3 and 5. |
+| `age-pbc-base.fem` | `2077cb893a7463e3e3007d0a9fb2dc9b694d1a99efd42f5790e659d06306c73e` | Combined anti-periodic PBC and AGE behavior; complete pair, ring, and output-tree parity. |
+| `age-pbc-duplicate.fem` | `fd1b14548b1f546c39663a6efb54c0ec1839d91f67653191ea68b37c1cb21e9c` | The base model plus one duplicate point; complete output parity and the `age-pbc-duplicate-cleanup-invariance` relation against the base case. |
+
+All three are generated deterministically by `tests/parity/generators/generate_coverage_slice.py`. The relation compares statuses and complete output trees for oracle-base versus oracle-duplicate and candidate-base versus candidate-duplicate.
+
+## R1-R16 register
+
+| Risk | Status | Current evidence | Gap and next action |
+| --- | --- | --- | --- |
+| R1. Number-formatting families | Covered | A2 golden and live differential vectors, `number_format.rs`, `writers_a5.rs`, active `.tstamp`, `-g`, `.pbc`, node, element, edge, neighbor, and poly cases. | No new fixture required. |
+| R2. Locale sensitivity | Accepted limitation | C-locale parsing and formatting are tested. Non-C locales are excluded by ADR 0003. | Retain the explicit limitation. A synthetic file cannot establish non-C-locale parity. |
+| R3. `strtod` grammar | Covered | `strtod.rs`, active `strtod-grammar.fem`, `strtod-special.fem`, header grammar cases, and CLI optional-suffix cases. | No new fixture required. |
+| R4. Sort instability on ties | Covered | `duplicate-refusal.poly`, near-duplicate `clean-duplicates.poly`, `rcm-ties.poly`, sort/heap differential tests, tied AGE-ring writer differentials, and the new clean-sort and PBC+AGE cases. | The first slice isolates successful exact-duplicate and equal-x cleanup with distinct merge representatives. The PBC+AGE relation covers duplicate-cleanup invariance. Reopen if a new output-relevant tie is found. |
+| R5. Unordered-container iteration | Indirect | Source audit and A4 stage and pipeline differentials exercise cavity, encroachment, and refinement paths broadly. | Complete the final audit under issue #14. Add an encroachment-cell tie fixture only if an output-relevant choice is found. |
+| R6. Global mutable EPS | Covered | Rust threads EPS through `PipelineState`. A4 unit, golden, stage, and pipeline differentials compare the value and dependent behavior; the clean-sort cases exercise explicit and default cleanup tolerances. | No new fixture required. |
+| R7. Coordinate shift round trip | Covered | Active `shift-roundtrip.poly` with three repetitions, plus unit and golden pipeline cases. | No new fixture required. |
+| R8. FP environment and contraction | Deferred | Active parity assumes default x86-64 MXCSR `0x1f80`. ADR 0005 assigns nondefault MXCSR states and restoration checks to C1. | C1 owns the permanent MXCSR matrix and reader sticky-flag fixture. Default-state CLI parity is not nondefault-MXCSR coverage. |
+| R9. Arc-discretization FP sequences | Covered | Active arc clamp, first-arc chord count, AGE round trip, `%.1e` edge, PBC arcs, Kelvin derivatives, thin-gap cases, and the combined PBC+AGE pair. | No new fixture required. |
+| R10. RCM and element order | Covered | Active `rcm-ties.poly`, CLI `-R`, FEMM forced reordering, and stable element-order differentials. | No new fixture required. |
+| R11. File naming and numbering | Covered | Active default and focused naming, zero/one-based indices, bare-base probe order, full-filename handling, `-g`, `-x`, output-open cases, and the PBC+AGE outputs. | No new fixture required. |
+| R12. Exit codes and refusals | Partial | The corpus has broad parse, mesh, PBC, AGE, and CLI refusals. A direct pipeline test reaches the Steiner limit with `min_angle=61`. | The CLI clamps `-q` to 33.8, so the unit case is not CLI-reachable. Spike a deterministic geometry at `q<=33.8` under issue #14 or record an explicit accepted limitation. |
+| R13. Determinism | Covered | Active repeated serial cases, repeated A4 differential runs, repeated CLI calls, repeated clean-sort default hygiene, and the PBC+AGE cross-fixture relation. | No new fixture required. |
+| R14. Console text | Deferred | CLI console output is advisory. Compat `Error:` text is assigned to C1/C2. | Use a compat harness that captures host-visible diagnostics. A fixture alone is insufficient. |
+| R15. `openWithRetry` timing | Deferred | The retry policy is implemented, but controlled lock timing belongs to the compat phase. | Use a controlled lock harness in C1/C2. A fixture alone is insufficient. |
+| R16. Reader semantics | Covered | Active success and refusal fixtures cover `.node`, `.poly`, `.fem`, `.fee`, `.feh`, and `.fec`, including companions, base indices, LFS, arcs, markers, PBC, AGE, headers, and the combined PBC+AGE reader/cleanup interaction. | No new fixture required. |
+
+## Historical behavior review
+
+The following names are references for behavioral review only. They are not a sourcing checklist and do not have nominal synthetic counterparts.
+
+- `.poly`: `adjpbc`, `vf`, `test_orig`, `ex/A`, `ex/airfoil_exterior`, `ex/airfoil_interior`, `ex/double_hex`, `ex/double_hex3`, `ex/la`.
+- `.fem`: `Antunes`, `my_SPM_motor`, `bigModel`, `TinyTriAngleTest`, `2horseAGE`, `2horseAGE_dup`, `kelvin_half`, `kelvin_half_auxfirst`.
+
+Issue #14 remains open until the R5 and R12 dispositions and the `.poly`/`.fem` historical behavior review are complete. R8, R14, and R15 remain explicitly assigned to C1/C2. External FEMM downloads without redistribution terms remain excluded from the repository, manifest, and CI.

@@ -1674,6 +1674,97 @@
       },
       "sha256": "e3da2b04250fb5477b24f64ab9bebfba4f8247b74c0602f12c6297c58b46bb7e",
       "active": true
+    },
+    {
+      "id": "synthetic:clean-sort-ties.poly",
+      "path": "clean-sort-ties.poly",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "original_path": "clean-sort-ties.poly",
+        "copyright": "2026 mestrode",
+        "license": "MIT",
+        "license_file": "LICENSES/MIT.txt",
+        "license_sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+        "generator": "tests/parity/generators/generate_coverage_slice.py",
+        "risks": [
+          "R4(a)",
+          "R4(b)",
+          "R6",
+          "R13"
+        ],
+        "note": "Original meshew-owned geometry with separated exact-duplicate and equal-x clusters; no legacy source bytes."
+      },
+      "sha256": "7479aca6d72cf36f72fb30076f10fbb7aa1875bc7b576d365dcc1e90bbd99f9c",
+      "expected_generated_output_sha256": "7479aca6d72cf36f72fb30076f10fbb7aa1875bc7b576d365dcc1e90bbd99f9c",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_coverage_slice.py",
+        "{generated_dir}"
+      ],
+      "active": true
+    },
+    {
+      "id": "synthetic:age-pbc-base.fem",
+      "path": "age-pbc-base.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "original_path": "age-pbc-base.fem",
+        "copyright": "2026 mestrode",
+        "license": "MIT",
+        "license_file": "LICENSES/MIT.txt",
+        "license_sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+        "generator": "tests/parity/generators/generate_coverage_slice.py",
+        "risks": [
+          "R4(d)",
+          "R9",
+          "R11",
+          "R16"
+        ],
+        "note": "Original meshew-owned annular-sector geometry with two anti-periodic PBC pairs and one AGE band."
+      },
+      "sha256": "2077cb893a7463e3e3007d0a9fb2dc9b694d1a99efd42f5790e659d06306c73e",
+      "expected_generated_output_sha256": "2077cb893a7463e3e3007d0a9fb2dc9b694d1a99efd42f5790e659d06306c73e",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_coverage_slice.py",
+        "{generated_dir}"
+      ],
+      "active": true
+    },
+    {
+      "id": "synthetic:age-pbc-duplicate.fem",
+      "path": "age-pbc-duplicate.fem",
+      "group": "synthetic",
+      "provenance": {
+        "origin_group": "synthetic",
+        "source": "meshew-owned synthetic fixture",
+        "original_path": "age-pbc-duplicate.fem",
+        "copyright": "2026 mestrode",
+        "license": "MIT",
+        "license_file": "LICENSES/MIT.txt",
+        "license_sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+        "generator": "tests/parity/generators/generate_coverage_slice.py",
+        "risks": [
+          "R4(a)",
+          "R4(d)",
+          "R9",
+          "R13",
+          "R16"
+        ],
+        "note": "Meshew-owned derivative of age-pbc-base.fem with one exact duplicate point appended; not a legacy artifact."
+      },
+      "sha256": "fd1b14548b1f546c39663a6efb54c0ec1839d91f67653191ea68b37c1cb21e9c",
+      "expected_generated_output_sha256": "fd1b14548b1f546c39663a6efb54c0ec1839d91f67653191ea68b37c1cb21e9c",
+      "generator_command": [
+        "python3",
+        "tests/parity/generators/generate_coverage_slice.py",
+        "{generated_dir}"
+      ],
+      "active": true
     }
   ],
   "cases": [
@@ -4504,31 +4595,136 @@
         "g",
         "Q"
       ]
+    },
+    {
+      "id": "synthetic-clean-sort-ties-default",
+      "fixture": "synthetic:clean-sort-ties.poly",
+      "args": [
+        "-p",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "companions": [],
+      "covering_switches": [
+        "p",
+        "Q"
+      ],
+      "expect_empty_outputs": false,
+      "precreate_dirs": [],
+      "repeat": 2,
+      "timeout": 60,
+      "note": "Always-on hygiene merges both clusters; complete output parity gates the oracle-selected markers 3 and 5."
+    },
+    {
+      "id": "synthetic-clean-sort-ties-bare-C",
+      "fixture": "synthetic:clean-sort-ties.poly",
+      "args": [
+        "-p",
+        "-C",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "companions": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ],
+      "expect_empty_outputs": false,
+      "precreate_dirs": [],
+      "repeat": 1,
+      "timeout": 60,
+      "note": "Bare -C uses the default cleanup tolerance and gates merge representatives through complete output parity."
+    },
+    {
+      "id": "synthetic-clean-sort-ties-explicit-C",
+      "fixture": "synthetic:clean-sort-ties.poly",
+      "args": [
+        "-p",
+        "-C0.000001",
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "companions": [],
+      "covering_switches": [
+        "p",
+        "C",
+        "Q"
+      ],
+      "expect_empty_outputs": false,
+      "precreate_dirs": [],
+      "repeat": 1,
+      "timeout": 60,
+      "note": "Explicit -C tolerance gates the same successful cleanup and merge representatives."
+    },
+    {
+      "id": "synthetic-age-pbc-base",
+      "fixture": "synthetic:age-pbc-base.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "companions": [],
+      "covering_switches": [
+        "Q"
+      ],
+      "expect_empty_outputs": false,
+      "precreate_dirs": [],
+      "repeat": 1,
+      "timeout": 60,
+      "note": "Combined anti-periodic PBC pairs and AGE ring; complete output parity gates valid pair and ring outputs.",
+      "input_name": "model.fem"
+    },
+    {
+      "id": "synthetic-age-pbc-duplicate",
+      "fixture": "synthetic:age-pbc-duplicate.fem",
+      "args": [
+        "-Q",
+        "{input}"
+      ],
+      "expected": {
+        "exit": 0
+      },
+      "companions": [],
+      "covering_switches": [
+        "Q"
+      ],
+      "expect_empty_outputs": false,
+      "precreate_dirs": [],
+      "repeat": 1,
+      "timeout": 60,
+      "note": "The appended duplicate is cleaned away; an explicit output relation asserts invariance against the base case.",
+      "input_name": "model.fem"
+    }
+  ],
+  "output_relations": [
+    {
+      "id": "age-pbc-duplicate-cleanup-invariance",
+      "cases": [
+        "synthetic-age-pbc-base",
+        "synthetic-age-pbc-duplicate"
+      ]
     }
   ],
   "coverage_limitation": {
     "issue": 14,
-    "statement": "The active manifest is not the complete historical battery. These 17 exact legacy files remain absent and nonblocking; no parity claim is made for them.",
-    "missing_exact_files": [
-      "adjpbc.poly",
-      "vf.poly",
-      "test_orig.poly",
-      "ex/A.poly",
-      "ex/airfoil_exterior.poly",
-      "ex/airfoil_interior.poly",
-      "ex/double_hex.poly",
-      "ex/double_hex3.poly",
-      "ex/la.poly",
-      "Antunes.fem",
-      "my_SPM_motor.fem",
-      "bigModel.fem",
-      "TinyTriAngleTest.fem",
-      "2horseAGE.fem",
-      "2horseAGE_dup.fem",
-      "kelvin_half.fem",
-      "kelvin_half_auxfirst.fem"
-    ],
-    "synthetic_derivatives": "The active kelvin_half.fem and kelvin_half_auxfirst.fem entries are meshew-owned synthetic derivatives, not the missing exact legacy files.",
+    "statement": "Parity claims are limited to the active manifest and tests/parity/coverage.md. Synthetic coverage does not establish exact legacy parity or complete historical-battery coverage.",
+    "policy": "ADR 0006",
+    "historical_behavior_review": "The 17 unavailable legacy filenames are behavioral references only, not sourcing requirements or nominal synthetic counterparts.",
+    "active_gaps": "R5 remains indirect pending the final audit; R12 lacks an active CLI-reachable Steiner-cap refusal; R8 is deferred to C1; R14 and R15 are deferred to C1/C2; R2 excludes non-C locales.",
+    "synthetic_derivatives": "The active kelvin_half.fem and kelvin_half_auxfirst.fem entries are meshew-owned synthetic derivatives, not exact legacy files.",
     "mxcsr": "R8 coverage assumes initial x86-64 Default MXCSR 0x1f80. Permanent nondefault-MXCSR tests belong to C1 under ADR 0005."
   },
   "toolchain": {

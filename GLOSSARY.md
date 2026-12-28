@@ -16,6 +16,10 @@ _Avoid_: phase, sprint
 One manifest-declared oracle and candidate invocation with identical fixture bytes and options, gated on exit status and the complete output manifest.
 _Avoid_: test case (too general)
 
+**Output relation**:
+A manifest-declared cross-case property comparing statuses and complete output trees between two cases for each repetition, separately on oracle and candidate sides.
+_Avoid_: independent parity cases, implicit invariance
+
 **Option-set matrix**:
 The risk-based selection of fixture and switch combinations covering every parsed switch and the R1-R16 divergence interactions. It is not a full cross-product.
 _Avoid_: test matrix, coverage grid
@@ -29,12 +33,12 @@ A deterministic input produced at parity time by a pinned upstream generator and
 _Avoid_: golden fixture
 
 **Synthetic fixture**:
-A meshew-owned input or derived replacement created to exercise a documented divergence risk, with provenance and an R-number mapping. It is not an exact upstream artifact unless separately sourced.
+A meshew-owned input or derived replacement created to exercise a documented divergence risk. ADR 0006 requires a deterministic generator, distinct synthetic name, provenance, explicit copyright and redistribution license evidence, hash verification, and an R-number mapping. It is not an exact upstream or legacy artifact.
 _Avoid_: fake fixture, upstream fixture
 
 **Legacy fixture**:
-An exact historical battery input tracked outside the active corpus until its provenance and bytes are sourced.
-_Avoid_: missing test, optional fixture
+A historical battery filename retained only as a behavioral reference under ADR 0006. It is not a sourcing requirement or evidence of exact legacy parity.
+_Avoid_: missing test, optional fixture, synthetic counterpart
 
 **Byte identity**:
 The property that meshew's output files (.node/.ele/.edge/.neigh/.poly/.pbc), exit codes and refusal behavior match the oracle exactly on every corpus fixture. Permanent and serial.
