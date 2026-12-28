@@ -35,7 +35,18 @@ def write_executable(path, text):
 
 
 class RunnerHarness:
-    def __init__(self, root, *, input_name="input.node", companions=(), precreate_dirs=(), oracle_script="exit 0", candidate_script="exit 0"):
+    def __init__(
+        self,
+        root,
+        *,
+        input_name="input.node",
+        companions=(),
+        precreate_dirs=(),
+        oracle_script="exit 0",
+        candidate_script="exit 0",
+        second_case=False,
+        output_relation=False,
+    ):
         self.root = pathlib.Path(root)
         self.repo = self.root / "repo"
         parity_dir = self.repo / "tests" / "parity"
@@ -83,13 +94,36 @@ class RunnerHarness:
                     }
                 )
                 case["companions"].append({"name": companion_name, "fixture": f"f{index}"})
+        cases = [case]
+        if second_case:
+            second_source = fixtures_dir / "second.node"
+            second_source.write_text("0 2 0\n")
+            fixtures.append(
+                {
+                    "id": "f2",
+                    "path": "fixtures/second.node",
+                    "group": "synthetic",
+                    "active": True,
+                    "sha256": sha256_file(second_source),
+                    "provenance": {"source": "runner regression"},
+                }
+            )
+            second = dict(case)
+            second["id"] = "case2"
+            second["fixture"] = "f2"
+            cases.append(second)
         manifest = {
             "toolchain": toolchain_versions(),
             "fixtures": fixtures,
-            "cases": [case],
+            "cases": cases,
             "required_switches": [],
             "coverage_limitation": {"statement": "runner regression only"},
         }
+        if output_relation:
+            assert second_case
+            manifest["output_relations"] = [
+                {"id": "same-output", "cases": ["case1", "case2"]}
+            ]
         self.manifest = self.repo / "tests" / "parity" / "manifest.json"
         self.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
         self.oracle = self.root / "oracle.sh"
@@ -97,21 +131,24 @@ class RunnerHarness:
         write_executable(self.oracle, "#!/bin/sh\n" + oracle_script + "\n")
         write_executable(self.candidate, "#!/bin/sh\n" + candidate_script + "\n")
 
-    def run(self, work_dir=None):
+    def run(self, work_dir=None, filters=()):
         work = pathlib.Path(work_dir or self.root / "work")
+        command = [
+            sys.executable,
+            str(self.runner),
+            "--work-dir",
+            str(work),
+            "--manifest",
+            str(self.manifest),
+            "--oracle-binary",
+            str(self.oracle),
+            "--candidate-binary",
+            str(self.candidate),
+        ]
+        for value in filters:
+            command.extend(["--filter", value])
         return subprocess.run(
-            [
-                sys.executable,
-                str(self.runner),
-                "--work-dir",
-                str(work),
-                "--manifest",
-                str(self.manifest),
-                "--oracle-binary",
-                str(self.oracle),
-                "--candidate-binary",
-                str(self.candidate),
-            ],
+            command,
             capture_output=True,
             text=True,
             timeout=60,
@@ -234,6 +271,82 @@ class RunnerRegressionTests(unittest.TestCase):
             result = harness.run()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("ALL ACTIVE CASES MATCH", result.stdout)
+
+    def test_output_relation_rejects_different_outputs(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(
+                root,
+                second_case=True,
+                output_relation=True,
+                oracle_script="cp $1 result.txt",
+                candidate_script="cp $1 result.txt",
+            )
+            result = harness.run()
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("OUTPUT RELATION", result.stdout)
+
+    def test_output_relation_accepts_identical_outputs(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(
+                root,
+                second_case=True,
+                output_relation=True,
+                oracle_script="echo same > result.txt",
+                candidate_script="echo same > result.txt",
+            )
+            manifest = json.loads(harness.manifest.read_text())
+            for case in manifest["cases"]:
+                case["repeat"] = 2
+            harness.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+            result = harness.run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS RELATION same-output", result.stdout)
+            summary = json.loads((pathlib.Path(root) / "work" / "summary.json").read_text())
+            self.assertEqual(summary["relation_count"], 1)
+            self.assertEqual(summary["skipped_relations"], [])
+            self.assertEqual(
+                summary["relations"],
+                [{"id": "same-output", "repetitions": 2, "failures": 0}],
+            )
+
+    def test_filtered_output_relation_is_reported_as_skipped(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(root, second_case=True, output_relation=True)
+            result = harness.run(filters=["case1"])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("SKIP RELATION same-output", result.stdout)
+            summary = json.loads((pathlib.Path(root) / "work" / "summary.json").read_text())
+            self.assertEqual(summary["relation_count"], 0)
+            self.assertEqual(summary["skipped_relations"], ["same-output"])
+
+    def test_output_relation_validation_errors(self):
+        def duplicate_id(manifest):
+            manifest["output_relations"].append(dict(manifest["output_relations"][0]))
+
+        def same_case(manifest):
+            manifest["output_relations"][0]["cases"] = ["case1", "case1"]
+
+        def unknown_case(manifest):
+            manifest["output_relations"][0]["cases"] = ["case1", "missing"]
+
+        def unequal_repeats(manifest):
+            manifest["cases"][1]["repeat"] = 2
+
+        mutations = [
+            ("duplicate id", duplicate_id, "duplicate output relation id"),
+            ("same case", same_case, "must name two distinct cases"),
+            ("unknown case", unknown_case, "unknown case missing"),
+            ("unequal repeats", unequal_repeats, "must have equal repeat counts"),
+        ]
+        for name, mutate, expected in mutations:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as root:
+                harness = RunnerHarness(root, second_case=True, output_relation=True)
+                manifest = json.loads(harness.manifest.read_text())
+                mutate(manifest)
+                harness.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+                result = harness.run()
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn(expected, result.stderr)
 
     def test_unsafe_work_directories_are_refused(self):
         with tempfile.TemporaryDirectory() as root:

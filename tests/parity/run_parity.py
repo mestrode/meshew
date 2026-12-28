@@ -278,6 +278,26 @@ def validate_manifest(manifest):
     missing_switches = set(manifest.get("required_switches", [])) - covered
     if missing_switches:
         errors.append(f"required switches without coverage: {sorted(missing_switches)}")
+    relations = manifest.get("output_relations", [])
+    relation_ids = [item.get("id") for item in relations]
+    if len(relation_ids) != len(set(relation_ids)):
+        errors.append("duplicate output relation id")
+    case_by_id = {item.get("id"): item for item in cases}
+    for relation in relations:
+        relation_id = relation.get("id")
+        if not relation_id:
+            errors.append("output relation missing id")
+        linked = relation.get("cases", [])
+        if len(linked) != 2 or len(set(linked)) != 2:
+            errors.append(f"{relation_id}: output relation must name two distinct cases")
+            continue
+        for case_id in linked:
+            if case_id not in case_by_id:
+                errors.append(f"{relation_id}: unknown case {case_id}")
+        if all(case_id in case_by_id for case_id in linked):
+            repeats = {case_by_id[case_id].get("repeat", 1) for case_id in linked}
+            if len(repeats) != 1:
+                errors.append(f"{relation_id}: related cases must have equal repeat counts")
     return errors
 
 
@@ -452,6 +472,7 @@ def main():
 
     failures = []
     results = []
+    case_runs = {}
     total_start = time.monotonic()
     invocation_count = 0
     for case_index, case in enumerate(selected, 1):
@@ -466,6 +487,7 @@ def main():
         case_dir = work_dir / "cases" / f"{case_index:04d}-{slug}"
         case_dir.mkdir(parents=True)
         reference = None
+        repetitions = []
         for repetition in range(1, case.get("repeat", 1) + 1):
             rep_dir = case_dir / f"rep{repetition}"
             oracle_dir = rep_dir / "oracle"
@@ -552,11 +574,13 @@ def main():
                     case_failures.append(context + "; ORACLE REPEAT DIFFERS: " + difference)
                 for difference in compare_trees(reference[3], candidate_tree):
                     case_failures.append(context + "; CANDIDATE REPEAT DIFFERS: " + difference)
+            repetitions.append(current)
             print(
                 f"{case['id']} rep{repetition}: oracle={oracle_status} candidate={candidate_status} "
                 f"times={oracle_time:.3f}/{candidate_time:.3f}s",
                 flush=True,
             )
+        case_runs[case["id"]] = repetitions
         elapsed = time.monotonic() - case_start
         results.append({"id": case["id"], "runtime_seconds": elapsed, "failures": len(case_failures)})
         if case_failures:
@@ -565,10 +589,60 @@ def main():
         else:
             print(f"PASS {case['id']} ({elapsed:.3f}s)", flush=True)
 
+    relation_results = []
+    skipped_relations = []
+    selected_ids = {case["id"] for case in selected}
+    for relation in manifest.get("output_relations", []):
+        relation_id = relation["id"]
+        left_id, right_id = relation["cases"]
+        if left_id not in selected_ids or right_id not in selected_ids:
+            skipped_relations.append(relation_id)
+            print(f"SKIP RELATION {relation_id}: filter did not select both cases", flush=True)
+            continue
+        relation_failures = []
+        left_runs = case_runs[left_id]
+        right_runs = case_runs[right_id]
+        for repetition, (left, right) in enumerate(zip(left_runs, right_runs, strict=True), 1):
+            context = (
+                f"OUTPUT RELATION {relation_id} repetition {repetition}; "
+                f"cases {left_id} versus {right_id}"
+            )
+            if left[0] != right[0]:
+                relation_failures.append(
+                    context + "; ORACLE STATUS "
+                    + json.dumps(left[0], sort_keys=True)
+                    + " versus "
+                    + json.dumps(right[0], sort_keys=True)
+                )
+            if left[1] != right[1]:
+                relation_failures.append(
+                    context + "; CANDIDATE STATUS "
+                    + json.dumps(left[1], sort_keys=True)
+                    + " versus "
+                    + json.dumps(right[1], sort_keys=True)
+                )
+            for difference in compare_trees(left[2], right[2]):
+                relation_failures.append(context + "; ORACLE TREE " + difference)
+            for difference in compare_trees(left[3], right[3]):
+                relation_failures.append(context + "; CANDIDATE TREE " + difference)
+        relation_results.append({
+            "id": relation_id,
+            "repetitions": len(left_runs),
+            "failures": len(relation_failures),
+        })
+        if relation_failures:
+            failures.extend(relation_failures)
+            print(f"FAIL RELATION {relation_id} ({len(relation_failures)} findings)", flush=True)
+        else:
+            print(f"PASS RELATION {relation_id}", flush=True)
+
     total_runtime = time.monotonic() - total_start
     summary = {
         "case_count": len(selected),
         "invocation_count": invocation_count,
+        "relation_count": len(relation_results),
+        "skipped_relations": skipped_relations,
+        "relations": relation_results,
         "runtime_seconds": total_runtime,
         "failure_count": len(failures),
         "results": results,
@@ -578,6 +652,7 @@ def main():
     }
     (work_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(f"Cases: {len(selected)}; invocations: {invocation_count}; runtime: {total_runtime:.3f}s", flush=True)
+    print(f"Relations: {len(relation_results)}; skipped: {len(skipped_relations)}", flush=True)
     print(f"Manifest SHA-256: {metadata['manifest_sha256']}", flush=True)
     print(f"Runner SHA-256: {metadata['runner_sha256']}", flush=True)
     print(f"Oracle SHA-256: {metadata['oracle_sha256']}", flush=True)
