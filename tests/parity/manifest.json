@@ -4723,7 +4723,7 @@
     "statement": "Parity claims are limited to the active manifest and tests/parity/coverage.md. Synthetic coverage does not establish exact legacy parity or complete historical-battery coverage.",
     "policy": "ADR 0006",
     "historical_behavior_review": "The 17 unavailable legacy filenames are behavioral references only, not sourcing requirements or nominal synthetic counterparts.",
-    "active_gaps": "R5 remains indirect pending the final audit; R12 lacks an active CLI-reachable Steiner-cap refusal; R8 is deferred to C1; R14 and R15 are deferred to C1/C2; R2 excludes non-C locales.",
+    "active_gaps": "R5 remains indirect pending the final audit; the R12 CLI-reachable Steiner-cap refusal at q<=33.8 is an explicit accepted limitation (negative spike, tests/parity/spike-r12-steiner-cap.md); R8 is deferred to C1; R14 and R15 are deferred to C1/C2; R2 excludes non-C locales.",
     "synthetic_derivatives": "The active kelvin_half.fem and kelvin_half_auxfirst.fem entries are meshew-owned synthetic derivatives, not exact legacy files.",
     "mxcsr": "R8 coverage assumes initial x86-64 Default MXCSR 0x1f80. Permanent nondefault-MXCSR tests belong to C1 under ADR 0005."
   },

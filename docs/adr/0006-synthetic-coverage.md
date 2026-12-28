@@ -34,7 +34,7 @@ ADR 0003 already permits meshew-owned synthetic fixtures mapped to divergence ri
 ## Remaining dispositions
 
 - R5 remains indirect pending the final unordered-container audit. Add an encroachment-cell fixture only if that audit finds an output-relevant choice.
-- R12 remains partial until a CLI-reachable Steiner-cap refusal is spiked at `q<=33.8` or the limitation is explicitly accepted.
+- R12: the spike found no CLI-reachable Steiner-cap refusal at `q<=33.8` (see `tests/parity/spike-r12-steiner-cap.md`); the limitation is explicitly accepted. The pipeline-level `min_angle=61` unit test remains the covering evidence for the refusal path.
 - R8 belongs to C1 under ADR 0005. R14 and R15 belong to C1/C2 and require compat harnesses, not just fixtures.
 - R2 remains an accepted non-C-locale limitation under ADR 0003.
 
