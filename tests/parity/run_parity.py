@@ -119,6 +119,32 @@ def snapshot(root, excluded_files, excluded_dirs):
     return result
 
 
+def snapshot_declared(root, names):
+    result = {}
+    for name in names:
+        path = root / name
+        if path.is_symlink():
+            result[name] = {"kind": "symlink", "target": os.readlink(path)}
+        elif path.is_dir():
+            result[name] = {"kind": "directory"}
+        elif path.is_file():
+            result[name] = {
+                "kind": "file",
+                "size": path.stat().st_size,
+                "sha256": sha256_file(path),
+                "path": path,
+            }
+    return result
+
+
+def changed_declared(before, after):
+    changed = set()
+    for name in before.keys() | after.keys():
+        if before.get(name) != after.get(name):
+            changed.add(name)
+    return changed
+
+
 def first_difference(left, right):
     offset = 0
     with left.open("rb") as a, right.open("rb") as b:
@@ -268,7 +294,13 @@ def main():
     manifest_path = args.manifest or repo / "tests/parity/manifest.json"
     manifest_path = manifest_path.resolve()
     work_dir = args.work_dir.resolve()
-    if work_dir == repo or work_dir == pathlib.Path(work_dir.anchor):
+    repo_resolved = repo.resolve()
+    if (
+        work_dir == pathlib.Path(work_dir.anchor)
+        or work_dir == repo_resolved
+        or repo_resolved in work_dir.parents
+        or work_dir in repo_resolved.parents
+    ):
         raise SystemExit("refusing unsafe work directory")
     if work_dir.exists():
         shutil.rmtree(work_dir)
@@ -464,10 +496,21 @@ def main():
                     destination = output_dir / name
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(source, destination)
+            declared_names = []
+            if input_name is not None:
+                declared_names.append(input_name)
+            for companion in case.get("companions", []):
+                declared_names.append(companion["name"])
+            oracle_before_inputs = snapshot_declared(oracle_dir, declared_names)
+            candidate_before_inputs = snapshot_declared(candidate_dir, declared_names)
             invoke_args = [part.format(input=input_name or "") for part in case["args"]]
             oracle_status, oracle_time = invoke(oracle, invoke_args, oracle_dir, "oracle", case["timeout"])
             candidate_status, candidate_time = invoke(candidate, invoke_args, candidate_dir, "candidate", case["timeout"])
             invocation_count += 2
+            oracle_after_inputs = snapshot_declared(oracle_dir, declared_names)
+            candidate_after_inputs = snapshot_declared(candidate_dir, declared_names)
+            oracle_changed_inputs = changed_declared(oracle_before_inputs, oracle_after_inputs)
+            candidate_changed_inputs = changed_declared(candidate_before_inputs, candidate_after_inputs)
             oracle_tree = snapshot(oracle_dir, excluded_files, excluded_dirs)
             candidate_tree = snapshot(candidate_dir, excluded_files, excluded_dirs)
             context = (
@@ -480,6 +523,18 @@ def main():
                 case_failures.append(context + "; ORACLE STATUS DOES NOT MATCH MANIFEST")
             if candidate_status != oracle_status:
                 case_failures.append(context + "; CANDIDATE STATUS DIFFERS")
+            oracle_changed_tree = {
+                name: oracle_after_inputs[name]
+                for name in oracle_changed_inputs
+                if name in oracle_after_inputs
+            }
+            candidate_changed_tree = {
+                name: candidate_after_inputs[name]
+                for name in candidate_changed_inputs
+                if name in candidate_after_inputs
+            }
+            for difference in compare_trees(oracle_changed_tree, candidate_changed_tree):
+                case_failures.append(context + "; CHANGED INPUT " + difference)
             if case.get("expect_empty_outputs") and oracle_tree:
                 case_failures.append(context + f"; ORACLE REFUSAL OUTPUT NOT EMPTY: {sorted(oracle_tree)}")
             if case.get("expect_empty_outputs") and candidate_tree:

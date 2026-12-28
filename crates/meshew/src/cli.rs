@@ -24,8 +24,10 @@ use crate::writers::{
 
 fn stodOrAbort(num: &str) -> f64 {
     match strtod(num.as_bytes()) {
-        Some((value, _)) if value.is_finite() => {
-            let nonzero = num.bytes().any(|byte| matches!(byte, b'1'..=b'9'));
+        Some((value, consumed)) if value.is_finite() => {
+            let nonzero = num.as_bytes()[..consumed]
+                .iter()
+                .any(|byte| matches!(byte, b'1'..=b'9'));
             if (value == 0.0 && nonzero) || (value != 0.0 && value.abs() < f64::MIN_POSITIVE) {
                 eprintln!("terminate called after throwing an instance of 'std::out_of_range'");
                 eprintln!("  what():  stod");

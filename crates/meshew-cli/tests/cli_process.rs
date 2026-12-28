@@ -82,3 +82,133 @@ fn missing_bare_base_defaults_to_poly_with_p_otherwise_node() {
     assert_eq!(node.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&node.stderr).contains(".node"));
 }
+
+#[cfg(unix)]
+mod live_oracle {
+    use std::fs;
+    use std::os::unix::process::ExitStatusExt;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, ExitStatus};
+    use std::sync::OnceLock;
+
+    fn repo_root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn oracle_binary() -> &'static Path {
+        static ORACLE: OnceLock<PathBuf> = OnceLock::new();
+        ORACLE.get_or_init(|| {
+            let root = repo_root();
+            let binary = root.join("target/cli-live-oracle");
+            let output = Command::new("g++")
+                .current_dir(&root)
+                .args([
+                    "-O3",
+                    "-std=c++17",
+                    "-static",
+                    "-I",
+                    "vendor/tangle",
+                    "vendor/tangle/tangle.cpp",
+                    "vendor/tangle/float256.cpp",
+                    "-lm",
+                    "-o",
+                ])
+                .arg(&binary)
+                .output()
+                .expect("spawn live C++ CLI oracle build");
+            assert!(
+                output.status.success(),
+                "live C++ CLI oracle build failed\nstdout:\n{}\nstderr:\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            binary
+        })
+    }
+
+    fn directory_entries(dir: &Path) -> Vec<(String, Vec<u8>)> {
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(dir).expect("read run directory") {
+            let entry = entry.expect("directory entry");
+            let path = entry.path();
+            if path.is_file() {
+                let name = path
+                    .strip_prefix(dir)
+                    .expect("relative run directory path")
+                    .to_string_lossy()
+                    .into_owned();
+                entries.push((name, fs::read(&path).expect("read output file")));
+            }
+        }
+        entries.sort();
+        entries
+    }
+
+    struct RunOutcome {
+        status: ExitStatus,
+        stdout: Vec<u8>,
+        stderr: Vec<u8>,
+        entries: Vec<(String, Vec<u8>)>,
+    }
+
+    fn run_in(dir: &Path, binary: &Path, switch: &str) -> RunOutcome {
+        fs::create_dir_all(dir).expect("create run directory");
+        let output = Command::new(binary)
+            .arg(switch)
+            .arg("definitely-missing")
+            .current_dir(dir)
+            .env("LC_ALL", "C")
+            .env("LANG", "C")
+            .output()
+            .expect("run CLI binary");
+        RunOutcome {
+            status: output.status,
+            stdout: output.stdout,
+            stderr: output.stderr,
+            entries: directory_entries(dir),
+        }
+    }
+
+    #[test]
+    fn malformed_optional_suffixes_match_the_live_cpp_oracle() {
+        let base = std::env::temp_dir().join(format!("meshew-cli-live-{}", std::process::id()));
+        let mut case_index = 0_usize;
+        let mut switches = Vec::new();
+        for flag in ["-q", "-a", "-C"] {
+            for value in [".0.1", "0..1", "0.0.1", "00.00.9"] {
+                switches.push(format!("{flag}{value}"));
+            }
+        }
+        switches.push("-q0.0.0".to_string());
+        switches.push("-q1.2.3".to_string());
+        for switch in &switches {
+            case_index += 1;
+            let case_dir = base.join(format!("case-{case_index}"));
+            let oracle_dir = case_dir.join("oracle");
+            let candidate_dir = case_dir.join("candidate");
+            let oracle = run_in(&oracle_dir, oracle_binary(), switch);
+            let candidate = run_in(
+                &candidate_dir,
+                Path::new(env!("CARGO_BIN_EXE_meshew")),
+                switch,
+            );
+            assert_eq!(
+                oracle.status.code(),
+                candidate.status.code(),
+                "{switch}: exit code differs"
+            );
+            assert_eq!(
+                oracle.status.signal(),
+                candidate.status.signal(),
+                "{switch}: signal differs"
+            );
+            assert_eq!(oracle.stdout, candidate.stdout, "{switch}: stdout differs");
+            assert_eq!(oracle.stderr, candidate.stderr, "{switch}: stderr differs");
+            assert_eq!(
+                oracle.entries, candidate.entries,
+                "{switch}: outputs differ"
+            );
+            fs::remove_dir_all(&case_dir).expect("clean case directory");
+        }
+    }
+}

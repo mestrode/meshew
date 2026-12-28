@@ -14,6 +14,7 @@ The complete historical sanity battery is not publicly available from the pinned
 
 - One parity case is one manifest-declared invocation of the oracle and the candidate with the same input fixture and options, each in an isolated directory.
 - A case gates on exit code, signal or timeout, and the complete output manifest: every relative output filename and every file byte. Missing, unexpected, and renamed files are failures. A refusal must produce the expected exit code and an empty output manifest. Only files produced by the invocation are compared; declared inputs and captured logs are excluded.
+- Declared inputs and companion files are captured before and after each invocation. Files that changed on either side are compared byte-for-byte between oracle and candidate, including declared inputs nested under precreated directories. Unchanged inputs and inputs missing on both sides produce no difference. Undeclared working and generation files remain excluded from the comparison.
 - Console output is captured and retained for diagnosis but is advisory for CLI parity. Compat-only "Error:" text and open-retry behavior are verified in the capi phase under ADR 0002, not silently added to the CLI gate.
 - Byte parity runs under a pinned C locale on Linux x86-64. Non-C locale behavior is out of scope; the Rust parser and formatters remain locale-independent by construction. Windows remains build-and-smoke only under issue #9.
 
