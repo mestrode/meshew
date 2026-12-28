@@ -75,8 +75,14 @@ run_test_coverage() {
 
     # Use explicit toolchain, no rustup default
     cargo +"${RUST_TOOLCHAIN}" llvm-cov --workspace --release \
-        --lcov --output-path coverage/lcov-test.info
+        --lcov --output-path coverage/lcov-test-raw.info
     cargo +"${RUST_TOOLCHAIN}" llvm-cov --workspace --release --summary-only
+
+    # Convert to repository-relative paths (cargo llvm-cov exports absolute paths)
+    local repo_root
+    repo_root="$(pwd)"
+    sed "s|^SF:${repo_root}/|SF:|" coverage/lcov-test-raw.info > coverage/lcov-test.info
+    rm coverage/lcov-test-raw.info
 
     log_info "Test coverage LCOV saved to coverage/lcov-test.info"
 }
