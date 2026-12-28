@@ -36,4 +36,4 @@ Settled in the map-completion review (issue #10):
 
 - Upstream drift: the compat target is the vendored tangle 0.4.30 @ 8d6adc3 permanently. Any newer upstream release triggers an explicit re-baselining decision (re-vendor, new oracle pin, fresh parity evidence, new ADR), never automatic adoption.
 - Publish and versioning: crates stay unpublished (no crates.io). femm-qt pins an exact meshew git tag. The tag numbering scheme is decided when the capi phase approaches.
-- Synthetic coverage: issue #14 tracks risk-mapped synthetic coverage under ADR 0006, not exact-file sourcing. Parity claims stay limited to active manifest coverage and `tests/parity/coverage.md`. R5/R12 follow-ups and the C1/C2 deferrals for R8/R14/R15 remain explicit; no exact legacy or complete historical-battery claim is made.
+- Synthetic coverage: issue #14 tracks risk-mapped synthetic coverage under ADR 0006, not exact-file sourcing. Parity claims stay limited to active manifest coverage and `tests/parity/coverage.md`. The R5 and R12 dispositions and the C1/C2 deferrals for R8/R14/R15 remain explicit; no exact legacy or complete historical-battery claim is made.
