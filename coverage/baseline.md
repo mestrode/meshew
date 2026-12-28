@@ -4,6 +4,7 @@
 
 - **Date:** 2026-12-28
 - **Base commit:** bc638462466c389f992b9ab3985452817a9ec2c3 (main)
+- **Head commit:** 754c4125b9755cba8921097fc7d82ba8976d53a1 (coverage/baseline)
 - **Branch:** coverage/baseline
 - **Toolchain:** Rust 1.101.0 (4fe83d837 2026-12-22), LLVM 23.1.8
 - **Coverage tools:** cargo-llvm-cov 0.9.4, llvm-cov 23.1.8, llvm-profdata 23.1.8
@@ -25,14 +26,35 @@ Coverage is now measured as **separate, independent reports**:
 
 1. **Test coverage** (`cargo test --workspace`): Measured with `cargo llvm-cov` which correctly handles all test binaries and their object files.
 2. **Parity coverage** (full parity corpus): Measured with llvm-cov using the CLI binary and its corresponding profiles.
-3. **Combined coverage**: **Not available.** Test binaries and the CLI binary have different coverage mappings. A reliable combined report cannot be produced with the current artifacts.
+3. **Combined coverage**: **Not produced by the current method.** Test binaries and the CLI binary have different coverage mappings in the current artifacts. A reliable combined report cannot be produced with the artifacts and commands described here. This is a statement about the current toolchain and methodology, not a claim of technical impossibility.
 
 ### Object Files and Profiles
 
 | Measurement | Binaries | Object Files | Profiles |
 |-------------|----------|--------------|----------|
 | Test coverage | 21 test binaries + CLI unit test | `target/llvm-cov-target/release/build/*/out/*` | Managed by cargo-llvm-cov |
-| Parity coverage | CLI binary (`meshew`) | `target/llvm-cov-parity/release/meshew` | 127 .profraw files from parity invocations |
+| Parity coverage | CLI binary (`meshew`) | `target/llvm-cov-parity/release/meshew` | See profile inventory below |
+
+## Profile Inventory (Parity Measurement)
+
+The parity runner (`tests/parity/run_parity.py`) executes each case with both the oracle (C++ tangle, not instrumented) and the candidate (Rust CLI, instrumented).
+
+- **Cases:** 130 unique cases in the manifest
+- **Total repetitions:** 133 (128 cases with repeat=1, 1 case with repeat=2, 1 case with repeat=3)
+- **Invocations:** 266 = 133 oracle + 133 candidate (runner increments `invocation_count += 2` per repetition)
+- **Candidate processes:** 133 (one per repetition, each instrumented)
+- **Oracle processes:** 133 (one per repetition, C++ binary, NOT instrumented, writes no profile)
+- **Expected .profraw files:** 133 (one per candidate process, using `%m-%p.profraw` pattern where `%p` is the PID)
+
+### Profile Loss
+
+The previous measurement found 127 .profraw files instead of the expected 133. This means **6 candidate executions produced no profile**. Possible causes:
+
+- Candidate process aborted or crashed before writing the profile
+- Candidate process timed out
+- PID collision (unlikely with `%p` pattern on a running system)
+
+**Limitation:** Coverage data does NOT include execution paths from candidate processes that produced no profile. The coverage numbers must not be interpreted as complete evidence for abort/crash/timeout paths. The reproduce.sh script now includes a profile inventory check that reports missing profiles explicitly.
 
 ## Test Coverage (cargo test --workspace)
 
@@ -82,7 +104,7 @@ LCOV summary (from coverage/lcov-test.info):
 
 ## Parity Coverage (Full Corpus, CLI Binary)
 
-Generated with: llvm-cov using `target/llvm-cov-parity/release/meshew` and 127 merged .profraw files from 266 parity invocations.
+Generated with: llvm-cov using the CLI binary and merged .profraw files from the parity corpus.
 
 | Metric | Covered | Total | Percentage |
 |--------|---------|-------|------------|
@@ -128,17 +150,58 @@ LCOV summary (from coverage/lcov-parity.info):
 
 ## LCOV Reconciliation
 
-The LCOV files use repository-relative paths (e.g., `crates/meshew/src/delaunay.rs`) compatible with VS-Code coverage extensions.
+The LCOV files use repository-relative paths (e.g., `crates/meshew/src/delaunay.rs`) compatible with VS-Code coverage extensions. All `SF:` entries are relative; no absolute paths remain.
 
-### Why FNF (255) differs from the report's function count
+### FN/FNDA Entries vs FNF/FNH Summary
 
-The test coverage LCOV contains 255 function entries because it includes entries from **multiple compilation units**: each test binary compiles the `meshew` library separately, creating duplicate function entries with different crate hashes (e.g., `_RNvNtCsju4rpe7lwVE_` vs `_RNvCshCKbtsZAXkl_`). These are the same source-level functions compiled into different binaries.
+The LCOV format distinguishes between individual function records and summary fields:
 
-The parity coverage LCOV contains 235 function entries because it comes from a single binary (the CLI), which has a single compilation unit for the `meshew` library.
+- **FN:&lt;line&gt;,&lt;mangled_name&gt;**: Defines a function at a source line. Each monomorphized instance or compilation unit produces its own FN entry with a unique mangled name.
+- **FNDA:&lt;count&gt;,&lt;mangled_name&gt;**: Execution count for a specific FN entry.
+- **FNF:&lt;n&gt;**: Total number of **unique source locations** (file:line pairs) where functions are defined.
+- **FNH:&lt;n&gt;**: Number of unique source locations where at least one function instance was executed.
 
-### Why DA sums differ from LF/LH
+#### Test LCOV: 759 FN entries, FNF:255
 
-The DA (line data) entries in LCOV may include lines from multiple compilation units. When the same source line appears in multiple binaries, it may appear multiple times in the LCOV file. The LF/LH summary counts are computed per-compilation-unit and then summed, which can differ from a naive count of DA entries.
+The test coverage LCOV contains 759 FN entries but only 255 unique (file, line) pairs. This is because **multiple test binaries** each compile the `meshew` library separately, producing different crate hashes in the mangled names (e.g., `_RNvCshCKbtsZAXkl_` vs `_RNvCsbTMZJ36Bakv_`). The same source-level function appears as multiple FN entries with different mangled names but the same line number. FNF:255 counts unique source locations, not individual mangled instances.
+
+Example from `crates/meshew-cli/src/main.rs`:
+- FN:6,_RNvCshCKbtsZAXkl_6meshew4main
+- FN:6,_RNvCsbTMZJ36Bakv_6meshew4main
+- FNF:1 (one unique source location: line 6)
+
+#### Parity LCOV: 400 FN entries, FNF:235
+
+The parity coverage LCOV comes from a **single binary** (the CLI), so there are no duplicate compilation units. However, it still contains 400 FN entries vs 235 unique (file, line) pairs. The difference is caused by **monomorphized generic instantiations**: generic functions (e.g., in `cpp_sort.rs`) are instantiated for different closure/type combinations, each producing a unique mangled name at the same source line.
+
+Example from `crates/meshew/src/cpp_sort.rs` (parity):
+- 181 FN entries across only 16 unique source lines
+- Each generic sort function (`adjustHeap`, `insertionSort`, etc.) is instantiated for multiple comparator types
+- FNF counts unique source lines, not monomorphized instances
+
+#### Verification
+
+The FNF values match the count of unique (file, line) pairs in both LCOV files:
+- Test: 255 unique (file, line) pairs = FNF:255
+- Parity: 235 unique (file, line) pairs = FNF:235
+
+There is **no discrepancy** between FNF and the reported function counts. The FN/FNDA entry counts (759 test, 400 parity) are higher because they count individual mangled instances, while FNF/FNH count unique source locations.
+
+### DA Entries vs LF/LH Summary
+
+The DA (line data) entries and LF/LH summary fields measure the same thing at different granularity:
+
+- **DA:&lt;line&gt;,&lt;count&gt;**: Line-level execution count for a specific source line.
+- **LF:&lt;n&gt;**: Total number of lines found (with coverage mapping) in the file.
+- **LH:&lt;n&gt;**: Number of lines hit (execution count > 0).
+
+Small differences between DA entry counts and LF values (2-8 lines per file) are **format/export artifacts** of llvm-cov's LCOV export. Specifically:
+
+- LF counts lines that llvm-cov identifies as having coverage mapping, including lines that may only have region/branch mapping without a corresponding DA entry.
+- DA entries are emitted only for lines with explicit line-level coverage data.
+- The difference is consistent across both test and parity LCOV for the same files (e.g., clean.rs: LF=406, DA=399 in both), confirming it is a deterministic export behavior, not a measurement error.
+
+Affected files (parity): clean.rs (diff 7), constraints.rs (diff 5), delaunay.rs (diff 3), fem_reader.rs (diff 3), number_format.rs (diff 5), pipeline.rs (diff 2), poly_reader.rs (diff 3), refine.rs (diff 4), strtod.rs (diff 2).
 
 ### Monomorphization and Closures
 
@@ -155,55 +218,72 @@ Real source-level gaps (functions with 0 hits in the parity coverage):
 
 ## Uncovered Regions (Follow-up Test Candidates)
 
-Based on the parity coverage (single binary, cleanest measurement):
+Based on the parity coverage (single binary, cleanest measurement). Each entry verified against source code at the base commit.
 
-| # | File | Lines | Function/Region | Logic Type | Output Relevance | CLI Reachable | R-Register | Test Approach | Priority |
-|---|------|-------|-----------------|------------|------------------|---------------|------------|---------------|----------|
-| 1 | constraints.rs | 279-303, 307-308 | `enforceConstraints` closures | Constraint enforcement edge cases | High (affects mesh validity) | Yes | R4, R12 | Synthetic PSLG with crossing segments requiring constraint enforcement | High |
-| 2 | delaunay.rs | 155-164, 166-168, 173-174 | `buildDelaunay` inner loop | Delaunay triangulation edge cases | High (core meshing algorithm) | Yes | R4, R9 | Differential test with near-collinear point sets | High |
-| 3 | delaunay.rs | 124-125, 151 | `buildDelaunay` setup | Initialization and super-triangle handling | High | Yes | R4 | Unit test with minimal input geometries | High |
-| 4 | refine.rs | 201, 250, 254 | `Refiner::run` quality loop | Quality refinement decisions | High (affects output mesh quality) | Yes (`-q` switch) | R9, R12 | Tests with various `-q` angles and thin geometries | Medium |
-| 5 | fem_reader.rs | 41, 61, 91-109 | FEM header parsing | Header keyword handling | Medium (input parsing) | Yes | R3, R16 | Synthetic FEM files with varied headers | Medium |
-| 6 | pbc.rs | 36-41, 45, 55 | `buildPbcTwinFromCDT` | Periodic boundary condition matching | High (affects PBC output) | Yes | R9, R16 | PBC fixtures with complex periodic topologies | Medium |
-| 7 | strtod.rs | 21, 61, 81-135 | `strtod` special values | NaN/inf/hex parsing | Medium (numeric parsing) | Yes | R3 | Unit tests for strtod edge cases | Medium |
-| 8 | cli.rs | 32-46, 72-75 | `stodOrAbort`, option parsing | CLI error handling | Low (error paths) | Yes | R12 | CLI tests with malformed optional values | Low |
-| 9 | writers.rs | 70, 85-86, 129-130 | Writer functions | Output formatting edge cases | High (output bytes) | Yes | R1, R11 | Golden tests with varied mesh configurations | Low |
-| 10 | geometry.rs | 34-55 | `cppClamp`, `minAngle` | Geometry helper functions | Medium | Yes | R9 | Unit tests for geometry helpers | Low |
+| # | File | Lines | Function | Uncovered Logic | Output Relevance | CLI Reachable | R-Register | Test Approach | Priority |
+|---|------|-------|----------|-----------------|------------------|---------------|------------|---------------|----------|
+| 1 | constraints.rs | 273-303 | `enforceConstraints` closures | Constraint enforcement edge cases (segment intersection, blocking logic) | High (affects mesh validity) | Yes | R4, R12 | Synthetic PSLG with crossing segments requiring constraint enforcement | High |
+| 2 | delaunay.rs | 124-125, 151, 155-164, 166-168, 173-174 | `buildDelaunay` inner loop | Delaunay triangulation edge cases (point location, triangle walking) | High (core meshing algorithm) | Yes | R4, R9 | Differential test with near-collinear point sets | High |
+| 3 | delaunay.rs | 41-42 | `buildDelaunay` early return | Empty mesh handling (n==0) | Low (degenerate input) | Yes | R4 | Unit test with empty vertex list | Medium |
+| 4 | refine.rs | 201 | `gridAddSeg` early return | Degenerate segment rejection (D <= 0) | Medium (affects grid indexing) | Yes | R9 | Test with zero-length or duplicate segments | Medium |
+| 5 | refine.rs | 250, 254 | `gridRemoveSeg` early returns | Bounds check (si >= len) and invalid level (sft < 0) | Low (defensive programming) | Yes | R9 | Unit test with out-of-bounds segment indices | Low |
+| 6 | refine.rs | 283, 286 | `rebuildLevels` / triangle validation | Triangle index bounds checking | Medium (affects mesh integrity) | Yes | R9, R12 | Test with invalid triangle references | Medium |
+| 7 | fem_reader.rs | 41, 61, 91-109 | FEM header parsing | Header keyword handling and parsing edge cases | Medium (input parsing) | Yes | R3, R16 | Synthetic FEM files with varied headers | Medium |
+| 8 | pbc.rs | 17, 36-45, 55 | `buildDirectedChain` | Chain building: empty input, start node search, visited segment skip | High (affects PBC output) | Yes | R9, R16 | PBC fixtures with complex periodic topologies (no degree-1 nodes, cycles) | Medium |
+| 9 | strtod.rs | 21, 61, 81, 95, 99, 113-135 | `hexValue`, `parseExponent`, `parseDecimal` | Hex digit parsing, exponent parsing edge cases, decimal normalization | Medium (numeric parsing) | Yes | R3 | Unit tests for strtod edge cases (hex floats, exponents, malformed input) | Medium |
+| 10 | strtod.rs | 220-244 | `nanPayload` | NaN payload parsing (hex/octal/decimal) | Medium (numeric parsing) | Yes | R3 | Unit tests for NaN with various payload formats | Low |
+| 11 | cli.rs | 32-46, 72-75 | `stodOrAbort`, option parsing | CLI error handling for malformed optional values | Low (error paths) | Yes | R12 | CLI tests with malformed optional values | Low |
+| 12 | writers.rs | 70, 85-86, 129-130 | Writer functions | Output formatting edge cases | High (output bytes) | Yes | R1, R11 | Golden tests with varied mesh configurations | Low |
+| 13 | geometry.rs | 34-55 | `cppClamp`, `minAngle` | Geometry helper functions | Medium | Yes | R9 | Unit tests for geometry helpers | Low |
+| 14 | clean.rs | 270 | `cleanPSLG::s0` closure | Cleanup closure variant | Medium | Yes | R4 | Test with specific cleanup scenarios triggering this closure | Low |
+| 15 | float256.rs | 31 | `float256::new` | Constructor (possibly dead code) | Low | No direct CLI path | None | Code audit to determine if dead code; remove if unused | Low |
 
 ### Compiler-Generated Artifacts (Not Real Gaps)
 
 The following are monomorphized generic instantiations, not source-level gaps:
-- `cpp_sort.rs`: ~60 uncovered entries are generic sort function instantiations (`adjustHeap`, `heapFallback`, `insertionSort`, `introsortLoop`, `moveMedianToFirst`, `finalInsertionSort`, `unguardedPartition`, `unguardedLinearInsert`, `unguardedInsertionSort`, `unguardedPartitionPivot`, `popHeap`, `makeHeap`, `pushHeap`, `sortHeap`, `cppSortBy`, `cppHeapSortBy`) for different closure types
+- `cpp_sort.rs`: ~165 uncovered FN entries (181 total - 16 unique lines) are generic sort function instantiations (`adjustHeap`, `heapFallback`, `insertionSort`, `introsortLoop`, `moveMedianToFirst`, `finalInsertionSort`, `unguardedPartition`, `unguardedLinearInsert`, `unguardedInsertionSort`, `unguardedPartitionPivot`, `popHeap`, `makeHeap`, `pushHeap`, `sortHeap`, `cppSortBy`, `cppHeapSortBy`) for different closure types
 
 These correspond to type combinations not exercised by the current test corpus. They do not represent dead code.
 
 ## Limitations
 
 1. **Branch coverage:** Not available. LLVM 23.1.8 with Rust does not emit branch coverage data. BRF:0 and BRH:0 in LCOV indicate missing branch data, not zero branches or full branch coverage.
-2. **Combined coverage:** Not available. Test binaries and the CLI binary have different coverage mappings. A reliable combined report cannot be produced.
-3. **Monomorphization:** Generic functions produce multiple monomorphized copies. Uncovered copies may correspond to type instantiations not exercised by tests.
-4. **Closure coverage:** Some closures show 0% coverage. These may be error-path closures or closures only reachable under specific conditions.
-5. **Coverage vs. parity:** This report measures code coverage, not byte parity. The parity corpus passing does not imply 100% code coverage.
-6. **Instrumented binary:** The coverage-instrumented binary is diagnostic only and produces no parity hashes.
+2. **Combined coverage:** Not produced by the current method and artifacts. Test binaries and the CLI binary have different coverage mappings. This report does not claim that combined coverage is technically impossible; it states only that the current methodology and artifacts do not produce a combined report.
+3. **Profile loss:** 6 of 133 candidate parity executions produced no .profraw file (127 found vs 133 expected). Coverage for abort/crash/timeout paths is NOT measured. The reproduce.sh script includes a profile inventory check.
+4. **Monomorphization:** Generic functions produce multiple monomorphized copies. Uncovered copies may correspond to type instantiations not exercised by tests.
+5. **Closure coverage:** Some closures show 0% coverage. These may be error-path closures or closures only reachable under specific conditions.
+6. **Coverage vs. parity:** This report measures code coverage, not byte parity. The parity corpus passing does not imply 100% code coverage.
+7. **Instrumented binary:** The coverage-instrumented binary is diagnostic only and produces no parity hashes.
+8. **Path coverage:** Line/region coverage does not prove complete path coverage. Some execution paths may remain untested despite high line coverage.
 
 ## Reproduction
 
-See `coverage/reproduce.sh` for a portable script that works from a fresh clone.
+See `coverage/reproduce.sh` for a portable script that works from a fresh clone. The script:
+
+- Uses the pinned Rust toolchain (1.101.0) via `cargo +1.101.0` (no `rustup default`)
+- Pins cargo-llvm-cov to version 0.9.4
+- Resolves llvm-tools from the toolchain sysroot (no hardcoded paths)
+- Uses `mktemp` for temporary directories
+- Converts LCOV paths to repository-relative using a working sed command
+- Includes a profile inventory check
 
 Key commands:
 
 ```bash
 # Test coverage
-cargo llvm-cov --workspace --release --lcov --output-path coverage/lcov-test.info
+cargo +1.101.0 llvm-cov --workspace --release --lcov --output-path coverage/lcov-test.info
 
 # Parity coverage
-cargo install cargo-llvm-cov --locked  # if not already installed
-export CARGO_TARGET_DIR=target/llvm-cov-parity
-export RUSTFLAGS="-C instrument-coverage -C target-cpu=x86-64"
-cargo build --release -p meshew-cli
-export LLVM_PROFILE_FILE="target/llvm-cov-parity/%m-%p.profraw"
-python3 tests/parity/run_parity.py --work-dir target/parity-cov-work --candidate-binary target/llvm-cov-parity/release/meshew
-# ... (see reproduce.sh for full commands)
+CARGO_TARGET_DIR=$(mktemp -d)/llvm-cov-parity \
+RUSTFLAGS="-C instrument-coverage -C target-cpu=x86-64" \
+cargo +1.101.0 build --release -p meshew-cli
+
+LLVM_PROFILE_FILE="${CARGO_TARGET_DIR}/%m-%p.profraw" \
+python3 tests/parity/run_parity.py \
+    --work-dir $(mktemp -d)/parity-cov-work \
+    --candidate-binary "${CARGO_TARGET_DIR}/release/meshew"
+
+# Merge and export (see reproduce.sh for full commands)
 ```
 
 ## Artifacts
@@ -212,3 +292,12 @@ python3 tests/parity/run_parity.py --work-dir target/parity-cov-work --candidate
 - `coverage/lcov-parity.info`: Parity coverage in LCOV format (relative paths)
 - `coverage/reproduce.sh`: Reproduction script
 - Raw .profraw files, .profdata, instrumented binaries: Not committed
+
+## Non-Claims
+
+This report does NOT claim:
+- Branch coverage (not measured)
+- Complete path coverage (line/region coverage only)
+- Byte parity (this is a coverage report, not a parity report)
+- Combined test+parity coverage (not produced by current method)
+- Coverage of abort/crash/timeout paths (6 candidate executions produced no profile)
