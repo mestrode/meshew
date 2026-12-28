@@ -35,6 +35,7 @@ ADR 0003 already permits meshew-owned synthetic fixtures mapped to divergence ri
 
 - R5: the unordered-container audit is complete (see `tests/parity/audit-r5-unordered-containers.md`); no output-relevant unordered iteration exists, so no encroachment-cell fixture is required.
 - R12: the spike found no CLI-reachable Steiner-cap refusal at `q<=33.8` (see `tests/parity/spike-r12-steiner-cap.md`); the limitation is explicitly accepted. The pipeline-level `min_angle=61` unit test remains the covering evidence for the refusal path.
+- The `.poly`/`.fem` historical behavior review is complete (see `tests/parity/historical-behavior-review.md`): the 17 unavailable names remain behavioral references, every source-documented behavior maps to active evidence or to the R12 accepted limitation (including the upstream `test_orig` Steiner-budget residual), and no nominal synthetic counterpart is required.
 - R8 belongs to C1 under ADR 0005. R14 and R15 belong to C1/C2 and require compat harnesses, not just fixtures.
 - R2 remains an accepted non-C-locale limitation under ADR 0003.
 
