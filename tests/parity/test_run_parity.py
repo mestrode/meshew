@@ -162,6 +162,68 @@ class RunnerRegressionTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("nested/companion.node", result.stdout)
 
+    def test_candidate_deletes_root_input_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(root, candidate_script='rm "$1"')
+            result = harness.run()
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("input.node", result.stdout)
+
+    def test_oracle_deletes_root_input_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(root, oracle_script='rm "$1"')
+            result = harness.run()
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("input.node", result.stdout)
+
+    def test_candidate_deletes_nested_input_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(
+                root,
+                input_name="nested/input.node",
+                precreate_dirs=["nested"],
+                candidate_script='rm "$1"',
+            )
+            result = harness.run()
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("nested/input.node", result.stdout)
+
+    def test_candidate_deletes_nested_companion_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(
+                root,
+                companions=["nested/companion.node"],
+                precreate_dirs=["nested"],
+                candidate_script='rm nested/companion.node',
+            )
+            result = harness.run()
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("nested/companion.node", result.stdout)
+
+    def test_identical_deletion_passes(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(
+                root,
+                oracle_script='rm "$1"',
+                candidate_script='rm "$1"',
+            )
+            result = harness.run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("ALL ACTIVE CASES MATCH", result.stdout)
+
+    def test_both_sides_missing_nested_companion_passes(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(
+                root,
+                companions=["nested/companion.node"],
+                precreate_dirs=["nested"],
+                oracle_script='rm nested/companion.node',
+                candidate_script='rm nested/companion.node',
+            )
+            result = harness.run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("ALL ACTIVE CASES MATCH", result.stdout)
+
     def test_nested_declared_input_unchanged_passes(self):
         with tempfile.TemporaryDirectory() as root:
             harness = RunnerHarness(

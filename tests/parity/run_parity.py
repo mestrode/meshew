@@ -523,14 +523,15 @@ def main():
                 case_failures.append(context + "; ORACLE STATUS DOES NOT MATCH MANIFEST")
             if candidate_status != oracle_status:
                 case_failures.append(context + "; CANDIDATE STATUS DIFFERS")
+            changed_names = oracle_changed_inputs | candidate_changed_inputs
             oracle_changed_tree = {
                 name: oracle_after_inputs[name]
-                for name in oracle_changed_inputs
+                for name in changed_names
                 if name in oracle_after_inputs
             }
             candidate_changed_tree = {
                 name: candidate_after_inputs[name]
-                for name in candidate_changed_inputs
+                for name in changed_names
                 if name in candidate_after_inputs
             }
             for difference in compare_trees(oracle_changed_tree, candidate_changed_tree):
