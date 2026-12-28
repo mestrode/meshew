@@ -98,7 +98,7 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          source "$HOME/.cargo/env"
+          export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
           cd "$GITHUB_WORKSPACE"
           rustc --version
           cargo build -p meshew-cli
