@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 use meshew::{
-    AGEDef, Hole, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, Triangle, fileExists,
-    openWithRetry, readFemFile, readNodeFile, readPolyFile,
+    AGEDef, Hole, Mesh, OpenMode, Options, PBCDef, PBCNodePair, Point, Region, Segment, Triangle,
+    fileExists, openWithRetry, readFemFile, readNodeFile, readPolyFile,
 };
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
 #[derive(Clone, Copy)]
 pub enum ReaderKind {
     Node,
@@ -268,7 +269,7 @@ fn finished(
 #[allow(dead_code)] // Each integration test compiles this shared module separately.
 pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
     let filename = path.to_str().expect("UTF-8 fixture path");
-    if !fileExists(filename) || openWithRetry(filename, true).is_none() {
+    if !fileExists(filename) || openWithRetry(filename, OpenMode::Input, true).is_none() {
         return finished(2, Mesh::default(), Options::default(), 0, 0);
     }
 
@@ -319,7 +320,7 @@ pub struct MeshInput {
 #[allow(dead_code)] // Each integration test compiles this shared module separately.
 pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
     let filename = path.to_str().expect("UTF-8 fixture path");
-    if !fileExists(filename) || openWithRetry(filename, true).is_none() {
+    if !fileExists(filename) || openWithRetry(filename, OpenMode::Input, true).is_none() {
         return MeshInput {
             status: 2,
             mesh: Mesh::default(),

@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 mod clean;
+mod cli;
 mod constraints;
 mod cpp_sort;
 mod delaunay;
@@ -26,14 +27,16 @@ mod refine;
 mod regions;
 #[path = "strtod.rs"]
 mod strtod_impl;
+mod writers;
 
 pub use clean::{CleanStats, cleanPSLG};
+pub use cli::{parseOptions, platformMain, printUsage, tangleMain};
 pub use constraints::enforceConstraints;
 #[doc(hidden)]
 pub use cpp_sort::{cppHeapSortBy, cppSortBy};
 pub use delaunay::buildDelaunay;
 pub use fem_reader::{ageRingProblem, iPrefix, parseNums, readFemFile, stripKey};
-pub use file_io::{fileExists, fsPath, openWithRetry};
+pub use file_io::{OpenMode, fileExists, fsPath, openWithRetry};
 pub use float256_impl::float256;
 pub use geometry::{PipelineState, edgeKey};
 pub use insertion::insertPointLawson;
@@ -50,3 +53,6 @@ pub use predicates::{inCircle, orient2d, orient2d_xy};
 pub use refine::refineQuality;
 pub use regions::{assignRegions, removeHoles};
 pub use strtod_impl::strtod;
+pub use writers::{
+    writeEdgeFile, writeEleFile, writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
+};

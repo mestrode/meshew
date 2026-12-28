@@ -8,7 +8,7 @@
 // Stage 0 keeps the C++ index loops and cursor structure for source diffing.
 #![allow(clippy::needless_range_loop, clippy::collapsible_if)]
 
-use crate::file_io::openWithRetry;
+use crate::file_io::{OpenMode, openWithRetry};
 use crate::mesh::{Hole, Mesh, PBCDef, Point, Region, Segment, cppIntCast, cppMax, cppMin};
 use crate::strtod_impl::strtod;
 use std::io::Read;
@@ -70,7 +70,7 @@ pub struct TokScan {
 
 impl TokScan {
     pub fn load(&mut self, filename: &str) -> bool {
-        let Some(mut file) = openWithRetry(filename, true) else {
+        let Some(mut file) = openWithRetry(filename, OpenMode::Input, true) else {
             return false;
         };
         self.buf.clear();

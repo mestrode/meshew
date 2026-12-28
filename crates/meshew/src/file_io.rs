@@ -6,7 +6,7 @@
 
 #![allow(non_snake_case)]
 
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::Duration;
@@ -22,11 +22,26 @@ pub fn fileExists(filename: &str) -> bool {
     std::fs::metadata(fsPath(filename)).is_ok()
 }
 
-/// Opens a read-only stream with the C++ reader's bounded lock retry policy.
-pub fn openWithRetry(filename: &str, mustExist: bool) -> Option<File> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OpenMode {
+    Input,
+    Output,
+}
+
+/// Opens a stream with the C++ bounded lock retry policy. Output mode has the
+/// same create/truncate behavior as std::ios::out.
+pub fn openWithRetry(filename: &str, mode: OpenMode, mustExist: bool) -> Option<File> {
     let mut delay_ms = 25_u64;
     for attempt in 0..8 {
-        if let Ok(file) = File::open(fsPath(filename)) {
+        let opened = match mode {
+            OpenMode::Input => File::open(fsPath(filename)),
+            OpenMode::Output => OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(fsPath(filename)),
+        };
+        if let Ok(file) = opened {
             if attempt > 0 {
                 eprintln!("note: '{filename}' was locked; open succeeded on retry");
             }
