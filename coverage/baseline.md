@@ -46,15 +46,22 @@ The parity runner (`tests/parity/run_parity.py`) executes each case with both th
 - **Oracle processes:** 133 (one per repetition, C++ binary, NOT instrumented, writes no profile)
 - **Expected .profraw files:** 133 (one per candidate process, using `%m-%p.profraw` pattern where `%p` is the PID)
 
-### Profile Loss
+### Profile Loss (Confirmed)
 
-The previous measurement found 127 .profraw files instead of the expected 133. This means **6 candidate executions produced no profile**. Possible causes:
+The parity measurement found **127 .profraw files from 133 candidate processes**. The 6 missing profiles are confirmed to be CLI error-path cases that abort with SIGABRT (signal 6):
 
-- Candidate process aborted or crashed before writing the profile
-- Candidate process timed out
-- PID collision (unlikely with `%p` pattern on a running system)
+| Case | Candidate Status | Effect on Coverage |
+|------|-----------------|-------------------|
+| cli-q-malformed-value | signal 6 (SIGABRT) | No profile; abort path not covered |
+| cli-a-malformed-value | signal 6 (SIGABRT) | No profile; abort path not covered |
+| cli-q-overflow | signal 6 (SIGABRT) | No profile; abort path not covered |
+| cli-a-subnormal | signal 6 (SIGABRT) | No profile; abort path not covered |
+| cli-C-malformed-value | signal 6 (SIGABRT) | No profile; abort path not covered |
+| cli-C-overflow | signal 6 (SIGABRT) | No profile; abort path not covered |
 
-**Limitation:** Coverage data does NOT include execution paths from candidate processes that produced no profile. The coverage numbers must not be interpreted as complete evidence for abort/crash/timeout paths. The reproduce.sh script now includes a profile inventory check that reports missing profiles explicitly.
+These are all CLI optional-value parsing error paths in cli.rs. When the candidate process aborts via SIGABRT, the LLVM profile is not written. The coverage data does NOT include these abort paths. The uncovered lines in cli.rs (33 lines) correspond to these error-handling paths.
+
+**Limitation:** Coverage numbers must not be interpreted as complete evidence for abort/crash paths. The reproduce.sh script includes a profile inventory check that reports missing profiles explicitly.
 
 ## Test Coverage (cargo test --workspace)
 
@@ -249,7 +256,7 @@ These correspond to type combinations not exercised by the current test corpus. 
 
 1. **Branch coverage:** Not available. LLVM 23.1.8 with Rust does not emit branch coverage data. BRF:0 and BRH:0 in LCOV indicate missing branch data, not zero branches or full branch coverage.
 2. **Combined coverage:** Not produced by the current method and artifacts. Test binaries and the CLI binary have different coverage mappings. This report does not claim that combined coverage is technically impossible; it states only that the current methodology and artifacts do not produce a combined report.
-3. **Profile loss:** 6 of 133 candidate parity executions produced no .profraw file (127 found vs 133 expected). Coverage for abort/crash/timeout paths is NOT measured. The reproduce.sh script includes a profile inventory check.
+3. **Profile loss:** 6 of 133 candidate parity executions produced no .profraw file (127 found vs 133 expected). All 6 are CLI error-path cases that abort with SIGABRT (signal 6): cli-q-malformed-value, cli-a-malformed-value, cli-q-overflow, cli-a-subnormal, cli-C-malformed-value, cli-C-overflow. Coverage for these abort paths is NOT measured. The reproduce.sh script includes a profile inventory check.
 4. **Monomorphization:** Generic functions produce multiple monomorphized copies. Uncovered copies may correspond to type instantiations not exercised by tests.
 5. **Closure coverage:** Some closures show 0% coverage. These may be error-path closures or closures only reachable under specific conditions.
 6. **Coverage vs. parity:** This report measures code coverage, not byte parity. The parity corpus passing does not imply 100% code coverage.

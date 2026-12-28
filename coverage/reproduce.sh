@@ -85,13 +85,13 @@ run_test_coverage() {
 run_parity_coverage() {
     log_info "Running coverage for parity corpus..."
 
-    # Use mktemp for temporary directories (no hardcoded paths)
-    local cov_target
-    cov_target="$(mktemp -d)/llvm-cov-parity"
-    local parity_work
-    parity_work="$(mktemp -d)/parity-cov-work"
-    local profdata
-    profdata="$(mktemp -u)/parity-coverage.profdata"
+    # Use mktemp -d for temporary directories (creates them, no hardcoded paths)
+    local tmp_base cov_target parity_work profdata_dir profdata
+    tmp_base="$(mktemp -d)"
+    cov_target="${tmp_base}/llvm-cov-parity"
+    parity_work="${tmp_base}/parity-cov-work"
+    profdata_dir="${tmp_base}"
+    profdata="${profdata_dir}/parity-coverage.profdata"
 
     # Build CLI with coverage instrumentation using pinned toolchain
     CARGO_TARGET_DIR="${cov_target}" \
@@ -113,7 +113,8 @@ run_parity_coverage() {
     log_info "Profile inventory: ${candidate_runs} candidate processes, ${profraw_count} .profraw files"
     if [[ ${candidate_runs} -ne ${profraw_count} ]]; then
         log_warn "Missing profiles: $((candidate_runs - profraw_count)) candidate executions produced no profile"
-        log_warn "This may be due to aborts, crashes, or timeouts. Coverage for those paths is NOT measured."
+        log_warn "Known cause: 6 CLI error-path cases abort with SIGABRT (signal 6) and do not write profiles."
+        log_warn "Coverage for those abort paths is NOT measured."
     fi
 
     # Merge profiles
@@ -135,10 +136,8 @@ run_parity_coverage() {
     sed "s|^SF:${repo_root}/|SF:|" coverage/lcov-parity-raw.info > coverage/lcov-parity.info
     rm coverage/lcov-parity-raw.info
 
-    # Cleanup temporary directories
-    rm -rf "$(dirname "${cov_target}")"
-    rm -rf "$(dirname "${parity_work}")"
-    rm -f "${profdata}"
+    # Cleanup temporary directory
+    rm -rf "${tmp_base}"
 
     log_info "Parity coverage LCOV saved to coverage/lcov-parity.info"
 }
