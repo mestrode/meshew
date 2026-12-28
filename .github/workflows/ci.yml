@@ -40,6 +40,9 @@ jobs:
       PARITY_CONTAINER_DIGEST: sha256:33fc44453a598baa52b37ff6508fda79efcf6a2accca7c211eb59251ced5c300
       PARITY_CONTAINER_IMAGE: debian:12@sha256:33fc44453a598baa52b37ff6508fda79efcf6a2accca7c211eb59251ced5c300
       PARITY_CONTAINER_INDEX_DIGEST: sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
