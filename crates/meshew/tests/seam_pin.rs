@@ -67,13 +67,13 @@ fn seam_pin_read_node_file() {
     assert_eq!(points[0].x.to_bits(), 0.0f64.to_bits());
     assert_eq!(points[0].y.to_bits(), 0.0f64.to_bits());
     assert_eq!(points[0].attribs, vec![5.0]);
-    assert_eq!(points[0].marker, 10);
+    assert_eq!(points[0].marker.as_raw(), 10);
     assert_eq!(points[0].lfs.to_bits(), 0.1f64.to_bits());
     assert_eq!(points[1].id, 2);
     assert_eq!(points[1].x.to_bits(), 1.0f64.to_bits());
     assert_eq!(points[1].y.to_bits(), 0.0f64.to_bits());
     assert_eq!(points[1].attribs, vec![6.0]);
-    assert_eq!(points[1].marker, 11);
+    assert_eq!(points[1].marker.as_raw(), 11);
     assert_eq!(points[1].lfs.to_bits(), 0.2f64.to_bits());
 }
 

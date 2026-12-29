@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use crate::a3_common::{MeshInput, ReaderKind, read_mesh, repo_root};
-use meshew::{Mesh, Options, PipelineState, Point};
+use meshew::{Marker, Mesh, Options, PipelineState, Point};
 
 pub fn input_kind(path: &Path) -> ReaderKind {
     match path.extension().and_then(|value| value.to_str()) {
@@ -373,7 +373,7 @@ pub fn render_insertion(case: &str, path: &Path, overrides: &[&str]) -> String {
                 x,
                 y,
                 id: mesh.vertices.len() as i32,
-                marker: 0,
+                marker: Marker::ZERO,
                 attribs: vec![],
                 lfs: -1.0,
             }

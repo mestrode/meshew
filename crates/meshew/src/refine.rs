@@ -22,8 +22,8 @@ use crate::metric::{TriMetricResult, triMetric};
 use crate::predicates::orient2d_xy;
 use meshew_io::geometry::edgeKey;
 use meshew_io::mesh::{
-    Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cppIntCast, cppMax,
-    cppMin, reportError,
+    Marker, Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cppIntCast,
+    cppMax, cppMin, reportError,
 };
 
 const NBUCK: i32 = 2048;
@@ -35,6 +35,28 @@ const QMAX: f64 = 2_147_483_000.0;
 
 type PQItem = (f64, i32, i32, i32);
 
+/// The packed segment-grid cell key: the cell's x index in the high half and
+/// y index in the low half of one u64 (rung R3, ADR 0008). Mirrors the
+/// vendor's unsigned long long cell key (vendor/tangle/tangle.cpp); the
+/// accessors use the same logical shifts, so the halves round-trip exactly.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+struct SegCellKey(u64);
+
+impl SegCellKey {
+    fn from_parts(ix: i64, iy: i64) -> Self {
+        Self(((ix as u64) << 32) | (iy as u64))
+    }
+
+    fn ix(self) -> i64 {
+        (self.0 >> 32) as i64
+    }
+
+    fn iy(self) -> i64 {
+        (self.0 & 0xFFFF_FFFF) as i64
+    }
+}
+
 #[derive(Clone, Default)]
 struct SegLevel {
     sft: i32,
@@ -44,7 +66,7 @@ struct SegLevel {
     nx: i64,
     ny: i64,
     head: Vec<i32>,
-    hhead: HashMap<u64, i32>,
+    hhead: HashMap<SegCellKey, i32>,
 }
 
 impl SegLevel {
@@ -88,7 +110,7 @@ struct Refiner<'a> {
     segNext: Vec<i32>,
     segPrev: Vec<i32>,
     segLev: Vec<i32>,
-    segCell: Vec<u64>,
+    segCell: Vec<SegCellKey>,
     ibx0: f64,
     iby0: f64,
     ibx1: f64,
@@ -146,7 +168,7 @@ impl<'a> Refiner<'a> {
             segNext: vec![-1; segCount],
             segPrev: vec![-1; segCount],
             segLev: vec![-1; segCount],
-            segCell: vec![0; segCount],
+            segCell: vec![SegCellKey::default(); segCount],
             ibx0: 1e300,
             iby0: 1e300,
             ibx1: -1e300,
@@ -191,7 +213,7 @@ impl<'a> Refiner<'a> {
             self.segLev.resize(si + 1, -1);
             self.segNext.resize(si + 1, -1);
             self.segPrev.resize(si + 1, -1);
-            self.segCell.resize(si + 1, 0);
+            self.segCell.resize(si + 1, SegCellKey::default());
         }
         let s = self.mesh.segments[si].clone();
         self.segLev[si] = -1;
@@ -239,7 +261,7 @@ impl<'a> Refiner<'a> {
             self.segPrev[oldHead as usize] = si as i32;
         }
         self.segLev[si] = sft;
-        self.segCell[si] = ((ix as u64) << 32) | (iy as u64);
+        self.segCell[si] = SegCellKey::from_parts(ix, iy);
         let L = &mut self.levels[sft as usize];
         L.count += 1;
         let rebuild = L.count == 1;
@@ -262,8 +284,9 @@ impl<'a> Refiner<'a> {
         if pv >= 0 {
             self.segNext[pv as usize] = nx_;
         } else {
-            let ix = (self.segCell[si] >> 32) as i64;
-            let iy = (self.segCell[si] & 0xFFFFFFFF) as i64;
+            let cell = self.segCell[si];
+            let ix = cell.ix();
+            let iy = cell.iy();
             let L = &mut self.levels[sft as usize];
             *headRef(L, ix, iy) = nx_;
         }
@@ -615,7 +638,7 @@ impl<'a> Refiner<'a> {
                     let mut si = if L.dense {
                         L.head[(ix * L.ny + iy) as usize]
                     } else {
-                        let key = ((ix as u64) << 32) | (iy as u64);
+                        let key = SegCellKey::from_parts(ix, iy);
                         L.hhead.get(&key).copied().unwrap_or(-1)
                     };
                     while si >= 0 {
@@ -1254,7 +1277,7 @@ impl<'a> Refiner<'a> {
             }
             if encSeg >= 0
                 && self.opts.no_steiner
-                && self.mesh.segments[encSeg as usize].marker != 0
+                && self.mesh.segments[encSeg as usize].marker != Marker::ZERO
             {
                 continue;
             }
@@ -1337,7 +1360,7 @@ impl<'a> Refiner<'a> {
                 x: tcx,
                 y: tcy,
                 id: self.mesh.vertices.len() as i32,
-                marker: 0,
+                marker: Marker::ZERO,
                 attribs: vec![],
                 lfs: -1.0,
             };
@@ -1449,7 +1472,7 @@ fn headRef(L: &mut SegLevel, ix: i64, iy: i64) -> &mut i32 {
     if L.dense {
         return &mut L.head[(ix * L.ny + iy) as usize];
     }
-    let key = ((ix as u64) << 32) | (iy as u64);
+    let key = SegCellKey::from_parts(ix, iy);
     L.hhead.entry(key).or_insert(-1)
 }
 

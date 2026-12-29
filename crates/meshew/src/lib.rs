@@ -42,7 +42,7 @@ pub use meshew_io::fem_reader::{ageRingProblem, iPrefix, parseNums, readFemFile,
 pub use meshew_io::file_io::{OpenMode, fileExists, fsPath, openWithRetry};
 pub use meshew_io::geometry::edgeKey;
 pub use meshew_io::mesh::{
-    AGEDef, Hole, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
+    AGEDef, Hole, Marker, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
     TangleStatus, Triangle,
 };
 pub use meshew_io::number_format::{appendDefaultfloat, appendG17, appendInt, flushIfBig};

@@ -8,6 +8,7 @@
 #![allow(non_snake_case)]
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(i32)]
@@ -167,12 +168,93 @@ impl Default for Options {
     }
 }
 
+/// The marker value carried by interchange points, segments and PBC defs
+/// (rung R3, ADR 0008).
+///
+/// On the FEM path the marker is the FEMM-packed value: the conductor index
+/// in the high 16 bits and the boundary marker in the low 16 bits, positive
+/// on nodes and negated on segments and arcs. On the .poly/.node paths the
+/// marker is the plain file value. The type carries the raw i32 and offers
+/// the packed interpretation as accessors, never as an always-packed
+/// invariant.
+///
+/// FFI transparency: the future capi (ADR 0002) exposes markers as plain
+/// int with the exact packed bit pattern, and femm-qt unpacks conductor and
+/// bmark itself, so the type never re-encodes at a boundary. The type is
+/// repr(transparent) over i32 and from_raw/as_raw round-trip the bits
+/// exactly, so the C ABI converts by reinterpreting the value.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Marker(i32);
+
+impl Marker {
+    /// The zero marker: no boundary, no conductor.
+    pub const ZERO: Self = Self(0);
+
+    /// Wraps the raw value, preserving the exact bit pattern (FFI boundary).
+    pub const fn from_raw(raw: i32) -> Self {
+        Self(raw)
+    }
+
+    /// The raw value, bits unchanged (FFI boundary).
+    pub const fn as_raw(self) -> i32 {
+        self.0
+    }
+
+    /// Packs a node marker from its parts, exactly as the vendor FEM reader
+    /// does (vendor/tangle/tangle.cpp, the \[numpoints\] branch): the conductor
+    /// shifts into the high half, a positive bmark adds one into the low
+    /// half, and a marker with neither is zero. Wrapping semantics included.
+    pub fn from_parts(bmark: i32, conductor: i32) -> Self {
+        if bmark > 0 || conductor > 0 {
+            Self(conductor.wrapping_shl(16) | if bmark > 0 { bmark.wrapping_add(1) } else { 0 })
+        } else {
+            Self(0)
+        }
+    }
+
+    /// Packs a segment or arc marker: the node packing, negated (the FEM
+    /// sign convention: nodes positive, segments and arcs negated).
+    pub fn from_parts_negated(bmark: i32, conductor: i32) -> Self {
+        Self(Self::from_parts(bmark, conductor).0.wrapping_neg())
+    }
+
+    /// The conductor half of the packed form (the file's conductor column):
+    /// the high 16 bits, sign-extended. Exact on the packing's 16-bit domain.
+    pub const fn conductor(self) -> i32 {
+        self.0 >> 16
+    }
+
+    /// The boundary-marker half of the packed form: the low 16 bits with
+    /// the packing's +1 undone (zero when the low half is empty). Exact on
+    /// the packing's 16-bit domain.
+    pub const fn boundary_marker(self) -> i32 {
+        let low = self.0 & 0xFFFF;
+        if low > 0 { low - 1 } else { 0 }
+    }
+
+    /// The .fem boundary-property index carried by a segment or arc marker:
+    /// the vendor's (-bmark) - 2 lookup (vendor/tangle/tangle.cpp), with
+    /// wrapping semantics. Exact for the conductor-free packed form; callers
+    /// range-check the result like the vendor when a conductor occupies the
+    /// high half.
+    pub const fn boundary_index(self) -> i32 {
+        self.0.wrapping_neg().wrapping_sub(2)
+    }
+}
+
+impl fmt::Display for Marker {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Point {
     pub x: f64,
     pub y: f64,
     pub id: i32,
-    pub marker: i32,
+    pub marker: Marker,
     pub attribs: Vec<f64>,
     pub lfs: f64,
 }
@@ -183,7 +265,7 @@ impl Default for Point {
             x: 0.0,
             y: 0.0,
             id: 0,
-            marker: 0,
+            marker: Marker::ZERO,
             attribs: Vec::new(),
             lfs: -1.0,
         }
@@ -194,7 +276,7 @@ impl Default for Point {
 pub struct Segment {
     pub v0: i32,
     pub v1: i32,
-    pub marker: i32,
+    pub marker: Marker,
     pub lfs: f64,
     pub pbc_type: i32,
     pub no_split: bool,
@@ -207,7 +289,7 @@ impl Default for Segment {
         Self {
             v0: 0,
             v1: 0,
-            marker: 0,
+            marker: Marker::ZERO,
             lfs: -1.0,
             pbc_type: -1,
             no_split: false,
@@ -263,8 +345,8 @@ pub struct PBCNodePair {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PBCDef {
-    pub marker_a: i32,
-    pub marker_b: i32,
+    pub marker_a: Marker,
+    pub marker_b: Marker,
     pub type_: i32,
 }
 
