@@ -1,60 +1,15 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
+mod seam_common;
+
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use meshew::{TangleStatus, tangleMain};
+use seam_common::{ScratchDir, seam_argv};
 
-static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
-
-struct TestDir(PathBuf);
-
-impl TestDir {
-    fn new(name: &str) -> Self {
-        let serial = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "meshew-cli-a5-{name}-{}-{serial}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&path).expect("create test directory");
-        Self(path)
-    }
-
-    fn join(&self, name: &str) -> String {
-        self.0.join(name).to_string_lossy().into_owned()
-    }
-
-    fn files(&self) -> BTreeSet<String> {
-        fs::read_dir(&self.0)
-            .expect("read test directory")
-            .map(|entry| {
-                entry
-                    .expect("directory entry")
-                    .file_name()
-                    .to_string_lossy()
-                    .into_owned()
-            })
-            .collect()
-    }
-}
-
-impl Drop for TestDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn args(items: &[&str]) -> Vec<String> {
-    std::iter::once("meshew")
-        .chain(items.iter().copied())
-        .map(str::to_string)
-        .collect()
-}
-
-fn write_square(dir: &TestDir, name: &str) -> String {
+fn write_square(dir: &ScratchDir, name: &str) -> String {
     let filename = dir.join(name);
     fs::write(
         &filename,
@@ -66,26 +21,32 @@ fn write_square(dir: &TestDir, name: &str) -> String {
 
 #[test]
 fn cli_statuses_zero_through_five_and_refusal_outputs() {
-    assert_eq!(tangleMain(&args(&[])), TangleStatus::TANGLE_ERR_USAGE);
-    assert_eq!(tangleMain(&args(&["-Q"])), TangleStatus::TANGLE_ERR_USAGE);
-
-    let missing = TestDir::new("missing");
+    assert_eq!(tangleMain(&seam_argv(&[])), TangleStatus::TANGLE_ERR_USAGE);
     assert_eq!(
-        tangleMain(&args(&["-Q", &missing.join("missing.poly")])),
+        tangleMain(&seam_argv(&["-Q"])),
+        TangleStatus::TANGLE_ERR_USAGE
+    );
+
+    let missing = ScratchDir::new("cli-a5-missing");
+    assert_eq!(
+        tangleMain(&seam_argv(&["-Q", &missing.join("missing.poly")])),
         TangleStatus::TANGLE_ERR_NO_FILE
     );
-    assert_eq!(missing.files(), BTreeSet::new());
+    assert_eq!(missing.file_names(), BTreeSet::new());
 
-    let malformed = TestDir::new("malformed");
+    let malformed = ScratchDir::new("cli-a5-malformed");
     let bad = malformed.join("bad.poly");
     fs::write(&bad, "not a poly\n").expect("write malformed fixture");
     assert_eq!(
-        tangleMain(&args(&["-Q", &bad])),
+        tangleMain(&seam_argv(&["-Q", &bad])),
         TangleStatus::TANGLE_ERR_PARSE
     );
-    assert_eq!(malformed.files(), BTreeSet::from(["bad.poly".to_string()]));
+    assert_eq!(
+        malformed.file_names(),
+        BTreeSet::from(["bad.poly".to_string()])
+    );
 
-    let collinear = TestDir::new("collinear");
+    let collinear = ScratchDir::new("cli-a5-collinear");
     let collinear_input = collinear.join("collinear.poly");
     fs::copy(
         concat!(
@@ -96,30 +57,36 @@ fn cli_statuses_zero_through_five_and_refusal_outputs() {
     )
     .expect("copy collinear fixture");
     assert_eq!(
-        tangleMain(&args(&["-Q", &collinear_input])),
+        tangleMain(&seam_argv(&["-Q", &collinear_input])),
         TangleStatus::TANGLE_ERR_MESH
     );
     assert_eq!(
-        collinear.files(),
+        collinear.file_names(),
         BTreeSet::from(["collinear.poly".to_string()])
     );
 
-    let invalid = TestDir::new("invalid-option");
+    let invalid = ScratchDir::new("cli-a5-invalid-option");
     let square = write_square(&invalid, "square.poly");
     assert_eq!(
-        tangleMain(&args(&["-Q", "-g", &square])),
+        tangleMain(&seam_argv(&["-Q", "-g", &square])),
         TangleStatus::TANGLE_ERR_OPTION
     );
-    assert_eq!(invalid.files(), BTreeSet::from(["square.poly".to_string()]));
+    assert_eq!(
+        invalid.file_names(),
+        BTreeSet::from(["square.poly".to_string()])
+    );
 }
 
 #[test]
 fn default_and_focused_output_naming_and_index_modes() {
-    let default = TestDir::new("default");
+    let default = ScratchDir::new("cli-a5-default");
     let square = write_square(&default, "square.poly");
-    assert_eq!(tangleMain(&args(&["-Q", &square])), TangleStatus::TANGLE_OK);
     assert_eq!(
-        default.files(),
+        tangleMain(&seam_argv(&["-Q", &square])),
+        TangleStatus::TANGLE_OK
+    );
+    assert_eq!(
+        default.file_names(),
         BTreeSet::from([
             "square.1.ele".to_string(),
             "square.1.node".to_string(),
@@ -128,16 +95,16 @@ fn default_and_focused_output_naming_and_index_modes() {
         ])
     );
 
-    let focused = TestDir::new("focused");
+    let focused = ScratchDir::new("cli-a5-focused");
     let square = write_square(&focused, "square.poly");
     assert_eq!(
-        tangleMain(&args(&[
+        tangleMain(&seam_argv(&[
             "-Q", "-I", "-z", "-e", "-n", "-P", "-x", "-R", &square
         ])),
         TangleStatus::TANGLE_OK
     );
     assert_eq!(
-        focused.files(),
+        focused.file_names(),
         BTreeSet::from([
             "square.ele".to_string(),
             "square.edge".to_string(),
@@ -163,7 +130,7 @@ fn default_and_focused_output_naming_and_index_modes() {
 
 #[test]
 fn dump_poly_honors_femm_input_and_writes_only_the_pslg() {
-    let dir = TestDir::new("dump");
+    let dir = ScratchDir::new("cli-a5-dump");
     let input = dir.join("model.feh");
     fs::copy(
         concat!(
@@ -174,11 +141,11 @@ fn dump_poly_honors_femm_input_and_writes_only_the_pslg() {
     )
     .expect("copy FEMM fixture");
     assert_eq!(
-        tangleMain(&args(&["-Q", "-g", &input])),
+        tangleMain(&seam_argv(&["-Q", "-g", &input])),
         TangleStatus::TANGLE_OK
     );
     assert_eq!(
-        dir.files(),
+        dir.file_names(),
         BTreeSet::from(["model.feh".to_string(), "model_pslg.poly".to_string()])
     );
     assert!(
@@ -190,26 +157,29 @@ fn dump_poly_honors_femm_input_and_writes_only_the_pslg() {
 
 #[test]
 fn output_open_failure_does_not_invent_a_new_exit_status() {
-    let dir = TestDir::new("output-open");
+    let dir = ScratchDir::new("cli-a5-output-open");
     let square = write_square(&dir, "square.poly");
     fs::create_dir(dir.join("square.1.node")).expect("block node output path");
-    assert_eq!(tangleMain(&args(&["-Q", &square])), TangleStatus::TANGLE_OK);
-    assert!(dir.0.join("square.1.ele").is_file());
-    assert!(dir.0.join("square.1.poly").is_file());
+    assert_eq!(
+        tangleMain(&seam_argv(&["-Q", &square])),
+        TangleStatus::TANGLE_OK
+    );
+    assert!(dir.path().join("square.1.ele").is_file());
+    assert!(dir.path().join("square.1.poly").is_file());
 }
 
 #[test]
 fn unknown_switches_are_ignored_and_repeated_calls_are_deterministic() {
-    let plain = TestDir::new("plain");
-    let unknown = TestDir::new("unknown");
+    let plain = ScratchDir::new("cli-a5-plain");
+    let unknown = ScratchDir::new("cli-a5-unknown");
     let plain_input = write_square(&plain, "square.poly");
     let unknown_input = write_square(&unknown, "square.poly");
     assert_eq!(
-        tangleMain(&args(&["-Q", &plain_input])),
+        tangleMain(&seam_argv(&["-Q", &plain_input])),
         TangleStatus::TANGLE_OK
     );
     assert_eq!(
-        tangleMain(&args(&["-Q", "-Z", &unknown_input])),
+        tangleMain(&seam_argv(&["-Q", "-Z", &unknown_input])),
         TangleStatus::TANGLE_OK
     );
     for name in ["square.1.node", "square.1.ele", "square.1.poly"] {
@@ -223,7 +193,7 @@ fn unknown_switches_are_ignored_and_repeated_calls_are_deterministic() {
         .map(|name| fs::read(plain.join(name)).expect("read first run"))
         .collect();
     assert_eq!(
-        tangleMain(&args(&["-Q", &plain_input])),
+        tangleMain(&seam_argv(&["-Q", &plain_input])),
         TangleStatus::TANGLE_OK
     );
     for (name, expected) in ["square.1.node", "square.1.ele", "square.1.poly"]
@@ -237,7 +207,7 @@ fn unknown_switches_are_ignored_and_repeated_calls_are_deterministic() {
     }
 }
 
-fn write_fem_variant(dir: &TestDir, name: &str, x: &str) -> String {
+fn write_fem_variant(dir: &ScratchDir, name: &str, x: &str) -> String {
     let source = fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../vendor/tangle/heat_rad.feh"
@@ -268,7 +238,7 @@ fn dumped_x(filename: &str) -> String {
 
 #[test]
 fn full_filenames_and_the_complete_bare_base_probe_order_are_preserved() {
-    let dir = TestDir::new("probe-order");
+    let dir = ScratchDir::new("cli-a5-probe-order");
     let bare = dir.join("model");
     let poly = write_square(&dir, "model.poly");
     let fem = write_fem_variant(&dir, "model.fem", "11");
@@ -278,14 +248,17 @@ fn full_filenames_and_the_complete_bare_base_probe_order_are_preserved() {
     let dump = dir.join("model_pslg.poly");
 
     assert_eq!(
-        tangleMain(&args(&["-Q", "-g", &fee])),
+        tangleMain(&seam_argv(&["-Q", "-g", &fee])),
         TangleStatus::TANGLE_OK
     );
     assert_eq!(dumped_x(&dump), "22");
     fs::remove_file(&dump).expect("remove full-filename dump");
 
-    assert_eq!(tangleMain(&args(&["-Q", &bare])), TangleStatus::TANGLE_OK);
-    assert!(dir.0.join("model.1.node").is_file());
+    assert_eq!(
+        tangleMain(&seam_argv(&["-Q", &bare])),
+        TangleStatus::TANGLE_OK
+    );
+    assert!(dir.path().join("model.1.node").is_file());
     for name in ["model.1.node", "model.1.ele", "model.1.poly"] {
         fs::remove_file(dir.join(name)).expect("remove poly probe output");
     }
@@ -293,7 +266,7 @@ fn full_filenames_and_the_complete_bare_base_probe_order_are_preserved() {
 
     for (input, expected) in [(&fem, "11"), (&fee, "22"), (&feh, "33"), (&fec, "44")] {
         assert_eq!(
-            tangleMain(&args(&["-Q", "-g", &bare])),
+            tangleMain(&seam_argv(&["-Q", "-g", &bare])),
             TangleStatus::TANGLE_OK
         );
         assert_eq!(dumped_x(&dump), expected);

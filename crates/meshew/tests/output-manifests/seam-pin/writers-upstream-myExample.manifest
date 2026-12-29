@@ -1,0 +1,30 @@
+# Seam-pin output manifest (issue #32).
+#
+# Expected values are derived from the live C++ oracle, never from the
+# Rust port: vendor/tangle @ 8d6adc341347e023d6cc20e7418e4e98d1ca1da2,
+# built with g++ -O3 -std=c++17 -static -o tangle tangle.cpp float256.cpp
+# -lm, invoked with the exact arguments below in a scratch directory
+# holding the fixture under input_name (LC_ALL=C). Oracle run log:
+# README.md in this directory.
+#
+# The pin test rewrites the single non-option argument (the input) to the
+# absolute path of its fixture copy; options, output names, sizes, and
+# hashes are exact.
+
+case_id: writers-upstream-myExample
+fixture: vendor/tangle/myExample.poly
+fixture_source: upstream tangle snapshot (dcm3c/tangle @ 8d6adc3, MIT)
+input_name: myExample.poly
+args: -pq30enQ myExample
+expected_status: TANGLE_OK
+provenance: oracle-derived
+# Writer-pin source: this run adds -n so the oracle also produces a .neigh
+# file. The direct writer pins call writeNodeFile, writeEleFile,
+# writeEdgeFile, writeNeighFile, and writePolyFile on the in-process mesh
+# and compare each file against the matching entry below. The writePbcFile
+# pin uses age_sector.pbc from femm-qt-baseline-age_sector.
+output: myExample.1.edge 13969 ba872baab602dc6b623da1f388f90dfcc3d73e6e79f567176a8952782249070b
+output: myExample.1.ele 9708 c4cf1848d27d4bd973cf22617e22e41a63f99254755629776865257986d940a2
+output: myExample.1.neigh 9639 ad4c4321daba67ba1ef318a6b70d0b41e0396690fae3623af170ef569deb383b
+output: myExample.1.node 16660 8631fac36abcc2e8411a617ee4b48b75b3061005cfec24de8c1ee74595f1110a
+output: myExample.1.poly 2000 f730e3c334dfe76b2417001e36b29d7f8d3858799c7984d0cb3c92e2326ddd56
