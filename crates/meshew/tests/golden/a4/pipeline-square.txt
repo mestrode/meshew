@@ -1,5 +1,4 @@
 status 0
-eps 3deebb76fb6789ff
 nAttribs 0
 nMarkers 0
 option pslg 1

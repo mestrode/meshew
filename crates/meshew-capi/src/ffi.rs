@@ -48,7 +48,7 @@ use crate::convert::build_mesh;
 use crate::convert::export_femm_arrays;
 use crate::convert::export_mesh;
 use crate::switches::check_switches;
-use meshew::{PipelineState, parse_options, run_mesh_pipeline};
+use meshew::{parse_options, run_mesh_pipeline};
 use meshew_io::fem_reader::read_fem_file;
 use meshew_io::fem_reader::resolve_fem_input;
 use meshew_io::mesh::Mesh;
@@ -448,8 +448,7 @@ fn triangulate_inner(
     }
     let data = unsafe { input_data(input) }?;
     let mut mesh = build_mesh(&data, &opts)?;
-    let mut state = PipelineState::default();
-    run_mesh_pipeline(&mut mesh, &opts, &mut state)?;
+    run_mesh_pipeline(&mut mesh, &opts)?;
     export_mesh(&mesh, &opts, data.npointattributes)
 }
 
@@ -489,8 +488,7 @@ fn femm_inner(filename: *const c_char) -> Result<FemmArrays, ApiError> {
         &mut mesh.age_defs,
     )?;
     opts.quiet = true; // suppress meshing diagnostics when called as library
-    let mut state = PipelineState::default();
-    run_mesh_pipeline(&mut mesh, &opts, &mut state)?;
+    run_mesh_pipeline(&mut mesh, &opts)?;
     export_femm_arrays(&mesh)
 }
 

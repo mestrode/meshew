@@ -145,7 +145,7 @@ fn split_unenforced_segments(
 
         if full_rebuild {
             mesh.triangles.clear();
-            build_delaunay(mesh, state);
+            *state = build_delaunay(mesh);
             mesh.rebuild_adjacency();
         }
         *miss = enforce_constraints(mesh, opts.quiet, state);
@@ -456,11 +456,7 @@ fn reorder_rcm(mesh: &mut Mesh, quiet: bool) {
 }
 
 #[doc(hidden)]
-pub fn run_mesh_pipeline(
-    mesh: &mut Mesh,
-    opts: &Options,
-    state: &mut PipelineState,
-) -> Result<(), TangleError> {
+pub fn run_mesh_pipeline(mesh: &mut Mesh, opts: &Options) -> Result<(), TangleError> {
     if mesh.vertices.len() < 3 {
         return Err(TangleError::Mesh(format!(
             "Error: nothing to mesh - the input has {} point(s); at least 3 are needed to form a triangle.",
@@ -516,15 +512,15 @@ pub fn run_mesh_pipeline(
         }
     }
 
-    build_delaunay(mesh, state);
+    let mut state = build_delaunay(mesh);
     if !opts.quiet {
         eprintln!("Initial Delaunay: {} triangles", mesh.triangles.len());
     }
 
     mesh.rebuild_adjacency();
     if opts.pslg {
-        let mut miss = enforce_constraints(mesh, opts.quiet, state);
-        split_unenforced_segments(mesh, opts, &mut miss, state);
+        let mut miss = enforce_constraints(mesh, opts.quiet, &state);
+        split_unenforced_segments(mesh, opts, &mut miss, &mut state);
         if miss > 0 {
             return Err(TangleError::Mesh(format!(
                 "Error: {} segment(s) could not be enforced after repeated splitting (listed above as UNENFORCED).\nThe mesh would be unusable, so no output is written. Try -C\n(optionally with a larger tolerance) or repair the input\ngeometry near the listed segments.",
@@ -534,7 +530,7 @@ pub fn run_mesh_pipeline(
     }
 
     if opts.pslg {
-        remove_holes(mesh, opts, state);
+        remove_holes(mesh, opts, &state);
     }
 
     build_pbc_twin_from_cdt(mesh);
@@ -550,14 +546,14 @@ pub fn run_mesh_pipeline(
             }
         }
         if opts.regions || region_areas {
-            assign_regions(mesh, opts, state);
+            assign_regions(mesh, opts, &state);
         }
     }
 
     let n_input_verts = mesh.vertices.len() as i32;
 
     if opts.quality || opts.area_limit {
-        refine_quality(mesh, opts, n_input_verts, state)?;
+        refine_quality(mesh, opts, n_input_verts, &state)?;
     }
 
     {

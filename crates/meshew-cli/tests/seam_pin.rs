@@ -28,9 +28,8 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use meshew::{
-    Mesh, Options, PipelineState, TangleStatus, read_fem_file, read_poly_file, run_mesh_pipeline,
-    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
-    write_poly_file,
+    Mesh, Options, TangleStatus, read_fem_file, read_poly_file, run_mesh_pipeline, write_edge_file,
+    write_ele_file, write_neigh_file, write_node_file, write_pbc_file, write_poly_file,
 };
 use meshew_cli::{parse_options, tangle_main};
 use seam_common::OutputManifest;
@@ -198,8 +197,7 @@ fn meshed_upstream_my_example() -> (Mesh, Options, i32) {
     )
     .expect("read_poly_file must accept the upstream baseline fixture");
     let opts = parse_options("pq30enQ");
-    let mut state = PipelineState::default();
-    run_mesh_pipeline(&mut mesh, &opts, &mut state).expect("run_mesh_pipeline must succeed");
+    run_mesh_pipeline(&mut mesh, &opts).expect("run_mesh_pipeline must succeed");
     (mesh, opts, n_attribs)
 }
 
@@ -336,8 +334,7 @@ fn seam_pin_writer_pbc_file() {
         age_defs,
     )
     .expect("read_fem_file must accept the femm-qt baseline fixture");
-    let mut state = PipelineState::default();
-    run_mesh_pipeline(&mut mesh, &opts, &mut state).expect("run_mesh_pipeline must succeed");
+    run_mesh_pipeline(&mut mesh, &opts).expect("run_mesh_pipeline must succeed");
     let dir = ScratchDir::new("seam-pin-writer-pbc");
     write_pbc_file(&dir.join("out.pbc"), &mesh, &opts);
     assert_matches_manifest_entry(

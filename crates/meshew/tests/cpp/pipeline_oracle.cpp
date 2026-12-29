@@ -141,7 +141,8 @@ static int runStage(const std::string& stage, const std::string& filename,
         }
     }
     std::cout<<"status "<<status<<"\n";
-    std::cout<<"eps "<<hexDouble(EPS)<<"\n";
+    // The composed-pipeline dump carries no eps line (ADR 0012).
+    if(stage!="pipeline") std::cout<<"eps "<<hexDouble(EPS)<<"\n";
     dumpMesh(mesh,opts,nAttribs,nMarkers);
     if(ok && stage=="metric"){
         for(int i=0;i<(int)mesh.triangles.size();i++){
