@@ -15,6 +15,20 @@ use crate::geometry::edge_key;
 use crate::mesh::{Marker, Mesh, Options, Point, cpp_int_cast};
 use crate::number_format::{append_defaultfloat, append_g17, append_int, flush_if_big};
 
+/// Opens an output stream under the shared writer failure policy: the C++
+/// bounded lock retry, the "Cannot open output file" note, and a sink so the
+/// writer body runs unchanged when the file cannot be opened (vendor anchor:
+/// the ofstream open blocks in main, vendor/tangle/tangle.cpp; issue #52).
+fn open_output(filename: &str) -> Box<dyn Write> {
+    match open_with_retry(filename, OpenMode::Output, false) {
+        Some(file) => Box::new(file),
+        None => {
+            eprintln!("Cannot open output file {filename}");
+            Box::new(io::sink())
+        }
+    }
+}
+
 pub fn write_node_file(
     filename: &str,
     pts: &[Point],
@@ -22,13 +36,7 @@ pub fn write_node_file(
     has_markers: bool,
     opts: &Options,
 ) {
-    let mut f: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
-        Some(file) => Box::new(file),
-        None => {
-            eprintln!("Cannot open output file {filename}");
-            Box::new(io::sink())
-        }
-    };
+    let mut f = open_output(filename);
     let mut has_lfs = false;
     if !opts.no_lfs_output {
         for point in pts {
@@ -77,13 +85,7 @@ pub fn write_node_file(
 }
 
 pub fn write_ele_file(filename: &str, mesh: &Mesh, has_attrib: bool, opts: &Options) {
-    let mut f: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
-        Some(file) => Box::new(file),
-        None => {
-            eprintln!("Cannot open output file {filename}");
-            Box::new(io::sink())
-        }
-    };
+    let mut f = open_output(filename);
     let mut out = String::with_capacity(1 << 20);
     append_int(&mut out, mesh.triangles.len() as i64);
     out.push_str(" 3 ");
@@ -121,13 +123,7 @@ pub fn write_ele_file(filename: &str, mesh: &Mesh, has_attrib: bool, opts: &Opti
 }
 
 pub fn write_edge_file(filename: &str, mesh: &Mesh, opts: &Options) {
-    let mut f: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
-        Some(file) => Box::new(file),
-        None => {
-            eprintln!("Cannot open output file {filename}");
-            Box::new(io::sink())
-        }
-    };
+    let mut f = open_output(filename);
     let mut seg_marker = HashMap::with_capacity(mesh.segments.len() * 2 + 8);
     for segment in &mesh.segments {
         seg_marker.insert(edge_key(segment.v0, segment.v1), segment.marker);
@@ -202,13 +198,7 @@ pub fn write_edge_file(filename: &str, mesh: &Mesh, opts: &Options) {
 }
 
 pub fn write_neigh_file(filename: &str, mesh: &Mesh, opts: &Options) {
-    let mut f: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
-        Some(file) => Box::new(file),
-        None => {
-            eprintln!("Cannot open output file {filename}");
-            Box::new(io::sink())
-        }
-    };
+    let mut f = open_output(filename);
     let mut out = String::with_capacity(1 << 20);
     append_int(&mut out, mesh.triangles.len() as i64);
     out.push_str(" 3\n");
@@ -242,13 +232,7 @@ pub fn write_neigh_file(filename: &str, mesh: &Mesh, opts: &Options) {
 }
 
 pub fn write_poly_file(filename: &str, mesh: &Mesh, opts: &Options) {
-    let mut f: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
-        Some(file) => Box::new(file),
-        None => {
-            eprintln!("Cannot open output file {filename}");
-            Box::new(io::sink())
-        }
-    };
+    let mut f = open_output(filename);
     let mut has_seg_lfs = false;
     for segment in &mesh.segments {
         if segment.lfs > 0.0 {
@@ -302,19 +286,12 @@ pub fn write_poly_file(filename: &str, mesh: &Mesh, opts: &Options) {
 }
 
 pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options) {
-    let mut f: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
-        Some(file) => Box::new(file),
-        None => {
-            eprintln!("Cannot open output file {filename}");
-            Box::new(io::sink())
-        }
-    };
+    let mut f = open_output(filename);
     let off = if opts.zero_indexed { 0 } else { 1 };
-    let mut out = String::new();
+    let mut out = String::with_capacity(1 << 20);
     append_int(&mut out, mesh.pbc_pairs.len() as i64);
     out.push('\n');
-    let _ = f.write_all(out.as_bytes());
-    out.clear();
+    let _ = flush_if_big(&mut f, &mut out);
     for i in 0..mesh.pbc_pairs.len() {
         let pair = &mesh.pbc_pairs[i];
         append_int(&mut out, i as i64 + i64::from(off));
@@ -325,8 +302,7 @@ pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options) {
         out.push(' ');
         append_int(&mut out, i64::from(pair.type_));
         out.push('\n');
-        let _ = f.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut f, &mut out);
     }
 
     let mut n_age_out = 0_usize;
@@ -337,8 +313,7 @@ pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options) {
     }
     append_int(&mut out, n_age_out as i64);
     out.push('\n');
-    let _ = f.write_all(out.as_bytes());
-    out.clear();
+    let _ = flush_if_big(&mut f, &mut out);
     for age in &mesh.age_defs {
         let n = age.n;
         if n < 1 || !age_ring_problem(age).is_empty() {
@@ -429,8 +404,7 @@ pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options) {
         out.push('"');
         out.push_str(&age.name);
         out.push_str("\"\n");
-        let _ = f.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut f, &mut out);
         append_int(&mut out, i64::from(age.format));
         out.push(' ');
         append_defaultfloat(&mut out, age.inner_angle, 17);
@@ -453,8 +427,7 @@ pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options) {
         out.push(' ');
         append_defaultfloat(&mut out, outer_ring[0].w, 17);
         out.push('\n');
-        let _ = f.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut f, &mut out);
 
         for i in 0..=n {
             let mut p1 = i;
@@ -485,29 +458,22 @@ pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options) {
             out.push(' ');
             append_defaultfloat(&mut out, outer1.sign, 17);
             out.push('\n');
-            let _ = f.write_all(out.as_bytes());
-            out.clear();
+            let _ = flush_if_big(&mut f, &mut out);
         }
     }
+    let _ = f.write_all(out.as_bytes());
 }
 
 /// The -g switch's standalone PSLG .poly written from a FEMM input before
 /// meshing (vendor anchor: the dump_poly block in main,
 /// vendor/tangle/tangle.cpp).
 pub fn write_pslg_dump_file(filename: &str, mesh: &Mesh, opts: &Options) {
-    let mut f: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
-        Some(file) => Box::new(file),
-        None => {
-            eprintln!("Cannot open output file {filename}");
-            Box::new(io::sink())
-        }
-    };
+    let mut f = open_output(filename);
     let off = if opts.zero_indexed { 0 } else { 1 };
-    let mut out = String::new();
+    let mut out = String::with_capacity(1 << 20);
     append_int(&mut out, mesh.vertices.len() as i64);
     out.push_str(" 2 0 1\n");
-    let _ = f.write_all(out.as_bytes());
-    out.clear();
+    let _ = flush_if_big(&mut f, &mut out);
     for i in 0..mesh.vertices.len() {
         let point = &mesh.vertices[i];
         append_int(&mut out, i as i64 + i64::from(off));
@@ -518,13 +484,11 @@ pub fn write_pslg_dump_file(filename: &str, mesh: &Mesh, opts: &Options) {
         out.push(' ');
         append_int(&mut out, i64::from(point.marker.as_raw()));
         out.push('\n');
-        let _ = f.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut f, &mut out);
     }
     append_int(&mut out, mesh.segments.len() as i64);
     out.push_str(" 1\n");
-    let _ = f.write_all(out.as_bytes());
-    out.clear();
+    let _ = flush_if_big(&mut f, &mut out);
     for i in 0..mesh.segments.len() {
         let segment = &mesh.segments[i];
         append_int(&mut out, i as i64 + i64::from(off));
@@ -535,13 +499,11 @@ pub fn write_pslg_dump_file(filename: &str, mesh: &Mesh, opts: &Options) {
         out.push(' ');
         append_int(&mut out, i64::from(segment.marker.as_raw()));
         out.push('\n');
-        let _ = f.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut f, &mut out);
     }
     append_int(&mut out, mesh.holes.len() as i64);
     out.push('\n');
-    let _ = f.write_all(out.as_bytes());
-    out.clear();
+    let _ = flush_if_big(&mut f, &mut out);
     for i in 0..mesh.holes.len() {
         let hole = &mesh.holes[i];
         append_int(&mut out, i as i64 + i64::from(off));
@@ -550,13 +512,11 @@ pub fn write_pslg_dump_file(filename: &str, mesh: &Mesh, opts: &Options) {
         out.push(' ');
         append_defaultfloat(&mut out, hole.y, 17);
         out.push('\n');
-        let _ = f.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut f, &mut out);
     }
     append_int(&mut out, mesh.regions.len() as i64);
     out.push('\n');
-    let _ = f.write_all(out.as_bytes());
-    out.clear();
+    let _ = flush_if_big(&mut f, &mut out);
     for i in 0..mesh.regions.len() {
         let region = &mesh.regions[i];
         append_int(&mut out, i as i64 + i64::from(off));
@@ -569,9 +529,9 @@ pub fn write_pslg_dump_file(filename: &str, mesh: &Mesh, opts: &Options) {
         out.push(' ');
         append_defaultfloat(&mut out, region.max_area, 17);
         out.push('\n');
-        let _ = f.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut f, &mut out);
     }
+    let _ = f.write_all(out.as_bytes());
 }
 
 /// The -x switch's stamp file: all mesh nodes plus the edges that are not
@@ -594,20 +554,13 @@ pub fn write_stamp_file(filename: &str, mesh: &Mesh) -> usize {
         }
     }
     let nv = mesh.vertices.len() as i32;
-    let mut sf: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
-        Some(file) => Box::new(file),
-        None => {
-            eprintln!("Cannot open output file {filename}");
-            Box::new(io::sink())
-        }
-    };
-    let mut out = String::new();
+    let mut sf = open_output(filename);
+    let mut out = String::with_capacity(1 << 20);
     append_int(&mut out, i64::from(nv));
     out.push(' ');
     append_int(&mut out, stamp_edges.len() as i64);
     out.push('\n');
-    let _ = sf.write_all(out.as_bytes());
-    out.clear();
+    let _ = flush_if_big(&mut sf, &mut out);
     for i in 0..mesh.vertices.len() {
         append_int(&mut out, i as i64);
         out.push(' ');
@@ -615,16 +568,15 @@ pub fn write_stamp_file(filename: &str, mesh: &Mesh) -> usize {
         out.push(' ');
         append_defaultfloat(&mut out, mesh.vertices[i].y, 15);
         out.push('\n');
-        let _ = sf.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut sf, &mut out);
     }
     for (a, b) in &stamp_edges {
         append_int(&mut out, i64::from(*a));
         out.push(' ');
         append_int(&mut out, i64::from(*b));
         out.push('\n');
-        let _ = sf.write_all(out.as_bytes());
-        out.clear();
+        let _ = flush_if_big(&mut sf, &mut out);
     }
+    let _ = sf.write_all(out.as_bytes());
     stamp_edges.len()
 }
