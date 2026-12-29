@@ -5,10 +5,18 @@ version = 4
 [[package]]
 name = "meshew"
 version = "0.1.0"
+dependencies = [
+ "meshew-io",
+]
 
 [[package]]
 name = "meshew-cli"
 version = "0.1.0"
 dependencies = [
  "meshew",
+ "meshew-io",
 ]
+
+[[package]]
+name = "meshew-io"
+version = "0.1.0"

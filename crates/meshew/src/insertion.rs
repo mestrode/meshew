@@ -10,9 +10,10 @@
 use std::collections::HashSet;
 
 use crate::delaunay::deadTriangle;
-use crate::geometry::{PipelineState, edgeKey};
-use crate::mesh::{Mesh, Point, Triangle, cppMax};
+use crate::geometry::{PipelineState, locateTriangle};
 use crate::predicates::{inCircle, orient2d_xy};
+use meshew_io::geometry::edgeKey;
+use meshew_io::mesh::{Mesh, Point, Triangle, cppMax};
 
 fn triCCW(mesh: &Mesh, a: i32, b: i32, c: i32) -> bool {
     orient2d_xy(
@@ -55,7 +56,7 @@ pub fn insertPointLawson(
     let pidx = mesh.vertices.len() as i32;
     mesh.vertices.push(np.clone());
 
-    let mut ti = mesh.locateTriangle(np.x, np.y, hintTri, state);
+    let mut ti = locateTriangle(mesh, np.x, np.y, hintTri, state);
     if ti < 0 {
         mesh.vertices.pop();
         return -1;

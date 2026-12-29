@@ -67,3 +67,7 @@ _Avoid_: feature parity, full parity
 **Re-baselining**:
 An explicit decision that replaces the oracle pin, the toolchain, or the parity evidence (new upstream version, new compiler, new container), requiring fresh parity evidence and a recorded decision. Never routine maintenance.
 _Avoid_: routine update, drift
+
+**Interchange crate**:
+The meshew-io workspace crate: all tangle interchange file formats (readers, writers, file access, both formatter families, the strtod-compatible parser) over neutral, self-contained types. Zero dependencies, no unsafe; the meshing core depends on it.
+_Avoid_: io layer (too vague), file-io module (it is a crate)

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/meshew", "crates/meshew-cli"]
+members = ["crates/meshew", "crates/meshew-cli", "crates/meshew-io"]
 resolver = "3"
 
 [workspace.package]

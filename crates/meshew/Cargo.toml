@@ -11,5 +11,8 @@ name = "meshew"
 path = "src/lib.rs"
 crate-type = ["rlib"]
 
+[dependencies]
+meshew-io = { path = "../meshew-io" }
+
 [lints]
 workspace = true

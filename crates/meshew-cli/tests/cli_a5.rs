@@ -6,8 +6,9 @@ mod seam_common;
 use std::collections::BTreeSet;
 use std::fs;
 
-use meshew::{TangleStatus, tangleMain};
-use seam_common::{ScratchDir, seam_argv};
+use meshew_cli::tangleMain;
+use meshew_io::mesh::TangleStatus;
+use seam_common::{ScratchDir, repo_root, seam_argv};
 
 fn write_square(dir: &ScratchDir, name: &str) -> String {
     let filename = dir.join(name);
@@ -48,11 +49,10 @@ fn cli_statuses_zero_through_five_and_refusal_outputs() {
 
     let collinear = ScratchDir::new("cli-a5-collinear");
     let collinear_input = collinear.join("collinear.poly");
+    // The fixture stays with the meshew crate's a4 tests; resolve it from
+    // the repository root so this moved test keeps using the same file.
     fs::copy(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/a4/collinear.poly"
-        ),
+        repo_root().join("crates/meshew/tests/fixtures/a4/collinear.poly"),
         &collinear_input,
     )
     .expect("copy collinear fixture");

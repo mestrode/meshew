@@ -15,9 +15,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::cpp_sort::cppSortBy;
-use crate::geometry::{EPS_SCALE, PipelineState, edgeKey};
-use crate::mesh::{Mesh, Segment, cppMax, cppMin};
+use crate::geometry::{EPS_SCALE, PipelineState};
 use crate::predicates::orient2d;
+use meshew_io::geometry::edgeKey;
+use meshew_io::mesh::{Mesh, Segment, cppMax, cppMin};
 
 fn buildV2T(mesh: &Mesh) -> Vec<Vec<i32>> {
     let mut v2t = vec![vec![]; mesh.vertices.len()];

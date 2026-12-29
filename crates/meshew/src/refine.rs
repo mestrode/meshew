@@ -16,14 +16,15 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::cpp_sort::cppSortBy;
-use crate::geometry::{PipelineState, edgeKey, triArea};
+use crate::geometry::{PipelineState, triArea};
 use crate::insertion::insertPointLawson;
-use crate::mesh::{
+use crate::metric::{TriMetricResult, triMetric};
+use crate::predicates::orient2d_xy;
+use meshew_io::geometry::edgeKey;
+use meshew_io::mesh::{
     Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cppIntCast, cppMax,
     cppMin, reportError,
 };
-use crate::metric::{TriMetricResult, triMetric};
-use crate::predicates::orient2d_xy;
 
 const NBUCK: i32 = 2048;
 const BUCKETS_PER_OCTAVE: f64 = 16.0;

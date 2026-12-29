@@ -43,8 +43,7 @@ pub enum TangleError {
 /// step builds its message from this constant, and the reason texts are a
 /// permanent byte-stable invariant (issue #33), so recognizing this prefix
 /// identifies exactly that pre-reported failure.
-pub(crate) const QUALITY_LIMIT_REASON_PREFIX: &str =
-    "Error: quality refinement stopped at its limit of";
+pub const QUALITY_LIMIT_REASON_PREFIX: &str = "Error: quality refinement stopped at its limit of";
 
 impl TangleError {
     /// The exit-status vocabulary this failure maps to.
@@ -87,25 +86,25 @@ impl TangleError {
 /// Reports the error's reason text on stderr, at the CLI boundary or at the
 /// failure site (the pre-reported quality-refinement limit reason). Silent
 /// failures print nothing.
-pub(crate) fn reportError(error: &TangleError) {
+pub fn reportError(error: &TangleError) {
     let message = error.message();
     if !message.is_empty() {
         eprintln!("{message}");
     }
 }
 
-pub(crate) const MINANGLE_MAX_VAL: f64 = 33.8;
+pub const MINANGLE_MAX_VAL: f64 = 33.8;
 
-pub(crate) fn cppMin(a: f64, b: f64) -> f64 {
+pub fn cppMin(a: f64, b: f64) -> f64 {
     if b < a { b } else { a }
 }
 
-pub(crate) fn cppMax(a: f64, b: f64) -> f64 {
+pub fn cppMax(a: f64, b: f64) -> f64 {
     if a < b { b } else { a }
 }
 
 /// GCC's x86-64 cvttsd2si result for the C++ floating-to-int casts.
-pub(crate) fn cppIntCast(value: f64) -> i32 {
+pub fn cppIntCast(value: f64) -> i32 {
     if value.is_nan() || value < -2_147_483_648.0 || value >= 2_147_483_648.0 {
         i32::MIN
     } else {

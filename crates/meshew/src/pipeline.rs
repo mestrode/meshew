@@ -18,15 +18,16 @@ use crate::clean::cleanPSLG;
 use crate::constraints::enforceConstraints;
 use crate::cpp_sort::cppSortBy;
 use crate::delaunay::buildDelaunay;
-use crate::fem_reader::ageRingProblem;
-use crate::geometry::{PipelineState, edgeKey};
+use crate::geometry::PipelineState;
 use crate::insertion::insertPointLawson;
-use crate::mesh::{
-    Mesh, Options, PBCNodePair, Point, Segment, TangleError, Triangle, cppMax, cppMin,
-};
 use crate::pbc::{buildPbcTwinFromCDT, extractEdges};
 use crate::refine::refineQuality;
 use crate::regions::{assignRegions, removeHoles};
+use meshew_io::fem_reader::ageRingProblem;
+use meshew_io::geometry::edgeKey;
+use meshew_io::mesh::{
+    Mesh, Options, PBCNodePair, Point, Segment, TangleError, Triangle, cppMax, cppMin,
+};
 
 fn splitUnenforcedSegments(
     mesh: &mut Mesh,

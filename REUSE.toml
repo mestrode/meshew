@@ -28,6 +28,7 @@ path = [
   "REUSE.toml",
   "crates/meshew/**",
   "crates/meshew-cli/**",
+  "crates/meshew-io/**",
   "docs/**",
   "rust-toolchain.toml",
   "tests/parity/**",

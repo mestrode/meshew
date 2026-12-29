@@ -6,6 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[lib]
+name = "meshew_cli"
+path = "src/lib.rs"
+
 [[bin]]
 name = "meshew"
 path = "src/main.rs"
@@ -13,6 +17,7 @@ doc = false
 
 [dependencies]
 meshew = { path = "../meshew" }
+meshew-io = { path = "../meshew-io" }
 
 [lints]
 workspace = true

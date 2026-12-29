@@ -9,8 +9,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::geometry::edgeKey;
-use crate::mesh::Mesh;
+use meshew_io::geometry::edgeKey;
+use meshew_io::mesh::Mesh;
 
 fn buildDirectedChain(mesh: &Mesh, segIndices: &[i32]) -> Vec<i32> {
     if segIndices.is_empty() {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{Options, parseOptions};
+use meshew_cli::parseOptions;
+use meshew_io::mesh::Options;
 
 #[test]
 fn defaults_and_unknown_switches_match_the_cli_parser() {
