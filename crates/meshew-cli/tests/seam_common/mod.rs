@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// Counter that makes scratch directory names unique within one process.
 static NEXT_SCRATCH_DIR: AtomicU64 = AtomicU64::new(0);
 
-/// a unique temporary directory that removes itself on drop, including on
+/// A unique temporary directory that removes itself on drop, including on
 /// panic, so tests cannot leave scratch files behind.
 pub struct ScratchDir(PathBuf);
 
@@ -136,7 +136,7 @@ pub struct ManifestOutput {
     pub sha256: String,
 }
 
-/// a parsed seam-pin output manifest (issue #32): expected status, exact
+/// A parsed seam-pin output manifest (issue #32): expected status, exact
 /// arguments, fixture source, and the complete sorted output file list
 /// with size and SHA-256 per file. Refusal cases carry no outputs.
 pub struct OutputManifest {

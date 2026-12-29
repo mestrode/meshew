@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 David Meeker
 // SPDX-FileCopyrightText: 2026 mestrode
 
-//! Extended-precision arithmetic transliterated from `Float256.cpp`.
+//! Extended-precision arithmetic transliterated from `float256.cpp`.
 //!
 //! Rust's `u128` and `i128` implement the GNU/Clang C++ path used by the
 //! reference oracle and by MinGW. Word order, truncation, and operation order
