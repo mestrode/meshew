@@ -51,23 +51,54 @@ namespace {
 // (tangle_femm_c.h). A violation of that contract is an internal error:
 // report it instead of dereferencing a null pointer inside the host
 // process. Never invents data.
-bool filled(const void* ptr, int count)
+bool array_present(const void* ptr, int count)
 {
     return count <= 0 || ptr != nullptr;
 }
 
+// The AGE ring arrays are read through the prefix-sum offsets during the
+// reconstruction below: offsets[0] == 0, agen >= 0 and
+// offsets[i + 1] == offsets[i] + 2 * agen[i] must hold, or the ring assign
+// would read out of bounds. Checked here so a contract violation is an
+// internal error like a null pointer, never dereferenced.
+bool age_offsets_consistent(const TangleFemmResult& r)
+{
+    if (r.nagedefs <= 0)
+        return true;
+    if (r.ageringoffsets[0] != 0)
+        return false;
+    for (int i = 0; i < r.nagedefs; ++i) {
+        if (r.agen[i] < 0)
+            return false;
+        if (r.ageringoffsets[i + 1] != r.ageringoffsets[i] + 2 * r.agen[i])
+            return false;
+    }
+    return true;
+}
+
 bool result_consistent(const TangleFemmResult& r)
 {
-    return filled(r.pointlist, r.npoints) && filled(r.pointmarkerlist, r.npoints)
-        && filled(r.trianglelist, r.ntriangles) && filled(r.triangleattributelist, r.ntriangles)
-        && filled(r.segmentlist, r.nsegments) && filled(r.segmentmarkerlist, r.nsegments)
-        && filled(r.edgelist, r.nedges) && filled(r.pbclist, r.npbcpairs)
-        && filled(r.agename, r.nagedefs) && filled(r.ageformat, r.nagedefs)
-        && filled(r.ageinnerangle, r.nagedefs) && filled(r.ageouterangle, r.nagedefs)
-        && filled(r.ageri, r.nagedefs) && filled(r.agero, r.nagedefs)
-        && filled(r.agetotalarclength, r.nagedefs) && filled(r.agecx, r.nagedefs)
-        && filled(r.agecy, r.nagedefs) && filled(r.agen, r.nagedefs)
-        && filled(r.ageringnodes, r.nagedefs) && filled(r.ageringoffsets, r.nagedefs);
+    return array_present(r.pointlist, r.npoints)
+        && array_present(r.pointmarkerlist, r.npoints)
+        && array_present(r.trianglelist, r.ntriangles)
+        && array_present(r.triangleattributelist, r.ntriangles)
+        && array_present(r.segmentlist, r.nsegments)
+        && array_present(r.segmentmarkerlist, r.nsegments)
+        && array_present(r.edgelist, r.nedges)
+        && array_present(r.pbclist, r.npbcpairs)
+        && array_present(r.agename, r.nagedefs)
+        && array_present(r.ageformat, r.nagedefs)
+        && array_present(r.ageinnerangle, r.nagedefs)
+        && array_present(r.ageouterangle, r.nagedefs)
+        && array_present(r.ageri, r.nagedefs)
+        && array_present(r.agero, r.nagedefs)
+        && array_present(r.agetotalarclength, r.nagedefs)
+        && array_present(r.agecx, r.nagedefs)
+        && array_present(r.agecy, r.nagedefs)
+        && array_present(r.agen, r.nagedefs)
+        && array_present(r.ageringnodes, r.nagedefs)
+        && array_present(r.ageringoffsets, r.nagedefs)
+        && age_offsets_consistent(r);
 }
 
 }  // namespace

@@ -192,19 +192,8 @@ jobs:
           export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
           cd "$GITHUB_WORKSPACE"
           RUSTFLAGS="--print native-static-libs" cargo build -p meshew-capi --release 2>&1 | tee /tmp/capi-build.log >/dev/null
-          statlib=""
-          for candidate in target/release/meshew_capi.lib target/release/libmeshew_capi.a; do
-            if [ -f "$candidate" ]; then statlib="$candidate"; break; fi
-          done
-          test -n "$statlib"
-          link_libs=""
-          for lib in $(sed -n 's/.*native-static-libs: //p' /tmp/capi-build.log); do
-            case "$lib" in
-              -*) link_libs="$link_libs $lib" ;;
-              *) link_libs="$link_libs -l$lib" ;;
-            esac
-          done
-          echo "link libs:$link_libs"
+          eval "$(sh crates/meshew-capi/tests/shim/capi-link-flags.sh /tmp/capi-build.log)"
+          echo "statlib:$statlib link libs:$link_libs"
           gcc -c vendor/tangle/tangle_c_test.c -Icrates/meshew-capi/include -o tangle_c_test.o
           g++ -o tangle_c_test.exe tangle_c_test.o "$statlib" $link_libs
           ./tangle_c_test.exe --selftest
@@ -220,18 +209,7 @@ jobs:
           set -euo pipefail
           export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
           cd "$GITHUB_WORKSPACE"
-          statlib=""
-          for candidate in target/release/meshew_capi.lib target/release/libmeshew_capi.a; do
-            if [ -f "$candidate" ]; then statlib="$candidate"; break; fi
-          done
-          test -n "$statlib"
-          link_libs=""
-          for lib in $(sed -n 's/.*native-static-libs: //p' /tmp/capi-build.log); do
-            case "$lib" in
-              -*) link_libs="$link_libs $lib" ;;
-              *) link_libs="$link_libs -l$lib" ;;
-            esac
-          done
+          eval "$(sh crates/meshew-capi/tests/shim/capi-link-flags.sh /tmp/capi-build.log)"
           g++ -std=c++17 -Wall -Wextra -o shim-roundtrip.exe \
             crates/meshew-capi/tests/shim/roundtrip.cpp \
             crates/meshew-capi/src/tangle_mesh_fem.cpp \

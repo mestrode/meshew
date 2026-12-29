@@ -6,9 +6,13 @@ only its build does; the host sources (the four solvers'
 `load_tangle_mesh.cpp` bridges and libfemm's `script_callbacks.cpp`) compile
 and link unmodified against the shim plus the meshew staticlib.
 
-Status: implemented, verified by the `shim-compat` CI job and by the
-behavioral round-trip `crates/meshew-capi/tests/shim/roundtrip.cpp`
-(issue #43).
+Status: implemented. The Linux recipe is verified end to end by the
+`shim-compat` CI job and the behavioral round-trip
+`crates/meshew-capi/tests/shim/roundtrip.cpp` (issue #43). On Windows the
+`windows-smoke` job compiles the shim and runs the round-trip against the
+staticlib with the same native libs (smoke step 3); a full femm-qt CMake
+build on MinGW is not CI-covered (the smoke job carries no Qt), the CMake
+path below is platform-aware and documented for it.
 
 ## What replaces what
 
@@ -20,7 +24,8 @@ Against meshew, both are replaced by:
   `tangle_mesh_fem` (declared in `tangle_mesh.h`) over the C ABI by calling
   `tangle_femm_mesh` (tangle_femm_c.h) and reconstructing the Mesh C++
   object from the C arrays;
-- the meshew staticlib `target/release/libmeshew_capi.a`: the Rust core
+- the meshew staticlib (`target/release/libmeshew_capi.a`, named
+  `meshew_capi.lib` on the windows-gnu target): the Rust core
   behind the C ABI, including the file-based FEMM entry and the MXCSR guard
   (ADR 0005; the shim adds no MXCSR code of its own).
 
@@ -38,7 +43,8 @@ sources see the same declarations as before.
 
       cargo build -p meshew-capi --release
 
-  which produces `target/release/libmeshew_capi.a`.
+  which produces `target/release/libmeshew_capi.a` (`meshew_capi.lib` on
+  the windows-gnu target).
 - C++17 and CMake >= 3.20 (femm-qt's own requirements). Windows is MinGW-w64
   only, matching femm-qt's tangle build; MSVC is out of scope (ADR 0002).
 
@@ -57,15 +63,25 @@ In femm-qt's top-level `CMakeLists.txt`, replace the `tangle_lib` block:
 with:
 
     set(MESHEW_DIR "" CACHE PATH "Root of the meshew checkout")
+    set(MESHEW_NATIVE_LIBS "" CACHE STRING
+        "Native libs from rustc --print native-static-libs, semicolon-separated; MinGW needs them")
+    # The staticlib artifact name is target-dependent: libmeshew_capi.a on the
+    # Unix targets, meshew_capi.lib on windows-gnu (MinGW).
+    if(WIN32)
+        set(MESHEW_CAPI_LIB "${MESHEW_DIR}/target/release/meshew_capi.lib")
+    else()
+        set(MESHEW_CAPI_LIB "${MESHEW_DIR}/target/release/libmeshew_capi.a")
+    endif()
     add_library(tangle_lib STATIC
         "${MESHEW_DIR}/crates/meshew-capi/src/tangle_mesh_fem.cpp"
     )
     target_include_directories(tangle_lib PUBLIC "${MESHEW_DIR}/crates/meshew-capi/include")
     target_link_libraries(tangle_lib PUBLIC
-        "${MESHEW_DIR}/target/release/libmeshew_capi.a"
+        "${MESHEW_CAPI_LIB}"
         $<$<PLATFORM_ID:Linux>:pthread>
         $<$<PLATFORM_ID:Linux>:dl>
-        $<$<PLATFORM_ID:Linux>:m>)
+        $<$<PLATFORM_ID:Linux>:m>
+        ${MESHEW_NATIVE_LIBS})
     target_compile_definitions(tangle_lib PRIVATE TANGLE_AS_LIBRARY)
 
 and configure with the path to the meshew checkout:
@@ -88,11 +104,17 @@ reports when asked. Print them during the meshew build:
 
     RUSTFLAGS="--print native-static-libs" cargo build -p meshew-capi --release
 
-and append everything after "native-static-libs:" to the
-`target_link_libraries(tangle_lib ...)` list: names without a leading "-"
-as `-l<name>`, tokens with a leading "-" as-is. This is the same pattern
-meshew's `windows-smoke` CI job uses to link the C API test against the
-staticlib.
+and pass everything after "native-static-libs:" to the CMake configure
+as `MESHEW_NATIVE_LIBS`, semicolon-separated (names without a leading "-"
+as `-l<name>`, tokens with a leading "-" as-is):
+
+    cmake -S . -B build -DMESHEW_DIR=/path/to/meshew \
+        -DMESHEW_NATIVE_LIBS="-l<name>;-l<name>;..."
+
+The same resolution, artifact probe included, is scripted in
+`crates/meshew-capi/tests/shim/capi-link-flags.sh`, which is what meshew's
+`windows-smoke` CI job uses to link both the C API test and the shim
+round-trip against the staticlib.
 
 ## What the shim guarantees
 

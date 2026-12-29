@@ -134,6 +134,158 @@ bool same_double(double a, double b)
     return std::memcmp(&a, &b, sizeof a) == 0;  // bit-identical, not almost-equal
 }
 
+// --- 1. Success round-trip: the reconstructed Mesh equals the C arrays ---
+void check_success_roundtrip(const std::string& fixture)
+{
+    Mesh mesh;
+    mesh.vertices.push_back(Point{});  // stale content: must be cleared on entry
+    std::string captured;
+    const int rc = call_capturing_cerr(fixture, mesh, captured);
+    check(rc == TANGLE_OK, "tangle_mesh_fem returns TANGLE_OK");
+    check(captured.empty(), "success path prints no console notes");
+
+    const CReference ref = c_reference(fixture);
+    check(ref.rc == TANGLE_OK, "the C reference call succeeds");
+
+    check((int)mesh.vertices.size() == ref.npoints, "vertex count matches the C arrays");
+    check((int)mesh.triangles.size() == ref.ntriangles, "triangle count matches");
+    check((int)mesh.segments.size() == ref.nsegments, "segment count matches");
+    check((int)mesh.edges.size() == ref.nedges, "edge count matches");
+    check((int)mesh.pbc_pairs.size() == ref.npbcpairs, "pbc pair count matches");
+    check((int)mesh.age_defs.size() == ref.nagedefs, "AGE def count matches");
+
+    for (int i = 0; i < ref.npoints; ++i) {
+        const Point& p = mesh.vertices[i];
+        check(same_double(p.x, ref.pointlist[2 * i]), "vertex x bit-identical");
+        check(same_double(p.y, ref.pointlist[2 * i + 1]), "vertex y bit-identical");
+        check(p.marker == ref.pointmarkerlist[i], "node marker carried unchanged");
+        // No sign check on purpose: input nodes carry the positive packed
+        // marker, but a Steiner point inserted on a segment takes that
+        // segment's negated marker. The packing is core-produced and
+        // parity-gated; this round-trip gates the carry, not the packing.
+        check(p.id == i, "vertex id is the index");
+    }
+    for (int i = 0; i < ref.ntriangles; ++i) {
+        const Triangle& t = mesh.triangles[i];
+        for (int j = 0; j < 3; ++j) {
+            check(t.v[j] == ref.trianglelist[3 * i + j], "triangle vertices carried unchanged");
+            check(t.v[j] >= 0 && t.v[j] < ref.npoints, "triangle vertex index in range");
+        }
+        check(same_double(t.region_attrib, ref.triangleattributelist[i]),
+              "region_attrib carried unchanged");
+        // No 1-based check on purpose: triangles outside every block
+        // label (the AGE gap) carry 0; labeled regions are 1-based.
+        // Both are core-produced and parity-gated.
+        check(t.region_attrib >= 0.0, "region_attrib is non-negative");
+    }
+    for (int i = 0; i < ref.nsegments; ++i) {
+        const Segment& s = mesh.segments[i];
+        check(s.v0 == ref.segmentlist[2 * i] && s.v1 == ref.segmentlist[2 * i + 1],
+              "segment endpoints carried unchanged");
+        check(s.marker == ref.segmentmarkerlist[i], "segment marker carried unchanged");
+        check(s.marker <= 0, "segment markers are non-positive (packed, negated)");
+    }
+    for (int i = 0; i < ref.nedges; ++i)
+        check(mesh.edges[i].first == ref.edgelist[2 * i]
+                  && mesh.edges[i].second == ref.edgelist[2 * i + 1],
+              "edge pairs carried unchanged");
+    for (int i = 0; i < ref.npbcpairs; ++i)
+        check(mesh.pbc_pairs[i].node_a == ref.pbclist[3 * i]
+                  && mesh.pbc_pairs[i].node_b == ref.pbclist[3 * i + 1]
+                  && mesh.pbc_pairs[i].type == ref.pbclist[3 * i + 2],
+              "pbc pair carried unchanged");
+    for (int i = 0; i < ref.nagedefs; ++i) {
+        const AGEDef& age = mesh.age_defs[i];
+        check(age.name == ref.agename[i], "AGE name carried unchanged");
+        check(age.format == ref.ageformat[i], "AGE format carried unchanged");
+        check(same_double(age.innerAngle, ref.ageinnerangle[i]), "AGE innerAngle carried unchanged");
+        check(same_double(age.outerAngle, ref.ageouterangle[i]), "AGE outerAngle carried unchanged");
+        check(same_double(age.ri, ref.ageri[i]), "AGE ri carried unchanged");
+        check(same_double(age.ro, ref.agero[i]), "AGE ro carried unchanged");
+        check(same_double(age.totalArcLength, ref.agetotalarclength[i]),
+              "AGE totalArcLength carried unchanged");
+        check(same_double(age.cx, ref.agecx[i]), "AGE cx carried unchanged");
+        check(same_double(age.cy, ref.agecy[i]), "AGE cy carried unchanged");
+        check(age.n == ref.agen[i], "AGE n carried unchanged");
+        const int begin = ref.ageringoffsets[i];
+        const int end = ref.ageringoffsets[i + 1];
+        check((int)age.innerNodes.size() == age.n && (int)age.outerNodes.size() == age.n,
+              "AGE rings unflattened to n entries each");
+        for (int j = 0; j < age.n; ++j) {
+            check(age.innerNodes[j] == ref.ageringnodes[begin + j], "inner ring carried unchanged");
+            check(age.outerNodes[j] == ref.ageringnodes[begin + age.n + j],
+                  "outer ring carried unchanged");
+            check(age.innerNodes[j] >= 0 && age.innerNodes[j] < ref.npoints,
+                  "inner ring index valid");
+            check(age.outerNodes[j] >= 0 && age.outerNodes[j] < ref.npoints,
+                  "outer ring index valid");
+        }
+        check(end == begin + 2 * age.n, "ring offsets consistent with 2n entries");
+    }
+
+    // The fixture is known to carry AGE and PBC: the reconstruction of
+    // both must actually have been exercised.
+    check(ref.nagedefs >= 1, "fixture carries an AGE definition");
+    check(ref.npbcpairs >= 1, "fixture carries a PBC pair");
+
+    // Not-guaranteed fields stay empty (ADR 0002).
+    check(mesh.holes.empty(), "holes left empty (not guaranteed)");
+    check(mesh.regions.empty(), "regions left empty (not guaranteed)");
+    check(mesh.pbc_twin.empty(), "pbc_twin left empty (not guaranteed)");
+    check(mesh.pbc_node_type.empty(), "pbc_node_type left empty (not guaranteed)");
+    check(mesh.pbc_defs.empty(), "pbc_defs left empty (not guaranteed)");
+    check(mesh.edge_boundary.empty(), "edge_boundary left empty (not guaranteed)");
+}
+
+// --- 2. Failure: missing file (TANGLE_ERR_NO_FILE, message verbatim) ---
+void check_missing_base_failure()
+{
+    Mesh mesh;
+    mesh.vertices.push_back(Point{});  // must be gone after the failure
+    std::string captured;
+    const std::string missing = "roundtrip-missing-base";
+    const int rc = call_capturing_cerr(missing, mesh, captured);
+    check(rc == TANGLE_ERR_NO_FILE, "missing base returns TANGLE_ERR_NO_FILE");
+    check(mesh.vertices.empty() && mesh.triangles.empty() && mesh.segments.empty(),
+          "mesh empty after failure");
+    const CReference ref = c_reference(missing);
+    check(ref.rc == TANGLE_ERR_NO_FILE, "the C reference call fails alike");
+    check(captured == ref.message, "cerr re-emits the C message verbatim");
+    check(captured == "Could not find .fem file for: " + missing + "\n",
+          "the no-file line is the upstream text");
+}
+
+// --- 3. Failure: parse error ("Error:" line preserved, verbatim) ---
+void check_parse_failure()
+{
+    const std::string bad = "roundtrip-bad.fem";
+    FILE* f = fopen(bad.c_str(), "w");
+    if (f == nullptr) {
+        check(false, "cannot write " + bad);
+        return;
+    }
+    // A segment referencing a vertex that does not exist: a reader
+    // refusal with an "Error:" reason line.
+    fputs("[MinAngle] = 20\n[NumPoints] = 3\n0 0 0 0\n1 0 0 0\n2 1 0 0\n"
+          "[NumSegments] = 1\n0 7 0 0 0 0\n[NumArcSegments] = 0\n"
+          "[NumHoles] = 0\n[NumBlockLabels] = 0\n", f);
+    fclose(f);
+
+    Mesh mesh;
+    mesh.triangles.push_back(Triangle{});  // must be gone after the failure
+    std::string captured;
+    const int rc = call_capturing_cerr(bad, mesh, captured);
+    check(rc == TANGLE_ERR_PARSE, "parse refusal returns TANGLE_ERR_PARSE");
+    check(mesh.vertices.empty() && mesh.triangles.empty() && mesh.segments.empty(),
+          "mesh empty after failure");
+    const CReference ref = c_reference(bad);
+    check(ref.rc == TANGLE_ERR_PARSE, "the C reference call fails alike");
+    check(captured == ref.message, "cerr re-emits the C message verbatim");
+    check(captured.rfind("Error:", 0) == 0, "the parse failure text starts with Error:");
+
+    std::remove(bad.c_str());  // leave no fixture behind
+}
+
 }  // namespace
 
 int main(int argc, char** argv)
@@ -142,154 +294,10 @@ int main(int argc, char** argv)
         std::cerr << "usage: roundtrip <fixture.fem>\n";
         return 2;
     }
-    const std::string fixture = argv[1];
 
-    // --- 1. Success round-trip: the reconstructed Mesh equals the C arrays ---
-    {
-        Mesh mesh;
-        mesh.vertices.push_back(Point{});  // stale content: must be cleared on entry
-        std::string captured;
-        const int rc = call_capturing_cerr(fixture, mesh, captured);
-        check(rc == TANGLE_OK, "tangle_mesh_fem returns TANGLE_OK");
-        check(captured.empty(), "success path prints no console notes");
-
-        const CReference ref = c_reference(fixture);
-        check(ref.rc == TANGLE_OK, "the C reference call succeeds");
-
-        check((int)mesh.vertices.size() == ref.npoints, "vertex count matches the C arrays");
-        check((int)mesh.triangles.size() == ref.ntriangles, "triangle count matches");
-        check((int)mesh.segments.size() == ref.nsegments, "segment count matches");
-        check((int)mesh.edges.size() == ref.nedges, "edge count matches");
-        check((int)mesh.pbc_pairs.size() == ref.npbcpairs, "pbc pair count matches");
-        check((int)mesh.age_defs.size() == ref.nagedefs, "AGE def count matches");
-
-        for (int i = 0; i < ref.npoints; ++i) {
-            const Point& p = mesh.vertices[i];
-            check(same_double(p.x, ref.pointlist[2 * i]), "vertex x bit-identical");
-            check(same_double(p.y, ref.pointlist[2 * i + 1]), "vertex y bit-identical");
-            check(p.marker == ref.pointmarkerlist[i], "node marker carried unchanged");
-            // No sign check on purpose: input nodes carry the positive packed
-            // marker, but a Steiner point inserted on a segment takes that
-            // segment's negated marker. The packing is core-produced and
-            // parity-gated; this round-trip gates the carry, not the packing.
-            check(p.id == i, "vertex id is the index");
-        }
-        for (int i = 0; i < ref.ntriangles; ++i) {
-            const Triangle& t = mesh.triangles[i];
-            for (int j = 0; j < 3; ++j) {
-                check(t.v[j] == ref.trianglelist[3 * i + j], "triangle vertices carried unchanged");
-                check(t.v[j] >= 0 && t.v[j] < ref.npoints, "triangle vertex index in range");
-            }
-            check(same_double(t.region_attrib, ref.triangleattributelist[i]),
-                  "region_attrib carried unchanged");
-            // No 1-based check on purpose: triangles outside every block
-            // label (the AGE gap) carry 0; labeled regions are 1-based.
-            // Both are core-produced and parity-gated.
-            check(t.region_attrib >= 0.0, "region_attrib is non-negative");
-        }
-        for (int i = 0; i < ref.nsegments; ++i) {
-            const Segment& s = mesh.segments[i];
-            check(s.v0 == ref.segmentlist[2 * i] && s.v1 == ref.segmentlist[2 * i + 1],
-                  "segment endpoints carried unchanged");
-            check(s.marker == ref.segmentmarkerlist[i], "segment marker carried unchanged");
-            check(s.marker <= 0, "segment markers are non-positive (packed, negated)");
-        }
-        for (int i = 0; i < ref.nedges; ++i)
-            check(mesh.edges[i].first == ref.edgelist[2 * i]
-                      && mesh.edges[i].second == ref.edgelist[2 * i + 1],
-                  "edge pairs carried unchanged");
-        for (int i = 0; i < ref.npbcpairs; ++i)
-            check(mesh.pbc_pairs[i].node_a == ref.pbclist[3 * i]
-                      && mesh.pbc_pairs[i].node_b == ref.pbclist[3 * i + 1]
-                      && mesh.pbc_pairs[i].type == ref.pbclist[3 * i + 2],
-                  "pbc pair carried unchanged");
-        for (int i = 0; i < ref.nagedefs; ++i) {
-            const AGEDef& age = mesh.age_defs[i];
-            check(age.name == ref.agename[i], "AGE name carried unchanged");
-            check(age.format == ref.ageformat[i], "AGE format carried unchanged");
-            check(same_double(age.innerAngle, ref.ageinnerangle[i]), "AGE innerAngle carried unchanged");
-            check(same_double(age.outerAngle, ref.ageouterangle[i]), "AGE outerAngle carried unchanged");
-            check(same_double(age.ri, ref.ageri[i]), "AGE ri carried unchanged");
-            check(same_double(age.ro, ref.agero[i]), "AGE ro carried unchanged");
-            check(same_double(age.totalArcLength, ref.agetotalarclength[i]),
-                  "AGE totalArcLength carried unchanged");
-            check(same_double(age.cx, ref.agecx[i]), "AGE cx carried unchanged");
-            check(same_double(age.cy, ref.agecy[i]), "AGE cy carried unchanged");
-            check(age.n == ref.agen[i], "AGE n carried unchanged");
-            const int begin = ref.ageringoffsets[i];
-            const int end = ref.ageringoffsets[i + 1];
-            check((int)age.innerNodes.size() == age.n && (int)age.outerNodes.size() == age.n,
-                  "AGE rings unflattened to n entries each");
-            for (int j = 0; j < age.n; ++j) {
-                check(age.innerNodes[j] == ref.ageringnodes[begin + j], "inner ring carried unchanged");
-                check(age.outerNodes[j] == ref.ageringnodes[begin + age.n + j],
-                      "outer ring carried unchanged");
-                check(age.innerNodes[j] >= 0 && age.innerNodes[j] < ref.npoints,
-                      "inner ring index valid");
-                check(age.outerNodes[j] >= 0 && age.outerNodes[j] < ref.npoints,
-                      "outer ring index valid");
-            }
-            check(end == begin + 2 * age.n, "ring offsets consistent with 2n entries");
-        }
-
-        // The fixture is known to carry AGE and PBC: the reconstruction of
-        // both must actually have been exercised.
-        check(ref.nagedefs >= 1, "fixture carries an AGE definition");
-        check(ref.npbcpairs >= 1, "fixture carries a PBC pair");
-
-        // Not-guaranteed fields stay empty (ADR 0002).
-        check(mesh.holes.empty(), "holes left empty (not guaranteed)");
-        check(mesh.regions.empty(), "regions left empty (not guaranteed)");
-        check(mesh.pbc_twin.empty(), "pbc_twin left empty (not guaranteed)");
-        check(mesh.pbc_node_type.empty(), "pbc_node_type left empty (not guaranteed)");
-        check(mesh.pbc_defs.empty(), "pbc_defs left empty (not guaranteed)");
-        check(mesh.edge_boundary.empty(), "edge_boundary left empty (not guaranteed)");
-    }
-
-    // --- 2. Failure: missing file (TANGLE_ERR_NO_FILE, message verbatim) ---
-    {
-        Mesh mesh;
-        mesh.vertices.push_back(Point{});  // must be gone after the failure
-        std::string captured;
-        const std::string missing = "roundtrip-missing-base";
-        const int rc = call_capturing_cerr(missing, mesh, captured);
-        check(rc == TANGLE_ERR_NO_FILE, "missing base returns TANGLE_ERR_NO_FILE");
-        check(mesh.vertices.empty() && mesh.triangles.empty() && mesh.segments.empty(),
-              "mesh empty after failure");
-        const CReference ref = c_reference(missing);
-        check(ref.rc == TANGLE_ERR_NO_FILE, "the C reference call fails alike");
-        check(captured == ref.message, "cerr re-emits the C message verbatim");
-        check(captured == "Could not find .fem file for: " + missing + "\n",
-              "the no-file line is the upstream text");
-    }
-
-    // --- 3. Failure: parse error ("Error:" line preserved, verbatim) ---
-    {
-        const std::string bad = "roundtrip-bad.fem";
-        FILE* f = fopen(bad.c_str(), "w");
-        if (f == nullptr) {
-            std::cerr << "FAIL: cannot write " << bad << "\n";
-            return 2;
-        }
-        // A segment referencing a vertex that does not exist: a reader
-        // refusal with an "Error:" reason line.
-        fputs("[MinAngle] = 20\n[NumPoints] = 3\n0 0 0 0\n1 0 0 0\n2 1 0 0\n"
-              "[NumSegments] = 1\n0 7 0 0 0 0\n[NumArcSegments] = 0\n"
-              "[NumHoles] = 0\n[NumBlockLabels] = 0\n", f);
-        fclose(f);
-
-        Mesh mesh;
-        mesh.triangles.push_back(Triangle{});  // must be gone after the failure
-        std::string captured;
-        const int rc = call_capturing_cerr(bad, mesh, captured);
-        check(rc == TANGLE_ERR_PARSE, "parse refusal returns TANGLE_ERR_PARSE");
-        check(mesh.vertices.empty() && mesh.triangles.empty() && mesh.segments.empty(),
-              "mesh empty after failure");
-        const CReference ref = c_reference(bad);
-        check(ref.rc == TANGLE_ERR_PARSE, "the C reference call fails alike");
-        check(captured == ref.message, "cerr re-emits the C message verbatim");
-        check(captured.rfind("Error:", 0) == 0, "the parse failure text starts with Error:");
-    }
+    check_success_roundtrip(argv[1]);
+    check_missing_base_failure();
+    check_parse_failure();
 
     if (failures == 0) {
         std::cout << "roundtrip: all checks passed\n";
