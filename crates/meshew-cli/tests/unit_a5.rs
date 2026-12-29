@@ -23,7 +23,6 @@ fn every_documented_and_undocumented_switch_is_transliterated() {
     assert!(opts.regions);
     assert!(opts.area_limit);
     assert!(opts.zero_indexed);
-    assert_eq!(opts.first_index, 0);
     assert!(opts.quiet);
     assert!(opts.suppress_iter);
     assert!(opts.no_holes);

@@ -40,7 +40,6 @@ static void setOption(Options& opts, const std::string& arg){
     else if(key=="clean_tol") opts.clean_tol=std::strtod(value.c_str(),nullptr);
     else if(key=="no_lfs_output") opts.no_lfs_output=parseBool(value);
     else if(key=="reorder") opts.reorder=parseBool(value);
-    else if(key=="first_index") opts.first_index=std::strtol(value.c_str(),nullptr,10);
 }
 
 static int runStage(const std::string& stage, const std::string& filename,

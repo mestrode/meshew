@@ -22,7 +22,6 @@ option reorder 1
 option min_angle 0000000000000000
 option max_area bff0000000000000
 option clean_tol bff0000000000000
-option first_index 0
 points 0
 segments 0
 holes 0

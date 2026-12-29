@@ -67,7 +67,6 @@ int main(int argc, char** argv){
     std::filesystem::create_directories(dir);
     Options opts;
     opts.zero_indexed=std::string(argv[2])=="zero";
-    opts.first_index=opts.zero_indexed?0:1;
     Mesh mesh=makeMesh();
     if(std::string(argv[3])=="flags")
         mesh.edge_boundary={1,0,1,1,1};

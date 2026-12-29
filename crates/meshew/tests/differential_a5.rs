@@ -192,7 +192,6 @@ fn writers_and_tied_age_rings_match_live_cpp_byte_for_byte() {
             }
             let options = Options {
                 zero_indexed: index == "zero",
-                first_index: if index == "zero" { 0 } else { 1 },
                 ..Options::default()
             };
             let base = actual_dir.join("mesh");

@@ -80,7 +80,6 @@ fn dump_options(out: &mut String, options: &Options) {
         push_hex(out, value);
         out.push('\n');
     }
-    writeln!(out, "option first_index {}", options.first_index).expect("write option");
 }
 
 fn dump_point(out: &mut String, index: usize, point: &Point) {

@@ -356,7 +356,6 @@ fn seam_pin_parse_options_fields() {
     assert!(opts.edges);
     assert!(opts.quiet);
     assert!(!opts.neighbors);
-    assert_eq!(opts.first_index, 1);
 
     let defaults: Options = Options::default();
     let quiet = parse_options("Q");
@@ -365,7 +364,6 @@ fn seam_pin_parse_options_fields() {
     assert_eq!(quiet.min_angle, defaults.min_angle);
     assert_eq!(quiet.max_area, defaults.max_area);
     assert_eq!(quiet.clean_tol, defaults.clean_tol);
-    assert_eq!(quiet.first_index, defaults.first_index);
     assert!(quiet.quiet);
 
     let zero_indexed = parse_options("zQ");

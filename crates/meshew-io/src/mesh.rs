@@ -133,7 +133,6 @@ pub struct Options {
     pub clean_tol: f64,
     pub no_lfs_output: bool,
     pub reorder: bool,
-    pub first_index: i32,
 }
 
 impl Default for Options {
@@ -160,7 +159,6 @@ impl Default for Options {
             clean_tol: -1.0,
             no_lfs_output: false,
             reorder: false,
-            first_index: 1,
         }
     }
 }
