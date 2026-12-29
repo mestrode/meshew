@@ -84,7 +84,7 @@ fn dump_options(out: &mut String, options: &Options) {
 }
 
 fn dump_point(out: &mut String, index: usize, point: &Point) {
-    write!(out, "point {index} {} {}", point.id, point.marker).expect("write point");
+    write!(out, "point {index} {} {}", point.id, point.marker.as_raw()).expect("write point");
     push_hex(out, point.x);
     push_hex(out, point.y);
     push_hex(out, point.lfs);
@@ -99,7 +99,9 @@ fn dump_segment(out: &mut String, index: usize, segment: &Segment) {
     write!(
         out,
         "segment {index} {} {} {}",
-        segment.v0, segment.v1, segment.marker
+        segment.v0,
+        segment.v1,
+        segment.marker.as_raw()
     )
     .expect("write segment");
     push_hex(out, segment.lfs);
@@ -160,7 +162,9 @@ fn dump_pbc_def(out: &mut String, index: usize, def: &PBCDef) {
     writeln!(
         out,
         "pbc_def {index} {} {} {}",
-        def.marker_a, def.marker_b, def.type_
+        def.marker_a.as_raw(),
+        def.marker_b.as_raw(),
+        def.type_
     )
     .expect("write PBC definition");
 }

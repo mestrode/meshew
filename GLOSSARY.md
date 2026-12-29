@@ -71,3 +71,7 @@ _Avoid_: routine update, drift
 **Interchange crate**:
 The meshew-io workspace crate: all tangle interchange file formats (readers, writers, file access, both formatter families, the strtod-compatible parser) over neutral, self-contained types. Zero dependencies, no unsafe; the meshing core depends on it.
 _Avoid_: io layer (too vague), file-io module (it is a crate)
+
+**Marker**:
+The boundary/conductor label carried by interchange points, segments and PBC defs. On the FEM path it is the FEMM-packed value (conductor in the high 16 bits, boundary marker in the low 16, nodes positive, segments and arcs negated); on .poly/.node paths it is the plain file value. The packed interpretation is accessor-only on the raw-value type; the raw bits cross the future C ABI unchanged.
+_Avoid_: bc flag, boundary flag, attribute

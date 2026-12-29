@@ -274,7 +274,7 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
             out.push(' ');
             appendDefaultfloat(&mut out, point.y, 17);
             out.push(' ');
-            appendInt(&mut out, i64::from(point.marker));
+            appendInt(&mut out, i64::from(point.marker.as_raw()));
             out.push('\n');
             let _ = f.write_all(out.as_bytes());
             out.clear();
@@ -291,7 +291,7 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
             out.push(' ');
             appendInt(&mut out, i64::from(segment.v1 + off));
             out.push(' ');
-            appendInt(&mut out, i64::from(segment.marker));
+            appendInt(&mut out, i64::from(segment.marker.as_raw()));
             out.push('\n');
             let _ = f.write_all(out.as_bytes());
             out.clear();

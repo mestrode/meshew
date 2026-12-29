@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use meshew::{
-    Mesh, Options, PBCNodePair, Point, Segment, Triangle, writeEdgeFile, writeEleFile,
+    Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle, writeEdgeFile, writeEleFile,
     writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
 };
 
@@ -50,7 +50,7 @@ fn segment(v0: i32, v1: i32, marker: i32) -> Segment {
     Segment {
         v0,
         v1,
-        marker,
+        marker: Marker::from_raw(marker),
         ..Segment::default()
     }
 }
@@ -60,11 +60,11 @@ fn node_writer_uses_shortest_round_trip_and_optional_columns() {
     let dir = TestDir::new("node");
     let mut first = point(0.1, 0.2);
     first.attribs = vec![2.5];
-    first.marker = 7;
+    first.marker = Marker::from_raw(7);
     first.lfs = 0.25;
     let mut second = point(1.0, 1.5);
     second.attribs = vec![3.5];
-    second.marker = 8;
+    second.marker = Marker::from_raw(8);
     let pts = vec![first, second];
     let filename = dir.join("mesh.node");
     writeNodeFile(&filename, &pts, 1, true, &Options::default());

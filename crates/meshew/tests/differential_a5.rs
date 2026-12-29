@@ -10,8 +10,8 @@ use std::sync::OnceLock;
 
 use a3_common::repo_root;
 use meshew::{
-    AGEDef, Mesh, Options, PBCNodePair, Point, Segment, Triangle, writeEdgeFile, writeEleFile,
-    writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
+    AGEDef, Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle, writeEdgeFile,
+    writeEleFile, writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
 };
 
 fn oracle_binary() -> &'static Path {
@@ -50,7 +50,7 @@ fn point(x: f64, y: f64, marker: i32, a0: f64, a1: f64, lfs: f64) -> Point {
     Point {
         x,
         y,
-        marker,
+        marker: Marker::from_raw(marker),
         attribs: vec![a0, a1],
         lfs,
         ..Point::default()
@@ -61,7 +61,7 @@ fn segment(v0: i32, v1: i32, marker: i32, lfs: f64) -> Segment {
     Segment {
         v0,
         v1,
-        marker,
+        marker: Marker::from_raw(marker),
         lfs,
         ..Segment::default()
     }

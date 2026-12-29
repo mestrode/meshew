@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use crate::cpp_sort::cppSortBy;
 use crate::geometry::CLOSE_ENOUGH;
 use meshew_io::geometry::edgeKey;
-use meshew_io::mesh::{Mesh, Point, cppMax, cppMin};
+use meshew_io::mesh::{Marker, Mesh, Point, cppMax, cppMin};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CleanStats {
@@ -423,7 +423,7 @@ pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
                         x: ix,
                         y: iy,
                         id: index as i32,
-                        marker: 0,
+                        marker: Marker::ZERO,
                         attribs: vec![],
                         lfs: -1.0,
                     });

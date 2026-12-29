@@ -18,8 +18,8 @@
 
 use crate::file_io::{OpenMode, openWithRetry};
 use crate::mesh::{
-    AGEDef, Hole, MINANGLE_MAX_VAL, Options, Point, Region, Segment, TangleError, cppIntCast,
-    cppMax, cppMin,
+    AGEDef, Hole, MINANGLE_MAX_VAL, Marker, Options, Point, Region, Segment, TangleError,
+    cppIntCast, cppMax, cppMin,
 };
 use crate::number_format::appendDefaultfloat;
 use crate::strtod_impl::strtod;
@@ -265,7 +265,7 @@ struct FemArc {
     n1: i32,
     arcLength: f64,
     maxSideLength: f64,
-    marker: i32,
+    marker: Marker,
 }
 
 #[derive(Default)]
@@ -273,7 +273,7 @@ struct FemSeg {
     n0: i32,
     n1: i32,
     maxSideLength: f64,
-    marker: i32,
+    marker: Marker,
 }
 
 #[derive(Default)]
@@ -286,18 +286,6 @@ struct AGEInfo {
     cx: f64,
     cy: f64,
     arcIndices: Vec<usize>,
-}
-
-fn packedMarker(bmark: i32, conductor: i32) -> i32 {
-    if bmark > 0 || conductor > 0 {
-        conductor.wrapping_shl(16) | if bmark > 0 { bmark.wrapping_add(1) } else { 0 }
-    } else {
-        0
-    }
-}
-
-fn boundaryIndex(marker: i32) -> i32 {
-    marker.wrapping_neg().wrapping_sub(2)
 }
 
 #[allow(unused_variables, unused_assignments)]
@@ -548,7 +536,7 @@ pub fn readFemFile(
                     ptLfs = values[4];
                 }
                 pts[i].id = i as i32;
-                pts[i].marker = packedMarker(bmark, conductor);
+                pts[i].marker = Marker::from_parts(bmark, conductor);
                 if ptLfs > 0.0 {
                     pts[i].lfs = ptLfs;
                 }
@@ -594,7 +582,7 @@ pub fn readFemFile(
                 if hasConductors && got > 6 {
                     conductor = cppIntCast(values[6]);
                 }
-                femSegs[i].marker = packedMarker(bmark, conductor).wrapping_neg();
+                femSegs[i].marker = Marker::from_parts_negated(bmark, conductor);
             }
             continue;
         }
@@ -641,7 +629,7 @@ pub fn readFemFile(
                 if hasConductors && got > 7 {
                     conductor = cppIntCast(values[7]);
                 }
-                arcs[i].marker = packedMarker(bmark, conductor).wrapping_neg();
+                arcs[i].marker = Marker::from_parts_negated(bmark, conductor);
             }
             continue;
         }
@@ -794,10 +782,10 @@ pub fn readFemFile(
     let mut ageInfoMap: BTreeMap<i32, AGEInfo> = BTreeMap::new();
     for (i, arc) in arcs.iter().enumerate() {
         let bmark = arc.marker;
-        if bmark >= 0 {
+        if bmark.as_raw() >= 0 {
             continue;
         }
-        let bdryIdx = boundaryIndex(bmark);
+        let bdryIdx = bmark.boundary_index();
         if bdryIdx < 0 || bdryIdx >= bdryProps.len() as i32 {
             continue;
         }
@@ -867,10 +855,10 @@ pub fn readFemFile(
     let mut perArcs: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
     for (i, arc) in arcs.iter().enumerate() {
         let bmark = arc.marker;
-        if bmark >= 0 {
+        if bmark.as_raw() >= 0 {
             continue;
         }
-        let bdryIdx = boundaryIndex(bmark);
+        let bdryIdx = bmark.boundary_index();
         if bdryIdx < 0 || bdryIdx >= bdryProps.len() as i32 {
             continue;
         }
@@ -960,7 +948,7 @@ pub fn readFemFile(
                         x: px,
                         y: py,
                         id: newIdx,
-                        marker: 0,
+                        marker: Marker::ZERO,
                         attribs: Vec::new(),
                         lfs: -1.0,
                     });
@@ -1135,10 +1123,10 @@ pub fn readFemFile(
     let mut pbcFemArcs: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
     for (i, segment) in femSegs.iter().enumerate() {
         let bmark = segment.marker;
-        if bmark >= 0 {
+        if bmark.as_raw() >= 0 {
             continue;
         }
-        let bdryIdx = boundaryIndex(bmark);
+        let bdryIdx = bmark.boundary_index();
         if bdryIdx < 0 || bdryIdx >= bdryProps.len() as i32 {
             continue;
         }
@@ -1149,10 +1137,10 @@ pub fn readFemFile(
     }
     for (i, arc) in arcs.iter().enumerate() {
         let bmark = arc.marker;
-        if bmark >= 0 {
+        if bmark.as_raw() >= 0 {
             continue;
         }
-        let bdryIdx = boundaryIndex(bmark);
+        let bdryIdx = bmark.boundary_index();
         if bdryIdx < 0 || bdryIdx >= bdryProps.len() as i32 {
             continue;
         }

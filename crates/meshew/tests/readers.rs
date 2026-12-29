@@ -36,7 +36,7 @@ fn node_reader_loads_attributes_markers_and_optional_lfs() {
     assert_eq!(points[0].x.to_bits(), 1.5f64.to_bits());
     assert_eq!(points[0].y.to_bits(), (-2.0f64).to_bits());
     assert_eq!(points[0].attribs, vec![7.0]);
-    assert_eq!(points[0].marker, 42);
+    assert_eq!(points[0].marker.as_raw(), 42);
     assert_eq!(points[0].lfs.to_bits(), 0.25f64.to_bits());
     assert_eq!(points[1].lfs.to_bits(), (-1.0f64).to_bits());
     assert_eq!(points[2].x.to_bits(), (-0.0f64).to_bits());
@@ -86,7 +86,7 @@ fn poly_reader_loads_a_companion_node_file() {
     assert_eq!(mesh.vertices[0].lfs.to_bits(), 0.1f64.to_bits());
     assert_eq!(mesh.segments.len(), 1);
     assert_eq!((mesh.segments[0].v0, mesh.segments[0].v1), (0, 1));
-    assert_eq!(mesh.segments[0].marker, 7);
+    assert_eq!(mesh.segments[0].marker.as_raw(), 7);
     assert_eq!(mesh.segments[0].lfs.to_bits(), 0.3f64.to_bits());
 
     let _ = fs::remove_file(poly);
@@ -114,13 +114,17 @@ fn poly_reader_detects_one_based_indices_and_clamps_arcs() {
     assert_eq!(mesh.vertices.len(), 21);
     assert_eq!((mesh.segments[0].v0, mesh.segments[0].v1), (0, 4));
     assert_eq!((mesh.segments[17].v0, mesh.segments[17].v1), (20, 1));
-    assert!(mesh.segments.iter().all(|segment| segment.marker == 7));
+    assert!(
+        mesh.segments
+            .iter()
+            .all(|segment| segment.marker.as_raw() == 7)
+    );
     assert!(
         mesh.segments
             .iter()
             .all(|segment| segment.lfs.to_bits() == 0.4f64.to_bits())
     );
-    assert_eq!(mesh.vertices[4].marker, 7);
+    assert_eq!(mesh.vertices[4].marker.as_raw(), 7);
     assert_eq!(mesh.vertices[4].lfs.to_bits(), 0.4f64.to_bits());
 
     let _ = fs::remove_file(path);
@@ -182,10 +186,10 @@ fn fem_reader_packs_conductor_markers_and_forces_femm_options() {
     .expect("write FEMM fixture");
     let (ok, mesh, options) = read_fem(&path);
     assert!(ok);
-    assert_eq!(mesh.vertices[0].marker, (2 << 16) | 2);
-    assert_eq!(mesh.vertices[1].marker, 1 << 16);
-    assert_eq!(mesh.vertices[2].marker, 3);
-    assert_eq!(mesh.segments[0].marker, -((2 << 16) | 2));
+    assert_eq!(mesh.vertices[0].marker.as_raw(), (2 << 16) | 2);
+    assert_eq!(mesh.vertices[1].marker.as_raw(), 1 << 16);
+    assert_eq!(mesh.vertices[2].marker.as_raw(), 3);
+    assert_eq!(mesh.segments[0].marker.as_raw(), -((2 << 16) | 2));
     assert_eq!(mesh.vertices[0].lfs.to_bits(), 0.25f64.to_bits());
     assert_eq!(mesh.vertices[1].lfs.to_bits(), 0.25f64.to_bits());
     assert_eq!(mesh.holes.len(), 1);

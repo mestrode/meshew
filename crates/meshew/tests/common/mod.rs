@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{Point, float256, inCircle, orient2d, orient2d_xy};
+use meshew::{Marker, Point, float256, inCircle, orient2d, orient2d_xy};
 
 const EXPECTED_ARITHMETIC_LINES: usize = 1572;
 const EXPECTED_PREDICATE_LINES: usize = 1041;
@@ -29,7 +29,7 @@ fn point(x: f64, y: f64) -> Point {
         x,
         y,
         id: 0,
-        marker: 0,
+        marker: Marker::ZERO,
         attribs: Vec::new(),
         lfs: -1.0,
     }

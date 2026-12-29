@@ -10,7 +10,7 @@
 
 use crate::file_io::{OpenMode, openWithRetry};
 use crate::mesh::{
-    Hole, Mesh, PBCDef, Point, Region, Segment, TangleError, cppIntCast, cppMax, cppMin,
+    Hole, Marker, Mesh, PBCDef, Point, Region, Segment, TangleError, cppIntCast, cppMax, cppMin,
     reportError,
 };
 use crate::strtod_impl::strtod;
@@ -196,11 +196,11 @@ pub fn readNodeFile(
             pts[i].attribs[a] = value;
         }
         if *nMarkers > 0 {
-            let mut marker = pts[i].marker;
+            let mut marker = pts[i].marker.as_raw();
             scanner.nextInt(&mut marker);
-            pts[i].marker = marker;
+            pts[i].marker = Marker::from_raw(marker);
         } else {
-            pts[i].marker = 0;
+            pts[i].marker = Marker::ZERO;
         }
         let mut lval = 0.0;
         if scanner.lineDouble(&mut lval) {
@@ -274,11 +274,11 @@ pub fn readPolyFile(
                 pts[i].attribs[a] = value;
             }
             if nmark > 0 {
-                let mut marker = pts[i].marker;
+                let mut marker = pts[i].marker.as_raw();
                 scanner.nextInt(&mut marker);
-                pts[i].marker = marker;
+                pts[i].marker = Marker::from_raw(marker);
             } else {
-                pts[i].marker = 0;
+                pts[i].marker = Marker::ZERO;
             }
             let mut lval = 0.0;
             if scanner.lineDouble(&mut lval) {
@@ -314,11 +314,11 @@ pub fn readPolyFile(
             }
         }
         if smark > 0 {
-            let mut marker = segs[i].marker;
+            let mut marker = segs[i].marker.as_raw();
             scanner.nextInt(&mut marker);
-            segs[i].marker = marker;
+            segs[i].marker = Marker::from_raw(marker);
         } else {
-            segs[i].marker = 0;
+            segs[i].marker = Marker::ZERO;
         }
         let mut lval = 0.0;
         if scanner.lineDouble(&mut lval) {
@@ -425,7 +425,7 @@ pub fn readPolyFile(
                 segs.push(Segment {
                     v0,
                     v1,
-                    marker,
+                    marker: Marker::from_raw(marker),
                     lfs: arcLfs,
                     ..Segment::default()
                 });
@@ -449,7 +449,7 @@ pub fn readPolyFile(
                 segs.push(Segment {
                     v0,
                     v1,
-                    marker,
+                    marker: Marker::from_raw(marker),
                     lfs: arcLfs,
                     ..Segment::default()
                 });
@@ -471,14 +471,14 @@ pub fn readPolyFile(
                             x: px,
                             y: py,
                             id: newIdx,
-                            marker,
+                            marker: Marker::from_raw(marker),
                             attribs: Vec::new(),
                             lfs: arcLfs,
                         });
                         segs.push(Segment {
                             v0: prevIdx,
                             v1: newIdx,
-                            marker,
+                            marker: Marker::from_raw(marker),
                             lfs: arcLfs,
                             ..Segment::default()
                         });
@@ -487,7 +487,7 @@ pub fn readPolyFile(
                         segs.push(Segment {
                             v0: prevIdx,
                             v1,
-                            marker,
+                            marker: Marker::from_raw(marker),
                             lfs: arcLfs,
                             ..Segment::default()
                         });
@@ -513,10 +513,10 @@ pub fn readPolyFile(
             scanner.nextInt(&mut type_);
             if markerA != markerB {
                 for seg in segs.iter_mut() {
-                    if seg.marker == markerA {
+                    if seg.marker.as_raw() == markerA {
                         seg.pbc_type = type_;
                         seg.pbc_side = 0;
-                    } else if seg.marker == markerB {
+                    } else if seg.marker.as_raw() == markerB {
                         seg.pbc_type = type_;
                         seg.pbc_side = 1;
                     }
@@ -524,7 +524,7 @@ pub fn readPolyFile(
             } else {
                 let mut plain = Vec::new();
                 for (si, seg) in segs.iter().enumerate().take(nPlainSegs) {
-                    if seg.marker == markerA {
+                    if seg.marker.as_raw() == markerA {
                         plain.push(si);
                     }
                 }
@@ -561,8 +561,8 @@ pub fn readPolyFile(
                 }
             }
             pbc_defs.push(PBCDef {
-                marker_a: markerA,
-                marker_b: markerB,
+                marker_a: Marker::from_raw(markerA),
+                marker_b: Marker::from_raw(markerB),
                 type_,
             });
         }

@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use crate::cpp_sort::cppSortBy;
 use crate::geometry::{EPS_SCALE, PipelineState, locateTriangle};
 use crate::predicates::{inCircle, orient2d};
-use meshew_io::mesh::{Mesh, Point, Triangle, cppMax, cppMin};
+use meshew_io::mesh::{Marker, Mesh, Point, Triangle, cppMax, cppMin};
 
 #[derive(Clone, Copy)]
 struct BndEdge {
@@ -63,7 +63,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
             x: minX - d,
             y: minY - 3.0 * d,
             id: n,
-            marker: 0,
+            marker: Marker::ZERO,
             attribs: vec![],
             lfs: -1.0,
         });
@@ -71,7 +71,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
             x: minX + 3.0 * d,
             y: minY - d,
             id: n + 1,
-            marker: 0,
+            marker: Marker::ZERO,
             attribs: vec![],
             lfs: -1.0,
         });
@@ -79,7 +79,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
             x: minX - d,
             y: minY + 3.0 * d,
             id: n + 2,
-            marker: 0,
+            marker: Marker::ZERO,
             attribs: vec![],
             lfs: -1.0,
         });

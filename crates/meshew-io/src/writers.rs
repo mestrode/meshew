@@ -14,7 +14,7 @@ use std::io::{self, Write};
 use crate::fem_reader::ageRingProblem;
 use crate::file_io::{OpenMode, openWithRetry};
 use crate::geometry::edgeKey;
-use crate::mesh::{Mesh, Options, Point, cppIntCast};
+use crate::mesh::{Marker, Mesh, Options, Point, cppIntCast};
 use crate::number_format::{appendDefaultfloat, appendG17, appendInt, flushIfBig};
 
 pub fn writeNodeFile(
@@ -66,7 +66,7 @@ pub fn writeNodeFile(
         }
         if hasMarkers {
             out.push(' ');
-            appendInt(&mut out, i64::from(pts[i].marker));
+            appendInt(&mut out, i64::from(pts[i].marker.as_raw()));
         }
         if hasLfs {
             out.push(' ');
@@ -155,7 +155,7 @@ pub fn writeEdgeFile(filename: &str, mesh: &Mesh, opts: &Options) {
     for i in 0..mesh.edges.len() {
         let (a, b) = mesh.edges[i];
         let key = edgeKey(a, b);
-        let mut marker = 0;
+        let mut marker = Marker::ZERO;
         let isBoundary = if haveFlags {
             mesh.edge_boundary[i] != 0
         } else {
@@ -163,11 +163,11 @@ pub fn writeEdgeFile(filename: &str, mesh: &Mesh, opts: &Options) {
         };
         if let Some(segment_marker) = segMarker.get(&key) {
             marker = *segment_marker;
-            if marker == 0 && isBoundary {
-                marker = 1;
+            if marker == Marker::ZERO && isBoundary {
+                marker = Marker::from_raw(1);
             }
         } else if isBoundary {
-            marker = 1;
+            marker = Marker::from_raw(1);
         }
         appendInt(
             &mut out,
@@ -196,7 +196,7 @@ pub fn writeEdgeFile(filename: &str, mesh: &Mesh, opts: &Options) {
             },
         );
         out.push(' ');
-        appendInt(&mut out, i64::from(marker));
+        appendInt(&mut out, i64::from(marker.as_raw()));
         out.push('\n');
         let _ = flushIfBig(&mut f, &mut out);
     }
@@ -291,7 +291,7 @@ pub fn writePolyFile(filename: &str, mesh: &Mesh, opts: &Options) {
             },
         );
         out.push(' ');
-        appendInt(&mut out, i64::from(segment.marker));
+        appendInt(&mut out, i64::from(segment.marker.as_raw()));
         if hasSegLfs {
             out.push(' ');
             appendG17(&mut out, segment.lfs);
