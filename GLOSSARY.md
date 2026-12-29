@@ -84,6 +84,14 @@ _Avoid_: FP mode wrapper, MXCSR hack
 The pipeline stage behind the -C switch (upstream `cleanPSLG`, Rust `clean_pslg`): merge near-duplicate nodes within the cleaning tolerance (default: bounding-box diagonal * 1e-6), split intersecting segments, remove duplicate segments. The tolerance is the -C value.
 _Avoid_: washing, sanitization, mesh repair
 
+**PSLG dump**:
+The -g switch's standalone .poly written from a FEMM input before meshing (upstream `dump_poly`, Rust `write_pslg_dump_file` in the interchange crate): vertices, segments, holes and regions with the chosen first index.
+_Avoid_: poly export, conversion
+
+**Stamp file**:
+The -x switch's .tstamp (upstream `opts.stamp`, Rust `write_stamp_file` in the interchange crate): all mesh nodes plus the edges that are not input segments, zero-indexed.
+_Avoid_: timestamp, stamp output
+
 **V2T**:
 The vertex-to-triangle adjacency map (upstream `buildV2T`, Rust `build_v2t`): for each vertex, the incident triangles. The carrier is `Vec<Vec<i32>>` per the R3 container policy (ADR 0008). One domain token in names: `build_v2t`, `v2t_drop`, `v2t_add_current`.
 _Avoid_: vertex map (too general), v2_t

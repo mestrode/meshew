@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use meshew::{
-    Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle, write_edge_file, write_ele_file,
-    write_neigh_file, write_node_file, write_pbc_file, write_poly_file,
+    Hole, Marker, Mesh, Options, PBCNodePair, Point, Region, Segment, Triangle, write_edge_file,
+    write_ele_file, write_neigh_file, write_node_file, write_pbc_file, write_poly_file,
+    write_pslg_dump_file, write_stamp_file,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
@@ -236,4 +237,105 @@ fn output_open_failure_is_nonfatal_and_writes_nothing() {
     assert!(!Path::new(&filename).exists());
     write_node_file(&filename, &[], 0, false, &Options::default());
     assert!(!Path::new(&filename).exists());
+}
+
+#[test]
+fn pslg_dump_writer_writes_all_four_sections() {
+    let dir = TestDir::new("pslg-dump");
+    let mut v0 = point(0.0, 0.0);
+    v0.marker = Marker::from_raw(7);
+    let mesh = Mesh {
+        vertices: vec![v0, point(1.0, 0.0), point(1.0, 1.0)],
+        segments: vec![segment(0, 1, 5)],
+        holes: vec![Hole { x: 0.5, y: 0.5 }],
+        regions: vec![Region {
+            x: 0.25,
+            y: 0.25,
+            attrib: 3.5,
+            max_area: 0.125,
+        }],
+        ..Mesh::default()
+    };
+    let filename = dir.join("base_pslg.poly");
+    write_pslg_dump_file(&filename, &mesh, &Options::default());
+    assert_eq!(
+        read(&filename),
+        "3 2 0 1
+1 0 0 7
+2 1 0 0
+3 1 1 0
+1 1
+1 1 2 5
+1
+1 0.5 0.5
+1
+1 0.25 0.25 3.5 0.125
+"
+    );
+
+    let zero = dir.join("zero_pslg.poly");
+    write_pslg_dump_file(
+        &zero,
+        &mesh,
+        &Options {
+            zero_indexed: true,
+            first_index: 0,
+            ..Options::default()
+        },
+    );
+    assert_eq!(
+        read(&zero),
+        "3 2 0 1
+0 0 0 7
+1 1 0 0
+2 1 1 0
+1 1
+0 0 1 5
+1
+0 0.5 0.5
+1
+0 0.25 0.25 3.5 0.125
+"
+    );
+}
+
+#[test]
+fn stamp_writer_lists_nodes_and_non_segment_edges() {
+    let dir = TestDir::new("stamp");
+    let mesh = Mesh {
+        vertices: vec![
+            point(0.0, 0.0),
+            point(1.0, 0.0),
+            point(1.0, 1.0),
+            point(0.0, 1.0),
+        ],
+        segments: vec![segment(0, 1, 3)],
+        triangles: vec![
+            Triangle {
+                v: [0, 1, 2],
+                ..Triangle::default()
+            },
+            Triangle {
+                v: [0, 2, 3],
+                ..Triangle::default()
+            },
+        ],
+        ..Mesh::default()
+    };
+    let filename = dir.join("mesh.tstamp");
+    let stamp_edges = write_stamp_file(&filename, &mesh);
+    assert_eq!(stamp_edges, 4);
+    assert_eq!(
+        read(&filename),
+        "4 4
+0 0 0
+1 1 0
+2 1 1
+3 0 1
+0 2
+0 3
+1 2
+2 3
+"
+    );
 }

@@ -55,5 +55,5 @@ pub use meshew_io::poly_reader::{TokScan, read_node_file, read_poly_file};
 pub use meshew_io::strtod_impl::strtod;
 pub use meshew_io::writers::{
     write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
-    write_poly_file,
+    write_poly_file, write_pslg_dump_file, write_stamp_file,
 };
