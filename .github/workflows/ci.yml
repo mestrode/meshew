@@ -145,7 +145,6 @@ jobs:
           export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
           cd "$GITHUB_WORKSPACE"
           RUSTFLAGS="--print native-static-libs" cargo build -p meshew-capi --release 2>&1 | tee /tmp/capi-build.log >/dev/null
-          ls target/release | grep -i meshew_capi || true
           statlib=""
           for candidate in target/release/meshew_capi.lib target/release/libmeshew_capi.a; do
             if [ -f "$candidate" ]; then statlib="$candidate"; break; fi

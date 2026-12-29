@@ -95,7 +95,7 @@ pub fn build_mesh(input: &InputData, opts: &Options) -> Result<Mesh, ApiError> {
                 format!("Error: point {i} has a coordinate that is not a finite number.\n"),
             ));
         }
-        let marker = if np > 0 && !pointmarkerlist.is_empty() {
+        let marker = if !pointmarkerlist.is_empty() {
             pointmarkerlist[i]
         } else {
             0
