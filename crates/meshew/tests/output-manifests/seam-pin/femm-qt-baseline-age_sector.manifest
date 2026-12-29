@@ -1,0 +1,26 @@
+# Seam-pin output manifest (issue #32).
+#
+# Expected values are derived from the live C++ oracle, never from the
+# Rust port: vendor/tangle @ 8d6adc341347e023d6cc20e7418e4e98d1ca1da2,
+# built with g++ -O3 -std=c++17 -static -o tangle tangle.cpp float256.cpp
+# -lm, invoked with the exact arguments below in a scratch directory
+# holding the fixture under input_name (LC_ALL=C). Oracle run log:
+# README.md in this directory.
+#
+# The pin test rewrites the single non-option argument (the input) to the
+# absolute path of its fixture copy; options, output names, sizes, and
+# hashes are exact.
+
+case_id: femm-qt-baseline-age_sector
+fixture: tests/parity/fixtures/femm-qt/testing/age_sector.fem
+fixture_source: femm-qt testing battery (dcm3c/femm-qt @ 7314bf9, MIT)
+input_name: age_sector.fem
+args: age_sector.fem
+expected_status: TANGLE_OK
+provenance: oracle-derived
+# FEMM inputs force suppress_iter and no_poly_out, so the oracle writes
+# without the .1 infix and produces no .poly file.
+output: age_sector.edge 179212 6951b9ba61d27b295175baef4253567b55ea8913997585bc9d02d00cf536f546
+output: age_sector.ele 149005 8bae17f09c91a056ad9924da3821f5663ac1ec4a80098be55f0fd044504d629f
+output: age_sector.node 161901 401fb86b817d5e2248423b70bda8240d2f4b184ecc6fa16636f5d5036d05da8e
+output: age_sector.pbc 3458 c2dc250d2f2d951a9ed3669fd3520bf0f4d5ebc6e6b933b8ba184e32524acb89
