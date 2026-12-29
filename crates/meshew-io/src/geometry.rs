@@ -76,23 +76,6 @@ impl Mesh {
             }
         }
     }
-
-    #[doc(hidden)]
-    pub fn has_edge(&self, u: i32, v: i32, v2t: &[Vec<i32>]) -> bool {
-        for &ti in &v2t[u as usize] {
-            let t = &self.triangles[ti as usize];
-            if t.v[0] < 0 {
-                continue;
-            }
-            for j in 0..3 {
-                if (t.v[j] == u && t.v[(j + 1) % 3] == v) || (t.v[j] == v && t.v[(j + 1) % 3] == u)
-                {
-                    return true;
-                }
-            }
-        }
-        false
-    }
 }
 
 #[cfg(test)]
@@ -115,7 +98,7 @@ mod tests {
     }
 
     #[test]
-    fn adjacency_and_edge_lookup_cover_boundaries() {
+    fn adjacency_covers_boundaries() {
         let mut mesh = Mesh {
             vertices: vec![
                 point(0.0, 0.0),
@@ -138,8 +121,5 @@ mod tests {
         mesh.rebuild_adjacency();
         assert_eq!(mesh.triangles[0].neighbors, [-1, -1, 1]);
         assert_eq!(mesh.triangles[1].neighbors, [0, -1, -1]);
-        let v2t = vec![vec![0, 1], vec![0], vec![0, 1], vec![1]];
-        assert!(mesh.has_edge(0, 2, &v2t));
-        assert!(!mesh.has_edge(1, 3, &v2t));
     }
 }

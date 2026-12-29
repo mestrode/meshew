@@ -8,7 +8,8 @@
     clippy::neg_cmp_op_on_partial_ord,
     clippy::excessive_precision,
     clippy::approx_constant,
-    clippy::collapsible_if
+    clippy::collapsible_if,
+    clippy::needless_range_loop
 )]
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -18,6 +19,7 @@ use crate::geometry::{PipelineState, tri_area};
 use crate::insertion::insert_point_lawson;
 use crate::metric::{TriMetricResult, tri_metric};
 use crate::predicates::orient2d_xy;
+use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{
     Marker, Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cpp_int_cast,
@@ -765,16 +767,7 @@ impl<'a> Refiner<'a> {
     fn run(&mut self) -> Result<(), TangleError> {
         let nv = self.mesh.vertices.len() as i32;
         let nt = self.mesh.triangles.len() as i32;
-        let mut v2t = vec![vec![]; nv as usize];
-        for i in 0..nt {
-            let t = &self.mesh.triangles[i as usize];
-            if t.v[0] < 0 {
-                continue;
-            }
-            for j in 0..3 {
-                v2t[t.v[j] as usize].push(i);
-            }
-        }
+        let v2t = V2t::build(self.mesh);
 
         let bb_diag;
         {
@@ -826,7 +819,7 @@ impl<'a> Refiner<'a> {
         for vi in 0..nv as usize {
             let mut amax = self.global_max_a;
             if self.use_region_area {
-                for &ti in &v2t[vi] {
+                for &ti in v2t.tris_at(vi) {
                     let t = &self.mesh.triangles[ti as usize];
                     if t.v[0] < 0 {
                         continue;
@@ -844,7 +837,7 @@ impl<'a> Refiner<'a> {
                 bg_size[vi] = (4.0 * amax / 3.0f64.sqrt()).sqrt();
             }
             let mut inc_r = vec![];
-            for &ti in &v2t[vi] {
+            for &ti in v2t.tris_at(vi) {
                 let t = &self.mesh.triangles[ti as usize];
                 if t.v[0] < 0 {
                     continue;

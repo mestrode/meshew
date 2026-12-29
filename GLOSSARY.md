@@ -85,5 +85,5 @@ The pipeline stage behind the -C switch (upstream `cleanPSLG`, Rust `clean_pslg`
 _Avoid_: washing, sanitization, mesh repair
 
 **V2T**:
-The vertex-to-triangle adjacency map (upstream `buildV2T`, Rust `build_v2t`): for each vertex, the incident triangles. The carrier is `Vec<Vec<i32>>` per the R3 container policy (ADR 0008). One domain token in names: `build_v2t`, `v2t_drop`, `v2t_add_current`.
+The vertex-to-triangle adjacency map (upstream `buildV2T`): for each vertex, the incident triangles. One module in the meshew core (ADR 0011): the `V2t` type with `build`, `drop`, `add_current`, `has_edge` and per-vertex read access; dead triangles are never listed. The carrier is `Vec<Vec<i32>>` per the R3 container policy (ADR 0008).
 _Avoid_: vertex map (too general), v2_t
