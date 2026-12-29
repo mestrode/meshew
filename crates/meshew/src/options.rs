@@ -90,7 +90,6 @@ pub fn parse_options(switch_str: &str) -> Result<Options, OptionsNumberError> {
             }
             b'z' => {
                 opts.zero_indexed = true;
-                opts.first_index = 0;
             }
             b'Q' => opts.quiet = true,
             b'I' => opts.suppress_iter = true,

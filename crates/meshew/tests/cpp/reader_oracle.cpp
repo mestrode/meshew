@@ -58,7 +58,6 @@ static void dumpOptions(const Options& o){
     optionDouble("min_angle",o.min_angle);
     optionDouble("max_area",o.max_area);
     optionDouble("clean_tol",o.clean_tol);
-    std::cout<<"option first_index "<<o.first_index<<"\n";
 }
 
 static void dumpMesh(const Mesh& mesh, const Options& opts, int nAttribs, int nMarkers){

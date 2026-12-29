@@ -197,7 +197,6 @@ pub fn apply_overrides(options: &mut Options, overrides: &[&str]) {
             "clean_tol" => options.clean_tol = value.parse().unwrap(),
             "no_lfs_output" => options.no_lfs_output = boolean,
             "reorder" => options.reorder = boolean,
-            "first_index" => options.first_index = value.parse().unwrap(),
             _ => {}
         }
     }

@@ -1280,7 +1280,6 @@ pub fn read_fem_file(
     opts.regions = true;
     opts.area_limit = true;
     opts.zero_indexed = true;
-    opts.first_index = 0;
     opts.suppress_iter = true;
     opts.jettison = true;
     opts.no_poly_out = true;

@@ -85,7 +85,6 @@ fn node_writer_uses_shortest_round_trip_and_optional_columns() {
         true,
         &Options {
             zero_indexed: true,
-            first_index: 0,
             no_lfs_output: true,
             ..Options::default()
         },
@@ -118,7 +117,6 @@ fn element_and_neighbor_writers_preserve_index_modes() {
         true,
         &Options {
             zero_indexed: true,
-            first_index: 0,
             ..Options::default()
         },
     );
@@ -154,7 +152,6 @@ fn edge_writer_uses_segment_markers_and_boundary_flags() {
         &mesh,
         &Options {
             zero_indexed: true,
-            first_index: 0,
             ..Options::default()
         },
     );
@@ -217,7 +214,6 @@ fn pbc_writer_shifts_pair_rows_and_nodes_together() {
         &mesh,
         &Options {
             zero_indexed: true,
-            first_index: 0,
             ..Options::default()
         },
     );
@@ -279,7 +275,6 @@ fn pslg_dump_writer_writes_all_four_sections() {
         &mesh,
         &Options {
             zero_indexed: true,
-            first_index: 0,
             ..Options::default()
         },
     );

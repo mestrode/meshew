@@ -22,7 +22,6 @@ option reorder 0
 option min_angle 4034000000000000
 option max_area bff0000000000000
 option clean_tol bff0000000000000
-option first_index 1
 points 24
 point 0 0 0 3fe5c28f5c28f5c3 4013d70a3d70a3d7 bff0000000000000 0
 point 1 1 0 3fe999999999999a 3ff7333333333333 bff0000000000000 0

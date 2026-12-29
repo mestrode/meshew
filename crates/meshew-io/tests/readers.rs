@@ -207,7 +207,6 @@ fn fem_reader_packs_conductor_markers_and_forces_femm_options() {
         options.suppress_iter && options.jettison && options.no_poly_out && options.no_lfs_output
     );
     assert_eq!(options.min_angle.to_bits(), 33.8f64.to_bits());
-    assert_eq!(options.first_index, 0);
 
     let _ = fs::remove_file(path);
 }
