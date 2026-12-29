@@ -86,7 +86,8 @@ fn seam_pin_read_node_file() {
 fn seam_pin_read_fem_file() {
     let fixture = repo_root().join("tests/parity/fixtures/femm-qt/testing/age_sector.fem");
     let mut mesh = Mesh::default();
-    // parse_options moved to meshew-cli with the CLI surface (ADR 0007);
+    // parse_options moved to meshew-cli with the CLI surface (ADR 0007)
+    // and back into the core as the shared mapping in C1 (ADR 0010);
     // parse_options("") is Options::default() (pinned in meshew-cli's
     // unit_a5.rs), so the default keeps this reader pin in the lib crate.
     let mut opts = Options::default();

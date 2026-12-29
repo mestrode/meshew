@@ -81,6 +81,29 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  capi-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.101.0 --profile minimal
+      - name: Build the capi static library
+        run: cargo build -p meshew-capi --release
+      - name: Compile upstream tangle_c_test.c against the Rust capi
+        run: |
+          set -euo pipefail
+          gcc -c vendor/tangle/tangle_c_test.c -Icrates/meshew-capi/include -o tangle_c_test.o
+          g++ -o tangle_c_test tangle_c_test.o target/release/libmeshew_capi.a -lpthread -ldl -lm
+      - name: Run the upstream selftest
+        run: ./tangle_c_test --selftest
+      - name: Run upstream test_tangle_c.py against the Rust capi and CLI
+        run: |
+          set -euo pipefail
+          cargo build -p meshew-cli
+          python3 vendor/tangle/test_tangle_c.py --tangle target/debug/meshew --driver ./tangle_c_test
+
   windows-smoke:
     runs-on: windows-latest
     timeout-minutes: 10
@@ -115,3 +138,21 @@ jobs:
           test -f square.1.node
           test -f square.1.ele
           test -f square.1.poly
+      - name: Build the capi and run the C API round-trip (smoke step 2)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          cargo build -p meshew-capi --release
+          statlib="$(ls target/release/meshew_capi.lib target/release/libmeshew_capi.a 2>/dev/null | head -1)"
+          test -n "$statlib"
+          gcc -c vendor/tangle/tangle_c_test.c -Icrates/meshew-capi/include -o tangle_c_test.o
+          g++ -o tangle_c_test.exe tangle_c_test.o "$statlib"
+          ./tangle_c_test.exe --selftest
+          rm -rf target/windows-smoke-capi
+          mkdir -p target/windows-smoke-capi
+          cp crates/meshew/tests/fixtures/a4/square.poly target/windows-smoke-capi/
+          cd target/windows-smoke-capi
+          "$GITHUB_WORKSPACE/tangle_c_test.exe" pq30 square.poly > dump.txt
+          test -s dump.txt

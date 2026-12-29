@@ -14,7 +14,7 @@
     clippy::needless_range_loop
 )]
 
-use crate::file_io::{OpenMode, open_with_retry};
+use crate::file_io::{OpenMode, file_exists, open_with_retry};
 use crate::mesh::{
     AGEDef, Hole, MINANGLE_MAX_VAL, Marker, Options, Point, Region, Segment, TangleError,
     cpp_int_cast, cpp_max, cpp_min,
@@ -24,6 +24,50 @@ use crate::strtod_impl::strtod;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
+
+/// The FEMM input extensions, in the vendor probe order (vendor/tangle/
+/// tangle.cpp, tangle_mesh_fem and the resolution probes in main()).
+pub const FEM_INPUT_EXTENSIONS: [&str; 4] = [".fem", ".fee", ".feh", ".fec"];
+
+/// The FEMM extension of a full filename, if it carries one. A full FEMM
+/// filename is honored as-is, never strip-and-reguessed (vendor/tangle/
+/// tangle.cpp, tangle_mesh_fem). Byte comparison, so multibyte names cannot
+/// panic where the C++ byte compare cannot.
+pub fn fem_input_extension(name: &str) -> Option<&'static str> {
+    FEM_INPUT_EXTENSIONS
+        .iter()
+        .find(|ext| {
+            let (name_bytes, ext_bytes) = (name.as_bytes(), ext.as_bytes());
+            name_bytes.len() >= ext_bytes.len()
+                && &name_bytes[name_bytes.len() - ext_bytes.len()..] == ext_bytes
+        })
+        .copied()
+}
+
+/// Probes a bare base for an existing FEMM input file, in the vendor order
+/// .fem, .fee, .feh, .fec. The probe is an attribute query, not an open: a
+/// lock-held file still exists and must resolve (vendor/tangle/tangle.cpp).
+/// Returns the resolved filename.
+pub fn probe_fem_input(base: &str) -> Option<String> {
+    FEM_INPUT_EXTENSIONS
+        .iter()
+        .find(|ext| file_exists(&format!("{base}{ext}")))
+        .map(|ext| format!("{base}{ext}"))
+}
+
+/// Resolves a FEMM input name the way tangle_mesh_fem does: a full filename
+/// with a FEMM extension is honored as-is, a bare base is probed by attribute
+/// query in the order .fem, .fee, .feh, .fec. The openWithRetry policy rides
+/// inside read_fem_file. This is the single input-resolution seam shared by
+/// the CLI probe and the compat entry (issue #42, ADR 0002); boundaries never
+/// duplicate it.
+pub fn resolve_fem_input(name: &str) -> Option<String> {
+    if fem_input_extension(name).is_some() {
+        Some(name.to_string())
+    } else {
+        probe_fem_input(name)
+    }
+}
 
 pub fn starts_with_ignore_ascii_case(s: &str, prefix: &str) -> bool {
     if s.len() < prefix.len() {
