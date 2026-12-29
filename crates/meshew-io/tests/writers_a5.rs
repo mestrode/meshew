@@ -5,10 +5,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use meshew::{
-    Hole, Marker, Mesh, Options, PBCNodePair, Point, Region, Segment, Triangle, write_edge_file,
-    write_ele_file, write_neigh_file, write_node_file, write_pbc_file, write_poly_file,
-    write_pslg_dump_file, write_stamp_file,
+use meshew_io::mesh::{Hole, Marker, Mesh, Options, PBCNodePair, Point, Region, Segment, Triangle};
+use meshew_io::writers::{
+    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
+    write_poly_file, write_pslg_dump_file, write_stamp_file,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);

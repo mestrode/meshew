@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::strtod;
+use meshew_io::strtod_impl::strtod;
 
 fn check(input: &[u8], consumed: usize, bits: u64) {
     let (value, actual_consumed) = strtod(input).expect("strtod conversion");
