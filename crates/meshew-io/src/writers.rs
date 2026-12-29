@@ -6,7 +6,7 @@
 #![allow(clippy::needless_range_loop)]
 #![allow(clippy::assign_op_pattern)]
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{self, Write};
 
 use crate::fem_reader::age_ring_problem;
@@ -489,4 +489,142 @@ pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options) {
             out.clear();
         }
     }
+}
+
+/// The -g switch's standalone PSLG .poly written from a FEMM input before
+/// meshing (vendor anchor: the dump_poly block in main,
+/// vendor/tangle/tangle.cpp).
+pub fn write_pslg_dump_file(filename: &str, mesh: &Mesh, opts: &Options) {
+    let mut f: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
+        Some(file) => Box::new(file),
+        None => {
+            eprintln!("Cannot open output file {filename}");
+            Box::new(io::sink())
+        }
+    };
+    let off = if opts.zero_indexed { 0 } else { 1 };
+    let mut out = String::new();
+    append_int(&mut out, mesh.vertices.len() as i64);
+    out.push_str(" 2 0 1\n");
+    let _ = f.write_all(out.as_bytes());
+    out.clear();
+    for i in 0..mesh.vertices.len() {
+        let point = &mesh.vertices[i];
+        append_int(&mut out, i as i64 + i64::from(off));
+        out.push(' ');
+        append_defaultfloat(&mut out, point.x, 17);
+        out.push(' ');
+        append_defaultfloat(&mut out, point.y, 17);
+        out.push(' ');
+        append_int(&mut out, i64::from(point.marker.as_raw()));
+        out.push('\n');
+        let _ = f.write_all(out.as_bytes());
+        out.clear();
+    }
+    append_int(&mut out, mesh.segments.len() as i64);
+    out.push_str(" 1\n");
+    let _ = f.write_all(out.as_bytes());
+    out.clear();
+    for i in 0..mesh.segments.len() {
+        let segment = &mesh.segments[i];
+        append_int(&mut out, i as i64 + i64::from(off));
+        out.push(' ');
+        append_int(&mut out, i64::from(segment.v0 + off));
+        out.push(' ');
+        append_int(&mut out, i64::from(segment.v1 + off));
+        out.push(' ');
+        append_int(&mut out, i64::from(segment.marker.as_raw()));
+        out.push('\n');
+        let _ = f.write_all(out.as_bytes());
+        out.clear();
+    }
+    append_int(&mut out, mesh.holes.len() as i64);
+    out.push('\n');
+    let _ = f.write_all(out.as_bytes());
+    out.clear();
+    for i in 0..mesh.holes.len() {
+        let hole = &mesh.holes[i];
+        append_int(&mut out, i as i64 + i64::from(off));
+        out.push(' ');
+        append_defaultfloat(&mut out, hole.x, 17);
+        out.push(' ');
+        append_defaultfloat(&mut out, hole.y, 17);
+        out.push('\n');
+        let _ = f.write_all(out.as_bytes());
+        out.clear();
+    }
+    append_int(&mut out, mesh.regions.len() as i64);
+    out.push('\n');
+    let _ = f.write_all(out.as_bytes());
+    out.clear();
+    for i in 0..mesh.regions.len() {
+        let region = &mesh.regions[i];
+        append_int(&mut out, i as i64 + i64::from(off));
+        out.push(' ');
+        append_defaultfloat(&mut out, region.x, 17);
+        out.push(' ');
+        append_defaultfloat(&mut out, region.y, 17);
+        out.push(' ');
+        append_defaultfloat(&mut out, region.attrib, 17);
+        out.push(' ');
+        append_defaultfloat(&mut out, region.max_area, 17);
+        out.push('\n');
+        let _ = f.write_all(out.as_bytes());
+        out.clear();
+    }
+}
+
+/// The -x switch's stamp file: all mesh nodes plus the edges that are not
+/// input segments (vendor anchor: the stamp block in main,
+/// vendor/tangle/tangle.cpp). Returns the number of stamp edges written.
+pub fn write_stamp_file(filename: &str, mesh: &Mesh) -> usize {
+    let mut seg_edges = BTreeSet::new();
+    for segment in &mesh.segments {
+        seg_edges.insert((segment.v0.min(segment.v1), segment.v0.max(segment.v1)));
+    }
+    let mut stamp_edges = BTreeSet::new();
+    for triangle in &mesh.triangles {
+        for j in 0..3 {
+            let a = triangle.v[j];
+            let b = triangle.v[(j + 1) % 3];
+            let edge = (a.min(b), a.max(b));
+            if !seg_edges.contains(&edge) {
+                stamp_edges.insert(edge);
+            }
+        }
+    }
+    let nv = mesh.vertices.len() as i32;
+    let mut sf: Box<dyn Write> = match open_with_retry(filename, OpenMode::Output, false) {
+        Some(file) => Box::new(file),
+        None => {
+            eprintln!("Cannot open output file {filename}");
+            Box::new(io::sink())
+        }
+    };
+    let mut out = String::new();
+    append_int(&mut out, i64::from(nv));
+    out.push(' ');
+    append_int(&mut out, stamp_edges.len() as i64);
+    out.push('\n');
+    let _ = sf.write_all(out.as_bytes());
+    out.clear();
+    for i in 0..mesh.vertices.len() {
+        append_int(&mut out, i as i64);
+        out.push(' ');
+        append_defaultfloat(&mut out, mesh.vertices[i].x, 15);
+        out.push(' ');
+        append_defaultfloat(&mut out, mesh.vertices[i].y, 15);
+        out.push('\n');
+        let _ = sf.write_all(out.as_bytes());
+        out.clear();
+    }
+    for (a, b) in &stamp_edges {
+        append_int(&mut out, i64::from(*a));
+        out.push(' ');
+        append_int(&mut out, i64::from(*b));
+        out.push('\n');
+        let _ = sf.write_all(out.as_bytes());
+        out.clear();
+    }
+    stamp_edges.len()
 }
