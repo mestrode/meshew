@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{append_defaultfloat, append_g17, append_int, flush_if_big};
+use meshew_io::number_format::{append_defaultfloat, append_g17, append_int, flush_if_big};
 
 fn g17(value: f64) -> String {
     let mut out = String::new();

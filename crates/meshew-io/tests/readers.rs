@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{Mesh, Options, read_fem_file, read_node_file, read_poly_file};
+use meshew_io::fem_reader::read_fem_file;
+use meshew_io::mesh::{Mesh, Options};
+use meshew_io::poly_reader::{read_node_file, read_poly_file};
 use std::fs;
 use std::path::{Path, PathBuf};
 
