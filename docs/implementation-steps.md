@@ -26,7 +26,11 @@ Fixed ladder, one rung = one PR, each gated on the full active corpus byte-ident
 - C1 meshew-capi: staticlib + cdylib owning capi/include (byte-identical tangle_c.h mirror, tangle_femm_c.h) per ADR 0002; unsafe confined to one ffi module. Exit gate: upstream tangle_c_test.c and test_tangle_c.py compile and run unmodified; Windows smoke step 2 (shim compile + C API round-trip on one small fixture); compat-only "Error:" text and open-retry behavior verified (R14/R15); corpus still green. The MXCSR exit gate per ADR 0005 requires permanent tests for Default (0x1f80), FTZ (0x9f80), DAZ (0x1fc0), FTZ|DAZ (0x9fc0), round-down (0x3f80), round-up (0x5f80), round-toward-zero (0x7f80), and round-down|FTZ|DAZ (0xbfc0). Every state shall compare the complete dump for invariance against the guarded Rust Default result and verify exact host MXCSR restoration on every return and error path. Coverage shall include wedge-reader and a reader sticky-flag fixture. Default-state oracle parity remains unchanged, and the active corpus gate remains the arbiter.
 - C2 C++ shim: tangle_mesh.h + tangle_mesh_fem.cpp per ADR 0002. Exit gate: femm-qt sources compile and link unmodified; behavioral round-trip on one small fixture; docs/compat-femm-qt.md build instructions verified.
 
-## Phase D: performance
+## Phase D: architecture improvement
+
+One large refactoring run driven by the skill improve-codebase-architecture: scan the codebase for deepening opportunities, present them as a report, then grill through and implement the picked one. Binding gate on every PR: full active corpus byte-identical plus the quality job; the compat surface (CLI, capi, C++ shim) stays stable.
+
+## Phase E: performance
 
 Fog until byte parity is green end to end. Gate definition (oracle, machine, bands, serial-vs-MT) is deferred; no ticket exists yet.
 
