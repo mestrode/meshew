@@ -344,7 +344,12 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
 
     let mut state = PipelineState::default();
     if let Err(error) = runMeshPipeline(&mut mesh, &opts, &mut state) {
-        reportError(&error);
+        // The pipeline reports the quality-refinement limit reason at the
+        // failure site, in the oracle's console order (before the step's
+        // advisory summary); every other reason prints here.
+        if !error.reported_at_source() {
+            reportError(&error);
+        }
         return error.status();
     }
 
