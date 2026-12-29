@@ -699,7 +699,7 @@ fn apply_segment_lfs(state: &FemState, pts: &mut [Point]) {
 }
 
 /// Emits the FEM segments into `segs`, returning their (first, count) ranges.
-fn emit_fem_segments(state: &FemState, segs: &mut Vec<Segment>) -> Vec<(i32, i32)> {
+fn emit_fem_segments_and_ranges(state: &FemState, segs: &mut Vec<Segment>) -> Vec<(i32, i32)> {
     let mut fem_seg_range = vec![(0_i32, 0_i32); state.fem_segs.len()];
     for (i, segment) in state.fem_segs.iter().enumerate() {
         let seg_lfs = if segment.max_side_length > 0.0 {
@@ -835,7 +835,7 @@ fn build_arc_chord_overrides(state: &FemState) -> Vec<i32> {
 }
 
 /// Discretizes the arcs into `pts`/`segs`, returning their (first, count) ranges.
-fn discretize_arcs(
+fn discretize_arcs_and_ranges(
     state: &FemState,
     pts: &mut Vec<Point>,
     segs: &mut Vec<Segment>,
@@ -1399,12 +1399,13 @@ pub fn read_fem_file(
 
     validate_point_refs(&state, pts)?;
     apply_segment_lfs(&state, pts);
-    let fem_seg_range = emit_fem_segments(&state, segs);
+    let fem_seg_range = emit_fem_segments_and_ranges(&state, segs);
     let mut age_info_map = build_age_info(&state, pts);
     let age_arc_indices = collect_age_arc_indices(&age_info_map);
     tune_age_arcs(&mut state, &mut age_info_map);
     let arc_chord_override = build_arc_chord_overrides(&state);
-    let fem_arc_range = discretize_arcs(&state, pts, segs, &age_arc_indices, &arc_chord_override);
+    let fem_arc_range =
+        discretize_arcs_and_ranges(&state, pts, segs, &age_arc_indices, &arc_chord_override);
     build_age_defs(&state, &age_info_map, &fem_arc_range, pts, segs, age_defs)?;
     pair_periodic_boundaries(&state, &fem_seg_range, &fem_arc_range, segs)?;
     apply_default_region_area(&state, regions, pts);

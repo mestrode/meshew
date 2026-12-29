@@ -76,6 +76,14 @@ _Avoid_: io layer (too vague), file-io module (it is a crate)
 The boundary/conductor label carried by interchange points, segments and PBC defs. On the FEM path it is the FEMM-packed value (conductor in the high 16 bits, boundary marker in the low 16, nodes positive, segments and arcs negated); on .poly/.node paths it is the plain file value. The packed interpretation is accessor-only on the raw-value type; the raw bits cross the future C ABI unchanged.
 _Avoid_: bc flag, boundary flag, attribute
 
+**AGE**:
+The air-gap-element definition (upstream `AGEDef`, "air gap element definitions"): a FEMM boundary property of the periodic/anti-periodic AGE formats on two concentric arc rings around one center. The FEM reader collects the arcs per property, tunes them to one uniform chord count, discretizes them and emits the two ordered node rings with radii and angle span; AGE chord segments must stay uniformly spaced (no-split). Upstream rejects any span that cannot tile a full circle as a ring (`ageRingProblem`).
+_Avoid_: air gap (ambiguous), sliding band
+
+**LFS**:
+The local feature size constraint (upstream `lfs`, -1 = none) carried on interchange points and segments. The FEM reader sets it from point data, per-segment `max_side_length` and the smart-mesh average; the mesher clamps the effective triangle area with it (sqrt(3)/4 * lfs^2).
+_Avoid_: mesh density, element size
+
 **MXCSR guard**:
 The capi ffi boundary that pins the x86-64 Default MXCSR word 0x1f80 at the outermost FFI entry, before any Rust floating-point operation, and restores the exact host word on every return and error path (ADR 0005). Guarded capi results are invariant under the tested nondefault states.
 _Avoid_: FP mode wrapper, MXCSR hack
