@@ -67,7 +67,11 @@ jobs:
         run: |
           set -euo pipefail
           . "$HOME/.cargo/env"
-          python3 -m unittest tests/parity/test_run_parity.py -v
+          python3 -m unittest tests/parity/test_run_parity.py tests/parity/test_check_unordered_containers.py -v
+      - name: Run the unordered-container determinism gate
+        run: |
+          set -euo pipefail
+          python3 tests/parity/check_unordered_containers.py
       - name: Run the complete active parity corpus
         run: |
           set -euo pipefail

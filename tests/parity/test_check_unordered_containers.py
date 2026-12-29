@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 mestrode
+
+"""Standard-library regressions for the unordered-container determinism gate."""
+
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+GATE = pathlib.Path(__file__).resolve().parent / "check_unordered_containers.py"
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def run_gate(root):
+    return subprocess.run(
+        [sys.executable, str(GATE), "--root", str(root)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+PRODUCTION_DIRS = [
+    "crates/meshew/src",
+    "crates/meshew-io/src",
+    "crates/meshew-cli/src",
+    "crates/meshew-capi/src",
+]
+
+
+def write_production(root, body):
+    for relative in PRODUCTION_DIRS:
+        (pathlib.Path(root) / relative).mkdir(parents=True, exist_ok=True)
+    source = pathlib.Path(root) / "crates" / "meshew" / "src"
+    (source / "lib.rs").write_text(body)
+    return source
+
+
+LOOKUP_ONLY = """
+use std::collections::{HashMap, HashSet};
+
+fn f(edges: &HashSet<(i32, i32)>) -> bool {
+    let mut m: HashMap<i32, i32> = HashMap::new();
+    m.insert(1, 2);
+    let mut s: HashSet<i32> = HashSet::new();
+    s.insert(3);
+    s.contains(&3) && m.contains_key(&1) && edges.contains(&(1, 2))
+}
+"""
+
+
+class GateRegressionTests(unittest.TestCase):
+    def assert_finding(self, root, fragment):
+        result = run_gate(root)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(fragment, result.stdout)
+
+    def test_lookup_only_containers_pass(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, LOOKUP_ONLY)
+            result = run_gate(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("clean", result.stdout)
+
+    def test_iterated_hash_map_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, LOOKUP_ONLY + "\nfn g(m: &HashMap<i32, i32>) { for (k, v) in m {} }\n")
+            self.assert_finding(root, "iterating use of unordered container 'm'")
+
+    def test_iter_method_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, LOOKUP_ONLY + "\nfn g(m: &HashMap<i32, i32>) { for k in m.keys() {} }\n")
+            self.assert_finding(root, "iterating use of unordered container 'm'")
+
+    def test_values_and_drain_fail(self):
+        for expression in ["m.values()", "m.drain()", "m.into_iter()", "m.iter()", "m.iter_mut()"]:
+            with self.subTest(expression=expression), tempfile.TemporaryDirectory() as root:
+                write_production(root, LOOKUP_ONLY + f"\nfn g(m: &mut HashMap<i32, i32>) {{ for x in {expression} {{}} }}\n")
+                self.assert_finding(root, "iterating use of unordered container 'm'")
+
+    def test_extend_from_hash_map_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, LOOKUP_ONLY + "\nfn g(m: &HashMap<i32, i32>, out: &mut Vec<i32>) { out.extend(m.values()); }\n")
+            self.assert_finding(root, "iterating use of unordered container 'm'")
+
+    def test_param_and_field_receivers_are_checked(self):
+        body = (
+            LOOKUP_ONLY
+            + "\nstruct S { seen: HashSet<i32> }\n"
+            + "fn g(s: &S) { for v in s.seen.iter() {} }\n"
+        )
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, body)
+            self.assert_finding(root, "iterating use of unordered container 'seen'")
+
+    def test_btree_iteration_passes(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, "\nuse std::collections::BTreeMap;\nfn g(m: &BTreeMap<i32, i32>) { for (k, v) in m {} }\n")
+            result = run_gate(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_wall_clock_and_randomness_sources_fail(self):
+        for fragment, label in [
+            ("std::time::SystemTime::now()", "SystemTime"),
+            ("std::time::Instant::now()", "Instant"),
+            ("let h = std::collections::hash_map::RandomState::new();", "RandomState"),
+            ("std::thread::spawn(|| {});", "thread::spawn"),
+        ]:
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as root:
+                write_production(root, "\nfn g() { let _ = " + fragment + " }\n")
+                self.assert_finding(root, label)
+
+    def test_duration_and_sleep_pass(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_production(
+                root,
+                "\nuse std::thread::sleep;\nuse std::time::Duration;\n"
+                + "fn g() { sleep(Duration::from_millis(1)); }\n",
+            )
+            result = run_gate(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_commented_iteration_passes(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, LOOKUP_ONLY + "\n// for (k, v) in m {}\n")
+            result = run_gate(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_missing_production_directory_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            result = run_gate(root)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("missing production source directory", result.stdout)
+
+    def test_real_production_sources_pass(self):
+        result = run_gate(REPO_ROOT)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

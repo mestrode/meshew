@@ -348,6 +348,63 @@ class RunnerRegressionTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
                 self.assertIn(expected, result.stderr)
 
+    def test_default_repeat_runs_each_case_twice(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(root)
+            manifest = json.loads(harness.manifest.read_text())
+            manifest["default_repeat"] = 2
+            harness.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+            result = harness.run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("case1 rep1:", result.stdout)
+            self.assertIn("case1 rep2:", result.stdout)
+            self.assertIn("ALL ACTIVE CASES MATCH", result.stdout)
+
+    def test_case_repeat_overrides_default_repeat(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(root)
+            manifest = json.loads(harness.manifest.read_text())
+            manifest["default_repeat"] = 2
+            manifest["cases"][0]["repeat"] = 1
+            harness.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+            result = harness.run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("case1 rep1:", result.stdout)
+            self.assertNotIn("case1 rep2:", result.stdout)
+
+    def test_default_repeat_validation_rejects_invalid_values(self):
+        for value in [0, -1, "2", 1.5, True]:
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as root:
+                harness = RunnerHarness(root)
+                manifest = json.loads(harness.manifest.read_text())
+                manifest["default_repeat"] = value
+                harness.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+                result = harness.run()
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("invalid default_repeat", result.stderr)
+
+    def test_relation_repeat_equality_uses_default_repeat(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(root, second_case=True, output_relation=True)
+            manifest = json.loads(harness.manifest.read_text())
+            manifest["default_repeat"] = 2
+            manifest["cases"][1]["repeat"] = 1
+            harness.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+            result = harness.run()
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("must have equal repeat counts", result.stderr)
+
+    def test_metadata_records_default_repeat(self):
+        with tempfile.TemporaryDirectory() as root:
+            harness = RunnerHarness(root)
+            manifest = json.loads(harness.manifest.read_text())
+            manifest["default_repeat"] = 2
+            harness.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+            result = harness.run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            metadata = json.loads((pathlib.Path(root) / "work" / "run-metadata.json").read_text())
+            self.assertEqual(metadata["default_repeat"], 2)
+
     def test_unsafe_work_directories_are_refused(self):
         with tempfile.TemporaryDirectory() as root:
             harness = RunnerHarness(root)
