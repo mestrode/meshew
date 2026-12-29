@@ -4,10 +4,8 @@
 
 //! Geometric predicates transliterated from `tangle.cpp`.
 
-// Stage 0 keeps the C++ local and function names for source-level diffing.
-#![allow(non_snake_case)]
-
-use crate::float256_impl::float256;
+// Stage 0 keeps the C++ structure; identifiers follow Rust conventions (R4).
+use crate::float256_impl::Float256;
 use meshew_io::mesh::Point;
 
 // Match std::max(initializer_list), including its NaN comparison behavior.
@@ -22,74 +20,74 @@ fn max_abs(values: &[f64]) -> f64 {
     maximum
 }
 
-/// Orientation on raw coordinates, with the C++ float256 fallback.
+/// Orientation on raw coordinates, with the C++ Float256 fallback.
 pub fn orient2d_xy(ax: f64, ay: f64, bx: f64, by: f64, cx: f64, cy: f64) -> f64 {
-    let Ax = bx - ax;
-    let Ay = by - ay;
-    let Bx = cx - ax;
-    let By = cy - ay;
-    let det = Ax * By - Bx * Ay;
+    let ab_x = bx - ax;
+    let ab_y = by - ay;
+    let ac_x = cx - ax;
+    let ac_y = cy - ay;
+    let det = ab_x * ac_y - ac_x * ab_y;
 
-    let M = max_abs(&[Ax, Ay, Bx, By]);
-    if det.abs() > 6.662e-16 * M * M {
+    let m = max_abs(&[ab_x, ab_y, ac_x, ac_y]);
+    if det.abs() > 6.662e-16 * m * m {
         return det;
     }
 
-    let fAx = float256::from(bx) - float256::from(ax);
-    let fAy = float256::from(by) - float256::from(ay);
-    let fBx = float256::from(cx) - float256::from(ax);
-    let fBy = float256::from(cy) - float256::from(ay);
-    let fdet = fAx * fBy - fBx * fAy;
+    let f_ab_x = Float256::from(bx) - Float256::from(ax);
+    let f_ab_y = Float256::from(by) - Float256::from(ay);
+    let f_ac_x = Float256::from(cx) - Float256::from(ax);
+    let f_ac_y = Float256::from(cy) - Float256::from(ay);
+    let fdet = f_ab_x * f_ac_y - f_ac_x * f_ab_y;
     fdet.hi
 }
 
-/// Orientation on points, with the C++ float256 fallback.
+/// Orientation on points, with the C++ Float256 fallback.
 pub fn orient2d(a: &Point, b: &Point, c: &Point) -> f64 {
-    let Ax = b.x - a.x;
-    let Ay = b.y - a.y;
-    let Bx = c.x - a.x;
-    let By = c.y - a.y;
-    let det = Ax * By - Bx * Ay;
+    let ax = b.x - a.x;
+    let ay = b.y - a.y;
+    let bx = c.x - a.x;
+    let by = c.y - a.y;
+    let det = ax * by - bx * ay;
 
-    let M = max_abs(&[Ax, Ay, Bx, By]);
-    if det.abs() > 6.662e-16 * M * M {
+    let m = max_abs(&[ax, ay, bx, by]);
+    if det.abs() > 6.662e-16 * m * m {
         return det;
     }
 
-    let fAx = float256::from(b.x) - float256::from(a.x);
-    let fAy = float256::from(b.y) - float256::from(a.y);
-    let fBx = float256::from(c.x) - float256::from(a.x);
-    let fBy = float256::from(c.y) - float256::from(a.y);
-    let fdet = fAx * fBy - fBx * fAy;
+    let f_ax = Float256::from(b.x) - Float256::from(a.x);
+    let f_ay = Float256::from(b.y) - Float256::from(a.y);
+    let f_bx = Float256::from(c.x) - Float256::from(a.x);
+    let f_by = Float256::from(c.y) - Float256::from(a.y);
+    let fdet = f_ax * f_by - f_bx * f_ay;
     fdet.hi
 }
 
-/// Point-in-circumcircle predicate with the C++ float256 fallback.
-pub fn inCircle(a: &Point, b: &Point, c: &Point, d: &Point) -> f64 {
+/// Point-in-circumcircle predicate with the C++ Float256 fallback.
+pub fn in_circle(a: &Point, b: &Point, c: &Point, d: &Point) -> f64 {
     // 3x3 formulation: subtract d to eliminate one row.
-    let Ax = a.x - d.x;
-    let Ay = a.y - d.y;
-    let Bx = b.x - d.x;
-    let By = b.y - d.y;
-    let Cx = c.x - d.x;
-    let Cy = c.y - d.y;
-    let Bs = Bx * Bx + By * By;
-    let Cs = Cx * Cx + Cy * Cy;
+    let ax = a.x - d.x;
+    let ay = a.y - d.y;
+    let bx = b.x - d.x;
+    let by = b.y - d.y;
+    let cx = c.x - d.x;
+    let cy = c.y - d.y;
+    let bs = bx * bx + by * by;
+    let cs = cx * cx + cy * cy;
 
-    let det = Ax * (By * Cs - Cy * Bs) - Ay * (Bx * Cs - Cx * Bs)
-        + (Ax * Ax + Ay * Ay) * (Bx * Cy - Cx * By);
+    let det = ax * (by * cs - cy * bs) - ay * (bx * cs - cx * bs)
+        + (ax * ax + ay * ay) * (bx * cy - cx * by);
 
-    let M = max_abs(&[Ax, Ay, Bx, By, Cx, Cy]);
-    if det.abs() > 1.333e-14 * M * M * M * M {
+    let m = max_abs(&[ax, ay, bx, by, cx, cy]);
+    if det.abs() > 1.333e-14 * m * m * m * m {
         return det;
     }
 
-    let fax = float256::from(a.x) - float256::from(d.x);
-    let fay = float256::from(a.y) - float256::from(d.y);
-    let fbx = float256::from(b.x) - float256::from(d.x);
-    let fby = float256::from(b.y) - float256::from(d.y);
-    let fcx = float256::from(c.x) - float256::from(d.x);
-    let fcy = float256::from(c.y) - float256::from(d.y);
+    let fax = Float256::from(a.x) - Float256::from(d.x);
+    let fay = Float256::from(a.y) - Float256::from(d.y);
+    let fbx = Float256::from(b.x) - Float256::from(d.x);
+    let fby = Float256::from(b.y) - Float256::from(d.y);
+    let fcx = Float256::from(c.x) - Float256::from(d.x);
+    let fcy = Float256::from(c.y) - Float256::from(d.y);
     let fbs = fbx * fbx + fby * fby;
     let fcs = fcx * fcx + fcy * fcy;
     let fdet = fax * (fby * fcs - fcy * fbs) - fay * (fbx * fcs - fcx * fbs)

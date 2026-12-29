@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Quality refinement transliterated from `tangle.cpp`.
-
-#![allow(non_snake_case)]
 #![allow(unused_assignments)]
 // Stage 0 preserves C++ comparisons, nesting, index loops, and literals.
 #![allow(
@@ -15,15 +13,15 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::cpp_sort::cppSortBy;
-use crate::geometry::{PipelineState, triArea};
-use crate::insertion::insertPointLawson;
-use crate::metric::{TriMetricResult, triMetric};
+use crate::cpp_sort::cpp_sort_by;
+use crate::geometry::{PipelineState, tri_area};
+use crate::insertion::insert_point_lawson;
+use crate::metric::{TriMetricResult, tri_metric};
 use crate::predicates::orient2d_xy;
-use meshew_io::geometry::edgeKey;
+use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{
-    Marker, Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cppIntCast,
-    cppMax, cppMin, reportError,
+    Marker, Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cpp_int_cast,
+    cpp_max, cpp_min, report_error,
 };
 
 const NBUCK: i32 = 2048;
@@ -95,37 +93,37 @@ struct Refiner<'a> {
     mesh: &'a mut Mesh,
     opts: &'a Options,
     state: &'a PipelineState,
-    minAng: f64,
-    cosMinAng: f64,
-    globalMaxA: f64,
-    useRegionArea: bool,
-    nInputVerts: i32,
-    maxSteiner: i32,
-    steinerCount: i32,
-    acuteApices: HashSet<i32>,
-    shellApex: Vec<i32>,
-    constrainedEdges: HashSet<(i32, i32)>,
+    min_ang: f64,
+    cos_min_ang: f64,
+    global_max_a: f64,
+    use_region_area: bool,
+    n_input_verts: i32,
+    max_steiner: i32,
+    steiner_count: i32,
+    acute_apices: HashSet<i32>,
+    shell_apex: Vec<i32>,
+    constrained_edges: HashSet<(i32, i32)>,
     levels: Vec<SegLevel>,
-    activeLevels: Vec<i32>,
-    segNext: Vec<i32>,
-    segPrev: Vec<i32>,
-    segLev: Vec<i32>,
-    segCell: Vec<SegCellKey>,
+    active_levels: Vec<i32>,
+    seg_next: Vec<i32>,
+    seg_prev: Vec<i32>,
+    seg_lev: Vec<i32>,
+    seg_cell: Vec<SegCellKey>,
     ibx0: f64,
     iby0: f64,
     ibx1: f64,
     iby1: f64,
     qscale: f64,
-    qXmax: i64,
-    qYmax: i64,
-    vertTri: Vec<i32>,
-    segBounds: Vec<SegBounds>,
-    edgeToSeg: HashMap<(i32, i32), i32>,
-    segSide: Vec<u8>,
-    segAdj: Vec<Vec<i32>>,
+    q_xmax: i64,
+    q_ymax: i64,
+    vert_tri: Vec<i32>,
+    seg_bounds: Vec<SegBounds>,
+    edge_to_seg: HashMap<(i32, i32), i32>,
+    seg_side: Vec<u8>,
+    seg_adj: Vec<Vec<i32>>,
     buckets: Vec<Vec<PQItem>>,
-    nQ: i64,
-    curB: i32,
+    n_q: i64,
+    cur_b: i32,
 }
 
 impl<'a> Refiner<'a> {
@@ -133,57 +131,57 @@ impl<'a> Refiner<'a> {
         mesh: &'a mut Mesh,
         opts: &'a Options,
         state: &'a PipelineState,
-        nInputVerts: i32,
+        n_input_verts: i32,
     ) -> Self {
-        let minAng = if opts.quality { opts.min_angle } else { 0.0 };
-        let cosMinAng = if minAng > 0.0 {
-            (minAng * std::f64::consts::PI / 180.0).cos()
+        let min_ang = if opts.quality { opts.min_angle } else { 0.0 };
+        let cos_min_ang = if min_ang > 0.0 {
+            (min_ang * std::f64::consts::PI / 180.0).cos()
         } else {
             -1.0
         };
-        let globalMaxA = if opts.area_limit { opts.max_area } else { -1.0 };
-        let useRegionArea = opts.area_limit;
-        let mut constrainedEdges = HashSet::new();
+        let global_max_a = if opts.area_limit { opts.max_area } else { -1.0 };
+        let use_region_area = opts.area_limit;
+        let mut constrained_edges = HashSet::new();
         for s in &mesh.segments {
-            constrainedEdges.insert(edgeKey(s.v0, s.v1));
+            constrained_edges.insert(edge_key(s.v0, s.v1));
         }
-        let segCount = mesh.segments.len();
-        let vertexCount = mesh.vertices.len();
+        let seg_count = mesh.segments.len();
+        let vertex_count = mesh.vertices.len();
         Self {
             mesh,
             opts,
             state,
-            minAng,
-            cosMinAng,
-            globalMaxA,
-            useRegionArea,
-            nInputVerts,
-            maxSteiner: 0,
-            steinerCount: 0,
-            acuteApices: HashSet::new(),
-            shellApex: vec![-1; vertexCount],
-            constrainedEdges,
+            min_ang,
+            cos_min_ang,
+            global_max_a,
+            use_region_area,
+            n_input_verts,
+            max_steiner: 0,
+            steiner_count: 0,
+            acute_apices: HashSet::new(),
+            shell_apex: vec![-1; vertex_count],
+            constrained_edges,
             levels: (0..40).map(|_| SegLevel::new()).collect(),
-            activeLevels: vec![],
-            segNext: vec![-1; segCount],
-            segPrev: vec![-1; segCount],
-            segLev: vec![-1; segCount],
-            segCell: vec![SegCellKey::default(); segCount],
+            active_levels: vec![],
+            seg_next: vec![-1; seg_count],
+            seg_prev: vec![-1; seg_count],
+            seg_lev: vec![-1; seg_count],
+            seg_cell: vec![SegCellKey::default(); seg_count],
             ibx0: 1e300,
             iby0: 1e300,
             ibx1: -1e300,
             iby1: -1e300,
             qscale: 1.0,
-            qXmax: 0,
-            qYmax: 0,
-            vertTri: vec![-1; vertexCount],
-            segBounds: vec![SegBounds::default(); segCount],
-            edgeToSeg: HashMap::new(),
-            segSide: vec![0; segCount],
-            segAdj: vec![vec![]; vertexCount],
+            q_xmax: 0,
+            q_ymax: 0,
+            vert_tri: vec![-1; vertex_count],
+            seg_bounds: vec![SegBounds::default(); seg_count],
+            edge_to_seg: HashMap::new(),
+            seg_side: vec![0; seg_count],
+            seg_adj: vec![vec![]; vertex_count],
             buckets: (0..NBUCK).map(|_| vec![]).collect(),
-            nQ: 0,
-            curB: NBUCK,
+            n_q: 0,
+            cur_b: NBUCK,
         }
     }
 
@@ -198,35 +196,35 @@ impl<'a> Refiner<'a> {
         t as i64
     }
 
-    fn rebuildLevels(&mut self) {
-        self.activeLevels.clear();
+    fn rebuild_levels(&mut self) {
+        self.active_levels.clear();
         for k in 0..self.levels.len() {
             if self.levels[k].count > 0 {
-                self.activeLevels.push(k as i32);
+                self.active_levels.push(k as i32);
             }
         }
     }
 
-    fn gridAddSeg(&mut self, si: i32) {
+    fn grid_add_seg(&mut self, si: i32) {
         let si = si as usize;
-        if self.segLev.len() <= si {
-            self.segLev.resize(si + 1, -1);
-            self.segNext.resize(si + 1, -1);
-            self.segPrev.resize(si + 1, -1);
-            self.segCell.resize(si + 1, SegCellKey::default());
+        if self.seg_lev.len() <= si {
+            self.seg_lev.resize(si + 1, -1);
+            self.seg_next.resize(si + 1, -1);
+            self.seg_prev.resize(si + 1, -1);
+            self.seg_cell.resize(si + 1, SegCellKey::default());
         }
         let s = self.mesh.segments[si].clone();
-        self.segLev[si] = -1;
+        self.seg_lev[si] = -1;
         if s.no_split {
             return;
         }
         let sa = self.mesh.vertices[s.v0 as usize].clone();
         let sb = self.mesh.vertices[s.v1 as usize].clone();
-        let D = ((sb.x - sa.x) * (sb.x - sa.x) + (sb.y - sa.y) * (sb.y - sa.y)).sqrt();
-        if !(D > 0.0) {
+        let d = ((sb.x - sa.x) * (sb.x - sa.x) + (sb.y - sa.y) * (sb.y - sa.y)).sqrt();
+        if !(d > 0.0) {
             return;
         }
-        let need = 2.0 * D * self.qscale + 9.0;
+        let need = 2.0 * d * self.qscale + 9.0;
         let mut sft = 4;
         while sft < 39 && ((1i64 << sft) as f64) < need {
             sft += 2;
@@ -236,77 +234,77 @@ impl<'a> Refiner<'a> {
         let ix = mx >> sft;
         let iy = my >> sft;
         {
-            let L = &mut self.levels[sft as usize];
-            if L.sft == 0 {
-                L.sft = sft;
-                L.quarter = (1i64 << sft) / 4;
-                L.nx = (self.qXmax >> sft) + 1;
-                L.ny = (self.qYmax >> sft) + 1;
-                L.dense = L.nx * L.ny <= DENSE_CELL_CAP;
-                if L.dense {
-                    L.head = vec![-1; (L.nx * L.ny) as usize];
+            let l = &mut self.levels[sft as usize];
+            if l.sft == 0 {
+                l.sft = sft;
+                l.quarter = (1i64 << sft) / 4;
+                l.nx = (self.q_xmax >> sft) + 1;
+                l.ny = (self.q_ymax >> sft) + 1;
+                l.dense = l.nx * l.ny <= DENSE_CELL_CAP;
+                if l.dense {
+                    l.head = vec![-1; (l.nx * l.ny) as usize];
                 }
             }
         }
-        let oldHead = {
-            let L = &mut self.levels[sft as usize];
-            let h = headRef(L, ix, iy);
+        let old_head = {
+            let l = &mut self.levels[sft as usize];
+            let h = head_ref(l, ix, iy);
             let old = *h;
             *h = si as i32;
             old
         };
-        self.segNext[si] = oldHead;
-        self.segPrev[si] = -1;
-        if oldHead >= 0 {
-            self.segPrev[oldHead as usize] = si as i32;
+        self.seg_next[si] = old_head;
+        self.seg_prev[si] = -1;
+        if old_head >= 0 {
+            self.seg_prev[old_head as usize] = si as i32;
         }
-        self.segLev[si] = sft;
-        self.segCell[si] = SegCellKey::from_parts(ix, iy);
-        let L = &mut self.levels[sft as usize];
-        L.count += 1;
-        let rebuild = L.count == 1;
+        self.seg_lev[si] = sft;
+        self.seg_cell[si] = SegCellKey::from_parts(ix, iy);
+        let l = &mut self.levels[sft as usize];
+        l.count += 1;
+        let rebuild = l.count == 1;
         if rebuild {
-            self.rebuildLevels();
+            self.rebuild_levels();
         }
     }
 
-    fn gridRemoveSeg(&mut self, si: i32) {
+    fn grid_remove_seg(&mut self, si: i32) {
         let si = si as usize;
-        if si >= self.segLev.len() {
+        if si >= self.seg_lev.len() {
             return;
         }
-        let sft = self.segLev[si];
+        let sft = self.seg_lev[si];
         if sft < 0 {
             return;
         }
-        let nx_ = self.segNext[si];
-        let pv = self.segPrev[si];
+        let nx_ = self.seg_next[si];
+        let pv = self.seg_prev[si];
         if pv >= 0 {
-            self.segNext[pv as usize] = nx_;
+            self.seg_next[pv as usize] = nx_;
         } else {
-            let cell = self.segCell[si];
+            let cell = self.seg_cell[si];
             let ix = cell.ix();
             let iy = cell.iy();
-            let L = &mut self.levels[sft as usize];
-            *headRef(L, ix, iy) = nx_;
+            let l = &mut self.levels[sft as usize];
+            *head_ref(l, ix, iy) = nx_;
         }
         if nx_ >= 0 {
-            self.segPrev[nx_ as usize] = pv;
+            self.seg_prev[nx_ as usize] = pv;
         }
-        self.segNext[si] = -1;
-        self.segPrev[si] = -1;
-        self.segLev[si] = -1;
-        let L = &mut self.levels[sft as usize];
-        L.count -= 1;
-        let rebuild = L.count == 0;
+        self.seg_next[si] = -1;
+        self.seg_prev[si] = -1;
+        self.seg_lev[si] = -1;
+        let l = &mut self.levels[sft as usize];
+        l.count -= 1;
+        let rebuild = l.count == 0;
         if rebuild {
-            self.rebuildLevels();
+            self.rebuild_levels();
         }
     }
 
-    fn noteTris(&mut self, tl: &[i32]) {
-        if self.vertTri.len() < self.mesh.vertices.len() {
-            self.vertTri.resize(self.mesh.vertices.len(), -1);
+    fn note_tris(&mut self, tl: &[i32]) {
+        if self.vert_tri.len() < self.mesh.vertices.len() {
+            self.vert_tri.resize(self.mesh.vertices.len(), -1);
         }
         for &ti in tl {
             if ti < 0 || ti >= self.mesh.triangles.len() as i32 {
@@ -317,20 +315,20 @@ impl<'a> Refiner<'a> {
                 continue;
             }
             for j in 0..3 {
-                self.vertTri[tr.v[j] as usize] = ti;
+                self.vert_tri[tr.v[j] as usize] = ti;
             }
         }
     }
 
-    fn hintNear(&self, si: i32) -> i32 {
+    fn hint_near(&self, si: i32) -> i32 {
         for v in [
             self.mesh.segments[si as usize].v0,
             self.mesh.segments[si as usize].v1,
         ] {
-            if v < 0 || v >= self.vertTri.len() as i32 {
+            if v < 0 || v >= self.vert_tri.len() as i32 {
                 continue;
             }
-            let ti = self.vertTri[v as usize];
+            let ti = self.vert_tri[v as usize];
             if ti >= 0
                 && ti < self.mesh.triangles.len() as i32
                 && self.mesh.triangles[ti as usize].v[0] >= 0
@@ -341,26 +339,26 @@ impl<'a> Refiner<'a> {
         -1
     }
 
-    fn updateSegBounds(&mut self, si: i32) {
+    fn update_seg_bounds(&mut self, si: i32) {
         let si = si as usize;
-        if self.segBounds.len() <= si {
-            self.segBounds.resize(si + 1, SegBounds::default());
+        if self.seg_bounds.len() <= si {
+            self.seg_bounds.resize(si + 1, SegBounds::default());
         }
         let s = self.mesh.segments[si].clone();
         if s.no_split {
-            self.segBounds[si].r2 = -1.0;
+            self.seg_bounds[si].r2 = -1.0;
             return;
         }
         let sa = self.mesh.vertices[s.v0 as usize].clone();
         let sb = self.mesh.vertices[s.v1 as usize].clone();
-        self.segBounds[si].cx = (sa.x + sb.x) * 0.5;
-        self.segBounds[si].cy = (sa.y + sb.y) * 0.5;
-        self.segBounds[si].r2 =
+        self.seg_bounds[si].cx = (sa.x + sb.x) * 0.5;
+        self.seg_bounds[si].cy = (sa.y + sb.y) * 0.5;
+        self.seg_bounds[si].r2 =
             ((sb.x - sa.x) * (sb.x - sa.x) + (sb.y - sa.y) * (sb.y - sa.y)) * 0.25;
     }
 
-    fn splitFraction(&self, si: i32) -> f64 {
-        if self.minAng <= 0.0 {
+    fn split_fraction(&self, si: i32) -> f64 {
+        if self.min_ang <= 0.0 {
             return 0.5;
         }
         let seg = &self.mesh.segments[si as usize];
@@ -368,43 +366,43 @@ impl<'a> Refiner<'a> {
         let sb = &self.mesh.vertices[seg.v1 as usize];
         let sx = sb.x - sa.x;
         let sy = sb.y - sa.y;
-        let L2seg = sx * sx + sy * sy;
-        if L2seg <= 0.0 {
+        let l2seg = sx * sx + sy * sy;
+        if l2seg <= 0.0 {
             return 0.5;
         }
         let mut t = 0.5;
-        let mut bestD = 1e9;
+        let mut best_d = 1e9;
         for side in 0..2 {
             let e = if side != 0 { seg.v1 } else { seg.v0 };
             let far = if side != 0 { seg.v0 } else { seg.v1 };
-            if e >= self.segAdj.len() as i32 {
+            if e >= self.seg_adj.len() as i32 {
                 continue;
             }
-            let Pe = self.mesh.vertices[e as usize].clone();
-            let Pf = self.mesh.vertices[far as usize].clone();
-            let dx = Pf.x - Pe.x;
-            let dy = Pf.y - Pe.y;
-            for &n in &self.segAdj[e as usize] {
+            let pe = self.mesh.vertices[e as usize].clone();
+            let pf = self.mesh.vertices[far as usize].clone();
+            let dx = pf.x - pe.x;
+            let dy = pf.y - pe.y;
+            for &n in &self.seg_adj[e as usize] {
                 if n == far {
                     continue;
                 }
-                let Pn = &self.mesh.vertices[n as usize];
-                let ox = Pn.x - Pe.x;
-                let oy = Pn.y - Pe.y;
+                let pn = &self.mesh.vertices[n as usize];
+                let ox = pn.x - pe.x;
+                let oy = pn.y - pe.y;
                 let r2 = ox * ox + oy * oy;
                 if r2 <= 0.0 {
                     continue;
                 }
                 let dot = dx * ox + dy * oy;
-                let co = dot / (L2seg * r2).sqrt();
-                if co > self.cosMinAng {
+                let co = dot / (l2seg * r2).sqrt();
+                if co > self.cos_min_ang {
                     continue;
                 }
-                if co < 1.0 - 2.0 * self.cosMinAng * self.cosMinAng {
+                if co < 1.0 - 2.0 * self.cos_min_ang * self.cos_min_ang {
                     continue;
                 }
                 {
-                    let mut rho = 0.5 * (L2seg / r2).sqrt();
+                    let mut rho = 0.5 * (l2seg / r2).sqrt();
                     while rho < 0.70710678118654752 {
                         rho *= 2.0;
                     }
@@ -414,22 +412,24 @@ impl<'a> Refiner<'a> {
                     let c2 = 1.0 + rho * rho - 2.0 * rho * co;
                     if c2 > 0.0 {
                         let c = c2.sqrt();
-                        let cosA = (1.0 + c2 - rho * rho) / (2.0 * c);
-                        let cosB = (rho * rho + c2 - 1.0) / (2.0 * rho * c);
-                        if co <= self.cosMinAng && cosA <= self.cosMinAng && cosB <= self.cosMinAng
+                        let cos_a = (1.0 + c2 - rho * rho) / (2.0 * c);
+                        let cos_b = (rho * rho + c2 - 1.0) / (2.0 * rho * c);
+                        if co <= self.cos_min_ang
+                            && cos_a <= self.cos_min_ang
+                            && cos_b <= self.cos_min_ang
                         {
                             continue;
                         }
                     }
                 }
-                let f = (r2 / L2seg).sqrt();
+                let f = (r2 / l2seg).sqrt();
                 for cand in [0.5 * f, f, 2.0 * f] {
                     if cand < 1.0 / 3.0 || cand > 2.0 / 3.0 {
                         continue;
                     }
                     let d = (cand - 0.5).abs();
-                    if d < bestD {
-                        bestD = d;
+                    if d < best_d {
+                        best_d = d;
                         t = if side != 0 { 1.0 - cand } else { cand };
                     }
                 }
@@ -438,51 +438,51 @@ impl<'a> Refiner<'a> {
         t
     }
 
-    fn splitSegmentCore(
+    fn split_segment_core(
         &mut self,
         si: i32,
-        outAffected: &mut Vec<i32>,
-        hintTri: i32,
-        tFrac: f64,
+        out_affected: &mut Vec<i32>,
+        hint_tri: i32,
+        t_frac: f64,
     ) -> i32 {
         let seg = self.mesh.segments[si as usize].clone();
         let sa = self.mesh.vertices[seg.v0 as usize].clone();
         let sb = self.mesh.vertices[seg.v1 as usize].clone();
-        let t = if tFrac > 0.0 && tFrac < 1.0 {
-            tFrac
+        let t = if t_frac > 0.0 && t_frac < 1.0 {
+            t_frac
         } else {
-            self.splitFraction(si)
+            self.split_fraction(si)
         };
         let mx = sa.x + (sb.x - sa.x) * t;
         let my = sa.y + (sb.y - sa.y) * t;
-        let midLfs = seg.lfs;
+        let mid_lfs = seg.lfs;
         let mid = Point {
             x: mx,
             y: my,
             id: self.mesh.vertices.len() as i32,
             marker: seg.marker,
             attribs: vec![],
-            lfs: midLfs,
+            lfs: mid_lfs,
         };
-        let ek = edgeKey(seg.v0, seg.v1);
-        self.constrainedEdges.remove(&ek);
-        self.edgeToSeg.remove(&ek);
-        self.gridRemoveSeg(si);
+        let ek = edge_key(seg.v0, seg.v1);
+        self.constrained_edges.remove(&ek);
+        self.edge_to_seg.remove(&ek);
+        self.grid_remove_seg(si);
 
-        let mut midIdx = insertPointLawson(
+        let mut mid_idx = insert_point_lawson(
             self.mesh,
             &mid,
-            hintTri,
-            &self.constrainedEdges,
-            outAffected,
+            hint_tri,
+            &self.constrained_edges,
+            out_affected,
             None,
             0.0,
             self.state,
         );
-        if midIdx < 0 {
-            let mut edgeTri = -1;
+        if mid_idx < 0 {
+            let mut edge_tri = -1;
             for ti in 0..self.mesh.triangles.len() as i32 {
-                if edgeTri >= 0 {
+                if edge_tri >= 0 {
                     break;
                 }
                 let tr = &self.mesh.triangles[ti as usize];
@@ -493,65 +493,65 @@ impl<'a> Refiner<'a> {
                     let a = tr.v[j];
                     let b = tr.v[(j + 1) % 3];
                     if (a == seg.v0 && b == seg.v1) || (a == seg.v1 && b == seg.v0) {
-                        edgeTri = ti;
+                        edge_tri = ti;
                         break;
                     }
                 }
             }
-            if edgeTri >= 0 && edgeTri != hintTri {
-                midIdx = insertPointLawson(
+            if edge_tri >= 0 && edge_tri != hint_tri {
+                mid_idx = insert_point_lawson(
                     self.mesh,
                     &mid,
-                    edgeTri,
-                    &self.constrainedEdges,
-                    outAffected,
+                    edge_tri,
+                    &self.constrained_edges,
+                    out_affected,
                     None,
                     0.0,
                     self.state,
                 );
             }
         }
-        if midIdx < 0 {
-            self.constrainedEdges.insert(ek);
-            self.edgeToSeg.insert(ek, si);
-            self.gridAddSeg(si);
+        if mid_idx < 0 {
+            self.constrained_edges.insert(ek);
+            self.edge_to_seg.insert(ek, si);
+            self.grid_add_seg(si);
             return -1;
         }
-        self.steinerCount += 1;
-        self.noteTris(outAffected);
-        self.shellApex.resize(self.mesh.vertices.len(), -1);
+        self.steiner_count += 1;
+        self.note_tris(out_affected);
+        self.shell_apex.resize(self.mesh.vertices.len(), -1);
         {
-            let a0 = if seg.v0 < self.nInputVerts {
+            let a0 = if seg.v0 < self.n_input_verts {
                 seg.v0
             } else {
-                self.shellApex[seg.v0 as usize]
+                self.shell_apex[seg.v0 as usize]
             };
-            let a1 = if seg.v1 < self.nInputVerts {
+            let a1 = if seg.v1 < self.n_input_verts {
                 seg.v1
             } else {
-                self.shellApex[seg.v1 as usize]
+                self.shell_apex[seg.v1 as usize]
             };
-            if a0 >= 0 && self.acuteApices.contains(&a0) {
-                self.shellApex[midIdx as usize] = a0;
-            } else if a1 >= 0 && self.acuteApices.contains(&a1) {
-                self.shellApex[midIdx as usize] = a1;
+            if a0 >= 0 && self.acute_apices.contains(&a0) {
+                self.shell_apex[mid_idx as usize] = a0;
+            } else if a1 >= 0 && self.acute_apices.contains(&a1) {
+                self.shell_apex[mid_idx as usize] = a1;
             }
         }
-        self.segAdj.resize(self.mesh.vertices.len(), vec![]);
-        for nb in &mut self.segAdj[seg.v0 as usize] {
+        self.seg_adj.resize(self.mesh.vertices.len(), vec![]);
+        for nb in &mut self.seg_adj[seg.v0 as usize] {
             if *nb == seg.v1 {
-                *nb = midIdx;
+                *nb = mid_idx;
             }
         }
-        for nb in &mut self.segAdj[seg.v1 as usize] {
+        for nb in &mut self.seg_adj[seg.v1 as usize] {
             if *nb == seg.v0 {
-                *nb = midIdx;
+                *nb = mid_idx;
             }
         }
-        self.segAdj[midIdx as usize] = vec![seg.v0, seg.v1];
+        self.seg_adj[mid_idx as usize] = vec![seg.v0, seg.v1];
         let s1 = Segment {
             v0: seg.v0,
-            v1: midIdx,
+            v1: mid_idx,
             marker: seg.marker,
             lfs: seg.lfs,
             pbc_type: seg.pbc_type,
@@ -560,7 +560,7 @@ impl<'a> Refiner<'a> {
             pbc_partner: seg.pbc_partner,
         };
         let s2 = Segment {
-            v0: midIdx,
+            v0: mid_idx,
             v1: seg.v1,
             marker: seg.marker,
             lfs: seg.lfs,
@@ -570,86 +570,90 @@ impl<'a> Refiner<'a> {
             pbc_partner: seg.pbc_partner,
         };
         self.mesh.segments[si as usize] = s1.clone();
-        let newSi = self.mesh.segments.len() as i32;
+        let new_si = self.mesh.segments.len() as i32;
         self.mesh.segments.push(s2.clone());
-        if self.segSide.len() <= newSi as usize {
-            self.segSide.resize(newSi as usize + 1, 0);
+        if self.seg_side.len() <= new_si as usize {
+            self.seg_side.resize(new_si as usize + 1, 0);
         }
-        self.segSide[newSi as usize] = self.segSide[si as usize];
-        self.constrainedEdges.insert(edgeKey(s1.v0, s1.v1));
-        self.constrainedEdges.insert(edgeKey(s2.v0, s2.v1));
-        self.edgeToSeg.insert(edgeKey(s1.v0, s1.v1), si);
-        self.edgeToSeg.insert(edgeKey(s2.v0, s2.v1), newSi);
-        self.gridAddSeg(si);
-        self.gridAddSeg(newSi);
-        self.updateSegBounds(si);
-        self.updateSegBounds(newSi);
-        midIdx
+        self.seg_side[new_si as usize] = self.seg_side[si as usize];
+        self.constrained_edges.insert(edge_key(s1.v0, s1.v1));
+        self.constrained_edges.insert(edge_key(s2.v0, s2.v1));
+        self.edge_to_seg.insert(edge_key(s1.v0, s1.v1), si);
+        self.edge_to_seg.insert(edge_key(s2.v0, s2.v1), new_si);
+        self.grid_add_seg(si);
+        self.grid_add_seg(new_si);
+        self.update_seg_bounds(si);
+        self.update_seg_bounds(new_si);
+        mid_idx
     }
 
-    fn splitSegment(&mut self, si: i32, outAffected: &mut Vec<i32>, hintTri: i32) -> bool {
+    fn split_segment(&mut self, si: i32, out_affected: &mut Vec<i32>, hint_tri: i32) -> bool {
         let seg = self.mesh.segments[si as usize].clone();
-        let tUsed = self.splitFraction(si);
-        let midIdx = self.splitSegmentCore(si, outAffected, hintTri, tUsed);
-        if midIdx < 0 {
+        let t_used = self.split_fraction(si);
+        let mid_idx = self.split_segment_core(si, out_affected, hint_tri, t_used);
+        if mid_idx < 0 {
             return false;
         }
         if seg.pbc_type >= 0 && seg.pbc_partner >= 0 {
-            let partnerSi = seg.pbc_partner;
-            let newSi = self.mesh.segments.len() as i32 - 1;
-            let mut partnerAffected = vec![];
-            let partnerHint = self.hintNear(partnerSi);
-            let partnerMid =
-                self.splitSegmentCore(partnerSi, &mut partnerAffected, partnerHint, 1.0 - tUsed);
-            if partnerMid >= 0 {
-                let pNewSi = self.mesh.segments.len() as i32 - 1;
-                self.mesh.segments[si as usize].pbc_partner = pNewSi;
-                self.mesh.segments[pNewSi as usize].pbc_partner = si;
-                self.mesh.segments[newSi as usize].pbc_partner = partnerSi;
-                self.mesh.segments[partnerSi as usize].pbc_partner = newSi;
-                self.mesh.pbc_twin.insert(midIdx, partnerMid);
-                self.mesh.pbc_twin.insert(partnerMid, midIdx);
-                self.mesh.pbc_node_type.insert(midIdx, seg.pbc_type);
-                self.mesh.pbc_node_type.insert(partnerMid, seg.pbc_type);
-                outAffected.extend(partnerAffected);
+            let partner_si = seg.pbc_partner;
+            let new_si = self.mesh.segments.len() as i32 - 1;
+            let mut partner_affected = vec![];
+            let partner_hint = self.hint_near(partner_si);
+            let partner_mid = self.split_segment_core(
+                partner_si,
+                &mut partner_affected,
+                partner_hint,
+                1.0 - t_used,
+            );
+            if partner_mid >= 0 {
+                let p_new_si = self.mesh.segments.len() as i32 - 1;
+                self.mesh.segments[si as usize].pbc_partner = p_new_si;
+                self.mesh.segments[p_new_si as usize].pbc_partner = si;
+                self.mesh.segments[new_si as usize].pbc_partner = partner_si;
+                self.mesh.segments[partner_si as usize].pbc_partner = new_si;
+                self.mesh.pbc_twin.insert(mid_idx, partner_mid);
+                self.mesh.pbc_twin.insert(partner_mid, mid_idx);
+                self.mesh.pbc_node_type.insert(mid_idx, seg.pbc_type);
+                self.mesh.pbc_node_type.insert(partner_mid, seg.pbc_type);
+                out_affected.extend(partner_affected);
             }
         }
         true
     }
 
-    fn findEncroached(&self, px: f64, py: f64) -> i32 {
+    fn find_encroached(&self, px: f64, py: f64) -> i32 {
         let mut best = -1;
-        let X = self.quant(px, self.ibx0);
-        let Y = self.quant(py, self.iby0);
-        for &sft in &self.activeLevels {
-            let L = &self.levels[sft as usize];
-            let x0 = (if X > L.quarter { X - L.quarter } else { 0 }) >> sft;
-            let mut x1 = (X + L.quarter) >> sft;
-            let y0 = (if Y > L.quarter { Y - L.quarter } else { 0 }) >> sft;
-            let mut y1 = (Y + L.quarter) >> sft;
-            if x1 >= L.nx {
-                x1 = L.nx - 1;
+        let x = self.quant(px, self.ibx0);
+        let y = self.quant(py, self.iby0);
+        for &sft in &self.active_levels {
+            let l = &self.levels[sft as usize];
+            let x0 = (if x > l.quarter { x - l.quarter } else { 0 }) >> sft;
+            let mut x1 = (x + l.quarter) >> sft;
+            let y0 = (if y > l.quarter { y - l.quarter } else { 0 }) >> sft;
+            let mut y1 = (y + l.quarter) >> sft;
+            if x1 >= l.nx {
+                x1 = l.nx - 1;
             }
-            if y1 >= L.ny {
-                y1 = L.ny - 1;
+            if y1 >= l.ny {
+                y1 = l.ny - 1;
             }
             for ix in x0..=x1 {
                 for iy in y0..=y1 {
-                    let mut si = if L.dense {
-                        L.head[(ix * L.ny + iy) as usize]
+                    let mut si = if l.dense {
+                        l.head[(ix * l.ny + iy) as usize]
                     } else {
                         let key = SegCellKey::from_parts(ix, iy);
-                        L.hhead.get(&key).copied().unwrap_or(-1)
+                        l.hhead.get(&key).copied().unwrap_or(-1)
                     };
                     while si >= 0 {
                         if best >= 0 && si > best {
-                            si = self.segNext[si as usize];
+                            si = self.seg_next[si as usize];
                             continue;
                         }
-                        let b = self.segBounds[si as usize];
+                        let b = self.seg_bounds[si as usize];
                         let dd2 = (px - b.cx) * (px - b.cx) + (py - b.cy) * (py - b.cy);
                         if dd2 < b.r2 {
-                            let side = self.segSide[si as usize];
+                            let side = self.seg_side[si as usize];
                             if side == 1 || side == 2 {
                                 let sg = &self.mesh.segments[si as usize];
                                 let o = orient2d_xy(
@@ -661,13 +665,13 @@ impl<'a> Refiner<'a> {
                                     py,
                                 );
                                 if (side == 1 && o < 0.0) || (side == 2 && o > 0.0) {
-                                    si = self.segNext[si as usize];
+                                    si = self.seg_next[si as usize];
                                     continue;
                                 }
                             }
                             best = si;
                         }
-                        si = self.segNext[si as usize];
+                        si = self.seg_next[si as usize];
                     }
                 }
             }
@@ -675,8 +679,8 @@ impl<'a> Refiner<'a> {
         best
     }
 
-    fn walkBlocked(&self, startTri: i32, px: f64, py: f64) -> i32 {
-        let mut ti = startTri;
+    fn walk_blocked(&self, start_tri: i32, px: f64, py: f64) -> i32 {
+        let mut ti = start_tri;
         for _iter in 0..self.mesh.triangles.len() as i32 {
             if ti < 0 || ti >= self.mesh.triangles.len() as i32 {
                 return -2;
@@ -685,7 +689,7 @@ impl<'a> Refiner<'a> {
             if t.v[0] < 0 {
                 return -2;
             }
-            let mut exitEdge = -1;
+            let mut exit_edge = -1;
             for j in 0..3 {
                 let va = t.v[j];
                 let vb = t.v[(j + 1) % 3];
@@ -698,19 +702,23 @@ impl<'a> Refiner<'a> {
                     py,
                 );
                 if o < 0.0 {
-                    exitEdge = j as i32;
+                    exit_edge = j as i32;
                     break;
                 }
             }
-            if exitEdge < 0 {
+            if exit_edge < 0 {
                 return -1;
             }
-            let va = t.v[exitEdge as usize];
-            let vb = t.v[(exitEdge as usize + 1) % 3];
-            if self.constrainedEdges.contains(&edgeKey(va, vb)) {
-                return self.edgeToSeg.get(&edgeKey(va, vb)).copied().unwrap_or(-2);
+            let va = t.v[exit_edge as usize];
+            let vb = t.v[(exit_edge as usize + 1) % 3];
+            if self.constrained_edges.contains(&edge_key(va, vb)) {
+                return self
+                    .edge_to_seg
+                    .get(&edge_key(va, vb))
+                    .copied()
+                    .unwrap_or(-2);
             }
-            ti = t.neighbors[exitEdge as usize];
+            ti = t.neighbors[exit_edge as usize];
             if ti < 0 {
                 return -2;
             }
@@ -718,13 +726,13 @@ impl<'a> Refiner<'a> {
         -2
     }
 
-    fn bucketOf(&self, prio: f64) -> i32 {
+    fn bucket_of(&self, prio: f64) -> i32 {
         let v = -prio;
         if !(v > 0.0) {
             return 0;
         }
-        let L = 0.5 * v.log2();
-        let b = cppIntCast((BUCKETS_PER_OCTAVE * L).floor()) + NBUCK / 2;
+        let l = 0.5 * v.log2();
+        let b = cpp_int_cast((BUCKETS_PER_OCTAVE * l).floor()) + NBUCK / 2;
         if b < 0 {
             0
         } else if b >= NBUCK {
@@ -735,22 +743,22 @@ impl<'a> Refiner<'a> {
     }
 
     fn pqpush(&mut self, item: PQItem) {
-        let b = self.bucketOf(item.0);
+        let b = self.bucket_of(item.0);
         self.buckets[b as usize].push(item);
-        self.nQ += 1;
-        if b < self.curB {
-            self.curB = b;
+        self.n_q += 1;
+        if b < self.cur_b {
+            self.cur_b = b;
         }
     }
 
     fn pqpop(&mut self) -> PQItem {
-        while self.curB < NBUCK && self.buckets[self.curB as usize].is_empty() {
-            self.curB += 1;
+        while self.cur_b < NBUCK && self.buckets[self.cur_b as usize].is_empty() {
+            self.cur_b += 1;
         }
-        let item = self.buckets[self.curB as usize]
+        let item = self.buckets[self.cur_b as usize]
             .pop()
             .expect("nonempty PQ bucket");
-        self.nQ -= 1;
+        self.n_q -= 1;
         item
     }
 
@@ -768,19 +776,19 @@ impl<'a> Refiner<'a> {
             }
         }
 
-        let bbDiag;
+        let bb_diag;
         {
             let mut xmin = 1e30;
             let mut xmax = -1e30;
             let mut ymin = 1e30;
             let mut ymax = -1e30;
             for vi in 0..nv {
-                xmin = cppMin(xmin, self.mesh.vertices[vi as usize].x);
-                xmax = cppMax(xmax, self.mesh.vertices[vi as usize].x);
-                ymin = cppMin(ymin, self.mesh.vertices[vi as usize].y);
-                ymax = cppMax(ymax, self.mesh.vertices[vi as usize].y);
+                xmin = cpp_min(xmin, self.mesh.vertices[vi as usize].x);
+                xmax = cpp_max(xmax, self.mesh.vertices[vi as usize].x);
+                ymin = cpp_min(ymin, self.mesh.vertices[vi as usize].y);
+                ymax = cpp_max(ymax, self.mesh.vertices[vi as usize].y);
             }
-            bbDiag = ((xmax - xmin) * (xmax - xmin) + (ymax - ymin) * (ymax - ymin)).sqrt();
+            bb_diag = ((xmax - xmin) * (xmax - xmin) + (ymax - ymin) * (ymax - ymin)).sqrt();
         }
 
         let mut lfs = vec![1e30; nv as usize];
@@ -792,32 +800,32 @@ impl<'a> Refiner<'a> {
             let p0 = &self.mesh.vertices[t.v[0] as usize];
             let p1 = &self.mesh.vertices[t.v[1] as usize];
             let p2 = &self.mesh.vertices[t.v[2] as usize];
-            let area = triArea(p0, p1, p2);
+            let area = tri_area(p0, p1, p2);
             let e0 = ((p1.x - p2.x) * (p1.x - p2.x) + (p1.y - p2.y) * (p1.y - p2.y)).sqrt();
             let e1 = ((p0.x - p2.x) * (p0.x - p2.x) + (p0.y - p2.y) * (p0.y - p2.y)).sqrt();
             let e2 = ((p0.x - p1.x) * (p0.x - p1.x) + (p0.y - p1.y) * (p0.y - p1.y)).sqrt();
-            let mut R = if area > 0.0 {
+            let mut r = if area > 0.0 {
                 e0 * e1 * e2 / (4.0 * area)
             } else {
                 0.0
             };
-            if R > 0.0 {
-                R = cppMin(R, bbDiag);
+            if r > 0.0 {
+                r = cpp_min(r, bb_diag);
                 for j in 0..3 {
-                    lfs[t.v[j] as usize] = cppMin(lfs[t.v[j] as usize], R);
+                    lfs[t.v[j] as usize] = cpp_min(lfs[t.v[j] as usize], r);
                 }
             }
         }
         for vi in 0..nv as usize {
             if self.mesh.vertices[vi].lfs > 0.0 {
-                lfs[vi] = cppMin(lfs[vi], self.mesh.vertices[vi].lfs);
+                lfs[vi] = cpp_min(lfs[vi], self.mesh.vertices[vi].lfs);
             }
         }
 
-        let mut bgSize = vec![1e30; nv as usize];
+        let mut bg_size = vec![1e30; nv as usize];
         for vi in 0..nv as usize {
-            let mut amax = self.globalMaxA;
-            if self.useRegionArea {
+            let mut amax = self.global_max_a;
+            if self.use_region_area {
                 for &ti in &v2t[vi] {
                     let t = &self.mesh.triangles[ti as usize];
                     if t.v[0] < 0 {
@@ -825,7 +833,7 @@ impl<'a> Refiner<'a> {
                     }
                     if t.region_max_area > 0.0 {
                         amax = if amax > 0.0 {
-                            cppMin(amax, t.region_max_area)
+                            cpp_min(amax, t.region_max_area)
                         } else {
                             t.region_max_area
                         };
@@ -833,9 +841,9 @@ impl<'a> Refiner<'a> {
                 }
             }
             if amax > 0.0 {
-                bgSize[vi] = (4.0 * amax / 3.0f64.sqrt()).sqrt();
+                bg_size[vi] = (4.0 * amax / 3.0f64.sqrt()).sqrt();
             }
-            let mut incR = vec![];
+            let mut inc_r = vec![];
             for &ti in &v2t[vi] {
                 let t = &self.mesh.triangles[ti as usize];
                 if t.v[0] < 0 {
@@ -844,109 +852,110 @@ impl<'a> Refiner<'a> {
                 let p0 = &self.mesh.vertices[t.v[0] as usize];
                 let p1 = &self.mesh.vertices[t.v[1] as usize];
                 let p2 = &self.mesh.vertices[t.v[2] as usize];
-                let a2 = triArea(p0, p1, p2);
+                let a2 = tri_area(p0, p1, p2);
                 let ee0 = ((p1.x - p2.x) * (p1.x - p2.x) + (p1.y - p2.y) * (p1.y - p2.y)).sqrt();
                 let ee1 = ((p0.x - p2.x) * (p0.x - p2.x) + (p0.y - p2.y) * (p0.y - p2.y)).sqrt();
                 let ee2 = ((p0.x - p1.x) * (p0.x - p1.x) + (p0.y - p1.y) * (p0.y - p1.y)).sqrt();
-                let R2 = if a2 > 0.0 {
+                let r2 = if a2 > 0.0 {
                     ee0 * ee1 * ee2 / (4.0 * a2)
                 } else {
                     0.0
                 };
-                if R2 > 0.0 {
-                    incR.push(cppMin(R2, bbDiag));
+                if r2 > 0.0 {
+                    inc_r.push(cpp_min(r2, bb_diag));
                 }
             }
-            if !incR.is_empty() {
-                cppSortBy(&mut incR, |a, b| a < b);
-                let medR = incR[incR.len() / 2];
-                bgSize[vi] = cppMin(bgSize[vi], medR);
+            if !inc_r.is_empty() {
+                cpp_sort_by(&mut inc_r, |a, b| a < b);
+                let med_r = inc_r[inc_r.len() / 2];
+                bg_size[vi] = cpp_min(bg_size[vi], med_r);
             }
         }
 
         let alpha = 3.0f64.sqrt() / 4.0;
-        let piOverAlpha = std::f64::consts::PI / alpha;
-        let cosMinAngle = (self.minAng * std::f64::consts::PI / 180.0).cos();
-        let mut estBackground = 0.0;
-        let mut nCDT = 0;
-        let mut nBadCDT = 0;
-        let mut totalArea = 0.0;
+        let pi_over_alpha = std::f64::consts::PI / alpha;
+        let cos_min_angle = (self.min_ang * std::f64::consts::PI / 180.0).cos();
+        let mut est_background = 0.0;
+        let mut n_cdt = 0;
+        let mut n_bad_cdt = 0;
+        let mut total_area = 0.0;
         for i in 0..nt {
             let t = &self.mesh.triangles[i as usize];
             if t.v[0] < 0 {
                 continue;
             }
-            nCDT += 1;
-            let area = triArea(
+            n_cdt += 1;
+            let area = tri_area(
                 &self.mesh.vertices[t.v[0] as usize],
                 &self.mesh.vertices[t.v[1] as usize],
                 &self.mesh.vertices[t.v[2] as usize],
             );
-            totalArea += area;
-            let H =
-                (bgSize[t.v[0] as usize] + bgSize[t.v[1] as usize] + bgSize[t.v[2] as usize]) / 3.0;
-            let bgEst = area / (alpha * H * H);
+            total_area += area;
+            let h =
+                (bg_size[t.v[0] as usize] + bg_size[t.v[1] as usize] + bg_size[t.v[2] as usize])
+                    / 3.0;
+            let bg_est = area / (alpha * h * h);
             let p0 = &self.mesh.vertices[t.v[0] as usize];
             let p1 = &self.mesh.vertices[t.v[1] as usize];
             let p2 = &self.mesh.vertices[t.v[2] as usize];
             let e0 = ((p1.x - p2.x) * (p1.x - p2.x) + (p1.y - p2.y) * (p1.y - p2.y)).sqrt();
             let e1 = ((p0.x - p2.x) * (p0.x - p2.x) + (p0.y - p2.y) * (p0.y - p2.y)).sqrt();
             let e2 = ((p0.x - p1.x) * (p0.x - p1.x) + (p0.y - p1.y) * (p0.y - p1.y)).sqrt();
-            let cosA0 = (e1 * e1 + e2 * e2 - e0 * e0) / (2.0 * e1 * e2 + 1e-30);
-            let cosA1 = (e0 * e0 + e2 * e2 - e1 * e1) / (2.0 * e0 * e2 + 1e-30);
-            let cosA2 = (e0 * e0 + e1 * e1 - e2 * e2) / (2.0 * e0 * e1 + 1e-30);
-            let cosMax = cppMax(cppMax(cosA0, cosA1), cosA2);
-            let isBad = cosMax > cosMinAngle;
-            if isBad {
-                nBadCDT += 1;
+            let cos_a0 = (e1 * e1 + e2 * e2 - e0 * e0) / (2.0 * e1 * e2 + 1e-30);
+            let cos_a1 = (e0 * e0 + e2 * e2 - e1 * e1) / (2.0 * e0 * e2 + 1e-30);
+            let cos_a2 = (e0 * e0 + e1 * e1 - e2 * e2) / (2.0 * e0 * e1 + 1e-30);
+            let cos_max = cpp_max(cpp_max(cos_a0, cos_a1), cos_a2);
+            let is_bad = cos_max > cos_min_angle;
+            if is_bad {
+                n_bad_cdt += 1;
             }
-            if isBad && bgEst > 6.0 {
-                estBackground += bgEst * 1.7;
+            if is_bad && bg_est > 6.0 {
+                est_background += bg_est * 1.7;
             } else {
-                estBackground += cppMax(bgEst, 6.0);
+                est_background += cpp_max(bg_est, 6.0);
             }
         }
 
-        let mut estSeeds = 0.0;
-        let mut nSeeds = 0;
+        let mut est_seeds = 0.0;
+        let mut n_seeds = 0;
         for vi in 0..nv as usize {
             let h = lfs[vi];
-            let H = bgSize[vi];
-            if h >= 1e29 || h >= H * 0.5 {
+            let bg = bg_size[vi];
+            if h >= 1e29 || h >= bg * 0.5 {
                 continue;
             }
-            nSeeds += 1;
-            let ratio = H / h;
-            let logR = ratio.ln();
-            let mut seedContrib = piOverAlpha * (1.0 + 2.0 * logR) * cppMax(1.0, logR);
-            seedContrib -= piOverAlpha;
-            if seedContrib > 0.0 {
-                estSeeds += seedContrib;
+            n_seeds += 1;
+            let ratio = bg / h;
+            let log_r = ratio.ln();
+            let mut seed_contrib = pi_over_alpha * (1.0 + 2.0 * log_r) * cpp_max(1.0, log_r);
+            seed_contrib -= pi_over_alpha;
+            if seed_contrib > 0.0 {
+                est_seeds += seed_contrib;
             }
         }
 
-        let mut estSegLfs = 0.0;
+        let mut est_seg_lfs = 0.0;
         for s in &self.mesh.segments {
             if s.lfs <= 0.0 {
                 continue;
             }
-            let Ldx = self.mesh.vertices[s.v1 as usize].x - self.mesh.vertices[s.v0 as usize].x;
-            let Ldy = self.mesh.vertices[s.v1 as usize].y - self.mesh.vertices[s.v0 as usize].y;
-            let L = (Ldx * Ldx + Ldy * Ldy).sqrt();
-            estSegLfs += 6.0 * L / (alpha * s.lfs);
+            let ldx = self.mesh.vertices[s.v1 as usize].x - self.mesh.vertices[s.v0 as usize].x;
+            let ldy = self.mesh.vertices[s.v1 as usize].y - self.mesh.vertices[s.v0 as usize].y;
+            let l = (ldx * ldx + ldy * ldy).sqrt();
+            est_seg_lfs += 6.0 * l / (alpha * s.lfs);
         }
 
-        let mut estGaps = 0.0;
+        let mut est_gaps = 0.0;
         {
-            let mut segSet = HashSet::new();
-            let mut segNb = vec![vec![]; nv as usize];
+            let mut seg_set = HashSet::new();
+            let mut seg_nb = vec![vec![]; nv as usize];
             for sg in &self.mesh.segments {
                 if sg.v0 < 0 || sg.v1 < 0 || sg.v0 >= nv || sg.v1 >= nv {
                     continue;
                 }
-                segSet.insert(edgeKey(sg.v0, sg.v1));
-                segNb[sg.v0 as usize].push(sg.v1);
-                segNb[sg.v1 as usize].push(sg.v0);
+                seg_set.insert(edge_key(sg.v0, sg.v1));
+                seg_nb[sg.v0 as usize].push(sg.v1);
+                seg_nb[sg.v1 as usize].push(sg.v0);
             }
             for i in 0..nt {
                 let t = &self.mesh.triangles[i as usize];
@@ -957,99 +966,99 @@ impl<'a> Refiner<'a> {
                     let va = t.v[j];
                     let vb = t.v[(j + 1) % 3];
                     let vp = t.v[(j + 2) % 3];
-                    if segNb[vp as usize].is_empty() || !segSet.contains(&edgeKey(va, vb)) {
+                    if seg_nb[vp as usize].is_empty() || !seg_set.contains(&edge_key(va, vb)) {
                         continue;
                     }
-                    let A = self.mesh.vertices[va as usize].clone();
-                    let B = self.mesh.vertices[vb as usize].clone();
-                    let P = self.mesh.vertices[vp as usize].clone();
-                    let L = ((B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y)).sqrt();
-                    if !(L > 0.0) {
+                    let a = self.mesh.vertices[va as usize].clone();
+                    let b = self.mesh.vertices[vb as usize].clone();
+                    let p = self.mesh.vertices[vp as usize].clone();
+                    let l = ((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).sqrt();
+                    if !(l > 0.0) {
                         continue;
                     }
-                    let sx = [A.x, 0.5 * (A.x + B.x), B.x];
-                    let sy = [A.y, 0.5 * (A.y + B.y), B.y];
-                    let mut dFar = 0.0;
+                    let sx = [a.x, 0.5 * (a.x + b.x), b.x];
+                    let sy = [a.y, 0.5 * (a.y + b.y), b.y];
+                    let mut d_far = 0.0;
                     for k in 0..3 {
-                        let mut dNear = 1e300;
-                        for &q in &segNb[vp as usize] {
-                            dNear = cppMin(
-                                dNear,
-                                distToSeg(sx[k], sy[k], &P, &self.mesh.vertices[q as usize]),
+                        let mut d_near = 1e300;
+                        for &q in &seg_nb[vp as usize] {
+                            d_near = cpp_min(
+                                d_near,
+                                dist_to_seg(sx[k], sy[k], &p, &self.mesh.vertices[q as usize]),
                             );
                         }
-                        dFar = cppMax(dFar, dNear);
+                        d_far = cpp_max(d_far, d_near);
                     }
-                    if dFar > 0.0 && dFar < 0.5 * L {
-                        estGaps += 2.0 * L / dFar;
+                    if d_far > 0.0 && d_far < 0.5 * l {
+                        est_gaps += 2.0 * l / d_far;
                     }
                 }
             }
         }
 
-        let estTotalTris = estBackground + estSeeds + estSegLfs;
-        self.maxSteiner = cppIntCast(cppMin(
+        let est_total_tris = est_background + est_seeds + est_seg_lfs;
+        self.max_steiner = cpp_int_cast(cpp_min(
             2.0e9,
-            cppMax(10000.0, (estTotalTris + estGaps) * 5.0),
+            cpp_max(10000.0, (est_total_tris + est_gaps) * 5.0),
         ));
         if !self.opts.quiet {
             eprintln!(
                 "  CDT: {} tris ({} bad), area={}, seeds: {}",
-                nCDT, nBadCDT, totalArea, nSeeds
+                n_cdt, n_bad_cdt, total_area, n_seeds
             );
-            eprint!("  Est triangles: {}", cppIntCast(estTotalTris));
-            if estGaps > 0.0 {
-                eprint!(" + {} for thin gaps", estGaps as i64);
+            eprint!("  Est triangles: {}", cpp_int_cast(est_total_tris));
+            if est_gaps > 0.0 {
+                eprint!(" + {} for thin gaps", est_gaps as i64);
             }
-            eprintln!(", Steiner limit: {}", self.maxSteiner);
+            eprintln!(", Steiner limit: {}", self.max_steiner);
         }
-        self.steinerCount = 0;
+        self.steiner_count = 0;
 
         {
-            let estCap = cppMin(estTotalTris, self.maxSteiner as f64);
-            if estCap > 0.0 {
-                self.mesh.triangles.reserve((estCap * 1.3) as usize + 64);
-                self.mesh.vertices.reserve((estCap * 0.7) as usize + 64);
+            let est_cap = cpp_min(est_total_tris, self.max_steiner as f64);
+            if est_cap > 0.0 {
+                self.mesh.triangles.reserve((est_cap * 1.3) as usize + 64);
+                self.mesh.vertices.reserve((est_cap * 0.7) as usize + 64);
             }
         }
 
-        self.acuteApices = HashSet::new();
-        self.shellApex = vec![-1; self.mesh.vertices.len()];
+        self.acute_apices = HashSet::new();
+        self.shell_apex = vec![-1; self.mesh.vertices.len()];
         for v in &self.mesh.vertices {
-            self.ibx0 = cppMin(self.ibx0, v.x);
-            self.ibx1 = cppMax(self.ibx1, v.x);
-            self.iby0 = cppMin(self.iby0, v.y);
-            self.iby1 = cppMax(self.iby1, v.y);
+            self.ibx0 = cpp_min(self.ibx0, v.x);
+            self.ibx1 = cpp_max(self.ibx1, v.x);
+            self.iby0 = cpp_min(self.iby0, v.y);
+            self.iby1 = cpp_max(self.iby1, v.y);
         }
-        let qext = cppMax(self.ibx1 - self.ibx0, self.iby1 - self.iby0);
+        let qext = cpp_max(self.ibx1 - self.ibx0, self.iby1 - self.iby0);
         self.qscale = if qext > 0.0 { QMAX / qext } else { 1.0 };
-        self.qXmax = self.quant(self.ibx1, self.ibx0);
-        self.qYmax = self.quant(self.iby1, self.iby0);
-        let initialSegs = self.mesh.segments.len() as i32;
-        for si in 0..initialSegs {
-            self.gridAddSeg(si);
+        self.q_xmax = self.quant(self.ibx1, self.ibx0);
+        self.q_ymax = self.quant(self.iby1, self.iby0);
+        let initial_segs = self.mesh.segments.len() as i32;
+        for si in 0..initial_segs {
+            self.grid_add_seg(si);
         }
 
-        self.vertTri = vec![-1; self.mesh.vertices.len()];
+        self.vert_tri = vec![-1; self.mesh.vertices.len()];
         for ti in 0..self.mesh.triangles.len() as i32 {
             let tr = &self.mesh.triangles[ti as usize];
             if tr.v[0] < 0 {
                 continue;
             }
             for j in 0..3 {
-                self.vertTri[tr.v[j] as usize] = ti;
+                self.vert_tri[tr.v[j] as usize] = ti;
             }
         }
-        let initialSegs = self.mesh.segments.len() as i32;
-        for si in 0..initialSegs {
-            self.updateSegBounds(si);
+        let initial_segs = self.mesh.segments.len() as i32;
+        for si in 0..initial_segs {
+            self.update_seg_bounds(si);
         }
-        self.edgeToSeg = HashMap::new();
+        self.edge_to_seg = HashMap::new();
         for si in 0..self.mesh.segments.len() as i32 {
             let s = &self.mesh.segments[si as usize];
-            self.edgeToSeg.insert(edgeKey(s.v0, s.v1), si);
+            self.edge_to_seg.insert(edge_key(s.v0, s.v1), si);
         }
-        self.segSide = vec![0; self.mesh.segments.len()];
+        self.seg_side = vec![0; self.mesh.segments.len()];
         for ti in 0..self.mesh.triangles.len() {
             let tr = self.mesh.triangles[ti].clone();
             if tr.v[0] < 0 {
@@ -1058,8 +1067,8 @@ impl<'a> Refiner<'a> {
             for j in 0..3 {
                 let a = tr.v[j];
                 let b = tr.v[(j + 1) % 3];
-                if let Some(&si) = self.edgeToSeg.get(&edgeKey(a, b)) {
-                    self.segSide[si as usize] |= if self.mesh.segments[si as usize].v0 == a {
+                if let Some(&si) = self.edge_to_seg.get(&edge_key(a, b)) {
+                    self.seg_side[si as usize] |= if self.mesh.segments[si as usize].v0 == a {
                         1
                     } else {
                         2
@@ -1067,21 +1076,21 @@ impl<'a> Refiner<'a> {
                 }
             }
         }
-        self.segAdj = vec![vec![]; self.mesh.vertices.len()];
+        self.seg_adj = vec![vec![]; self.mesh.vertices.len()];
         for s in &self.mesh.segments {
-            self.segAdj[s.v0 as usize].push(s.v1);
-            self.segAdj[s.v1 as usize].push(s.v0);
+            self.seg_adj[s.v0 as usize].push(s.v1);
+            self.seg_adj[s.v1 as usize].push(s.v0);
         }
 
         {
-            let mut vertSegs: BTreeMap<i32, Vec<i32>> = BTreeMap::new();
+            let mut vert_segs: BTreeMap<i32, Vec<i32>> = BTreeMap::new();
             for si in 0..self.mesh.segments.len() as i32 {
                 let s = &self.mesh.segments[si as usize];
-                vertSegs.entry(s.v0).or_default().push(si);
-                vertSegs.entry(s.v1).or_default().push(si);
+                vert_segs.entry(s.v0).or_default().push(si);
+                vert_segs.entry(s.v1).or_default().push(si);
             }
-            for (&vi, slist) in &vertSegs {
-                if vi >= self.nInputVerts || slist.len() < 2 {
+            for (&vi, slist) in &vert_segs {
+                if vi >= self.n_input_verts || slist.len() < 2 {
                     continue;
                 }
                 for i in 0..slist.len() {
@@ -1109,122 +1118,122 @@ impl<'a> Refiner<'a> {
                         let dot = dix * djx + diy * djy;
                         let cross = dix * djy - diy * djx;
                         if dot > 0.0 && cross.abs() < dot * 1.15 {
-                            self.acuteApices.insert(vi);
+                            self.acute_apices.insert(vi);
                         }
                     }
                 }
             }
         }
 
-        let offconst = if self.minAng > 0.0 {
+        let offconst = if self.min_ang > 0.0 {
             0.475
-                * ((1.0 + (self.minAng * std::f64::consts::PI / 180.0).cos())
-                    / (1.0 - (self.minAng * std::f64::consts::PI / 180.0).cos()))
+                * ((1.0 + (self.min_ang * std::f64::consts::PI / 180.0).cos())
+                    / (1.0 - (self.min_ang * std::f64::consts::PI / 180.0).cos()))
                 .sqrt()
         } else {
             0.0
         };
 
         for i in 0..self.mesh.triangles.len() as i32 {
-            let mr = triMetric(
+            let mr = tri_metric(
                 self.mesh,
                 i,
-                self.minAng,
-                self.globalMaxA,
-                self.useRegionArea,
-                self.cosMinAng,
+                self.min_ang,
+                self.global_max_a,
+                self.use_region_area,
+                self.cos_min_ang,
                 self.state,
             );
             if mr.metric > 0.0 {
                 let generation = self.mesh.triangles[i as usize].generation;
-                self.pqpush((prioKey(&mr), i, generation, 0));
+                self.pqpush((prio_key(&mr), i, generation, 0));
             }
         }
 
         let mut affected: Vec<i32> = vec![];
-        let mut toCheck: Vec<i32> = vec![];
-        let mut segAff: Vec<i32> = vec![];
-        let mut flipBuf: Vec<(i32, i32)> = vec![];
-        let mut dbgEncroach = 0;
-        let mut dbgInsert = 0;
-        let mut dbgSkip = 0;
-        let mut dbgFail = 0;
+        let mut to_check: Vec<i32> = vec![];
+        let mut seg_aff: Vec<i32> = vec![];
+        let mut flip_buf: Vec<(i32, i32)> = vec![];
+        let mut dbg_encroach = 0;
+        let mut dbg_insert = 0;
+        let mut dbg_skip = 0;
+        let mut dbg_fail = 0;
 
-        'refine: while self.nQ > 0 && self.steinerCount < self.maxSteiner {
-            let (_metric, badIdx, r#gen, retry) = self.pqpop();
-            if badIdx >= self.mesh.triangles.len() as i32 {
+        'refine: while self.n_q > 0 && self.steiner_count < self.max_steiner {
+            let (_metric, bad_idx, r#gen, retry) = self.pqpop();
+            if bad_idx >= self.mesh.triangles.len() as i32 {
                 continue;
             }
-            let bt = self.mesh.triangles[badIdx as usize].clone();
+            let bt = self.mesh.triangles[bad_idx as usize].clone();
             if bt.v[0] < 0 {
                 continue;
             }
             if bt.generation != r#gen {
                 continue;
             }
-            let tmr = triMetric(
+            let tmr = tri_metric(
                 self.mesh,
-                badIdx,
-                self.minAng,
-                self.globalMaxA,
-                self.useRegionArea,
-                self.cosMinAng,
+                bad_idx,
+                self.min_ang,
+                self.global_max_a,
+                self.use_region_area,
+                self.cos_min_ang,
                 self.state,
             );
             if tmr.metric <= 0.0 {
                 continue;
             }
-            let angViol = tmr.angViol;
-            let areaViol = tmr.areaViol;
+            let ang_viol = tmr.ang_viol;
+            let area_viol = tmr.area_viol;
             let a = self.mesh.vertices[bt.v[0] as usize].clone();
             let b = self.mesh.vertices[bt.v[1] as usize].clone();
             let c = self.mesh.vertices[bt.v[2] as usize].clone();
 
-            if angViol && !areaViol {
+            if ang_viol && !area_viol {
                 let la2 = tmr.la2;
                 let lb2 = tmr.lb2;
                 let lc2 = tmr.lc2;
-                let mut minV = 0;
+                let mut min_v = 0;
                 if lb2 < la2 && lb2 < lc2 {
-                    minV = 1;
+                    min_v = 1;
                 } else if lc2 < la2 {
-                    minV = 2;
+                    min_v = 2;
                 }
-                let va = bt.v[minV];
-                let vb = bt.v[(minV + 1) % 3];
-                let vc = bt.v[(minV + 2) % 3];
-                if self.constrainedEdges.contains(&edgeKey(va, vb))
-                    && self.constrainedEdges.contains(&edgeKey(va, vc))
+                let va = bt.v[min_v];
+                let vb = bt.v[(min_v + 1) % 3];
+                let vc = bt.v[(min_v + 2) % 3];
+                if self.constrained_edges.contains(&edge_key(va, vb))
+                    && self.constrained_edges.contains(&edge_key(va, vc))
                 {
-                    dbgSkip += 1;
+                    dbg_skip += 1;
                     continue;
                 }
-                if va < self.shellApex.len() as i32 && self.shellApex[va as usize] >= 0 {
-                    if self.constrainedEdges.contains(&edgeKey(va, vb))
-                        || self.constrainedEdges.contains(&edgeKey(va, vc))
+                if va < self.shell_apex.len() as i32 && self.shell_apex[va as usize] >= 0 {
+                    if self.constrained_edges.contains(&edge_key(va, vb))
+                        || self.constrained_edges.contains(&edge_key(va, vc))
                     {
-                        dbgSkip += 1;
+                        dbg_skip += 1;
                         continue;
                     }
                 }
             }
 
             let (mut tcx, mut tcy);
-            if angViol {
+            if ang_viol {
                 let xdo = b.x - a.x;
                 let ydo = b.y - a.y;
                 let xao = c.x - a.x;
                 let yao = c.y - a.y;
-                let D = 2.0 * (xdo * yao - ydo * xao);
-                let Dmag = (xdo * yao).abs() + (ydo * xao).abs();
-                if D.abs() < 1e-12 * Dmag || Dmag == 0.0 {
+                let d = 2.0 * (xdo * yao - ydo * xao);
+                let dmag = (xdo * yao).abs() + (ydo * xao).abs();
+                if d.abs() < 1e-12 * dmag || dmag == 0.0 {
                     tcx = (a.x + b.x + c.x) / 3.0;
                     tcy = (a.y + b.y + c.y) / 3.0;
                 } else {
                     let dodist = tmr.lc2;
                     let aodist = tmr.lb2;
-                    tcx = a.x + (yao * dodist - ydo * aodist) / D;
-                    tcy = a.y + (xdo * aodist - xao * dodist) / D;
+                    tcx = a.x + (yao * dodist - ydo * aodist) / d;
+                    tcy = a.y + (xdo * aodist - xao * dodist) / d;
                 }
                 let dodist = tmr.lc2;
                 let aodist = tmr.lb2;
@@ -1260,91 +1269,91 @@ impl<'a> Refiner<'a> {
                 tcy = (a.y + b.y + c.y) / 3.0;
             }
 
-            let mut encSeg = self.findEncroached(tcx, tcy);
-            if encSeg < 0 {
-                let blk = self.walkBlocked(badIdx, tcx, tcy);
+            let mut enc_seg = self.find_encroached(tcx, tcy);
+            if enc_seg < 0 {
+                let blk = self.walk_blocked(bad_idx, tcx, tcy);
                 if blk == -2 {
-                    dbgFail += 1;
+                    dbg_fail += 1;
                     continue;
                 }
                 if blk >= 0 {
                     if self.mesh.segments[blk as usize].no_split {
-                        dbgSkip += 1;
+                        dbg_skip += 1;
                         continue;
                     }
-                    encSeg = blk;
+                    enc_seg = blk;
                 }
             }
-            if encSeg >= 0
+            if enc_seg >= 0
                 && self.opts.no_steiner
-                && self.mesh.segments[encSeg as usize].marker != Marker::ZERO
+                && self.mesh.segments[enc_seg as usize].marker != Marker::ZERO
             {
                 continue;
             }
-            if encSeg >= 0 {
-                segAff.clear();
-                if self.splitSegment(encSeg, &mut segAff, badIdx) {
-                    dbgEncroach += 1;
-                    let mut badInSeg = false;
-                    for &ti2 in &segAff {
-                        if ti2 == badIdx {
-                            badInSeg = true;
+            if enc_seg >= 0 {
+                seg_aff.clear();
+                if self.split_segment(enc_seg, &mut seg_aff, bad_idx) {
+                    dbg_encroach += 1;
+                    let mut bad_in_seg = false;
+                    for &ti2 in &seg_aff {
+                        if ti2 == bad_idx {
+                            bad_in_seg = true;
                             break;
                         }
                     }
-                    if !badInSeg
+                    if !bad_in_seg
                         && retry + 1 < REQUEUE_CAP
-                        && badIdx < self.mesh.triangles.len() as i32
-                        && self.mesh.triangles[badIdx as usize].v[0] >= 0
+                        && bad_idx < self.mesh.triangles.len() as i32
+                        && self.mesh.triangles[bad_idx as usize].v[0] >= 0
                     {
-                        let mrb = triMetric(
+                        let mrb = tri_metric(
                             self.mesh,
-                            badIdx,
-                            self.minAng,
-                            self.globalMaxA,
-                            self.useRegionArea,
-                            self.cosMinAng,
+                            bad_idx,
+                            self.min_ang,
+                            self.global_max_a,
+                            self.use_region_area,
+                            self.cos_min_ang,
                             self.state,
                         );
                         if mrb.metric > 0.0 {
-                            let generation = self.mesh.triangles[badIdx as usize].generation;
-                            self.pqpush((prioKey(&mrb), badIdx, generation, retry + 1));
+                            let generation = self.mesh.triangles[bad_idx as usize].generation;
+                            self.pqpush((prio_key(&mrb), bad_idx, generation, retry + 1));
                         }
                     }
-                    for &ti2 in &segAff {
+                    for &ti2 in &seg_aff {
                         if ti2 >= 0
                             && ti2 < self.mesh.triangles.len() as i32
                             && self.mesh.triangles[ti2 as usize].v[0] >= 0
                         {
-                            let mr2 = triMetric(
+                            let mr2 = tri_metric(
                                 self.mesh,
                                 ti2,
-                                self.minAng,
-                                self.globalMaxA,
-                                self.useRegionArea,
-                                self.cosMinAng,
+                                self.min_ang,
+                                self.global_max_a,
+                                self.use_region_area,
+                                self.cos_min_ang,
                                 self.state,
                             );
                             if mr2.metric > 0.0 {
                                 let generation = self.mesh.triangles[ti2 as usize].generation;
-                                self.pqpush((prioKey(&mr2), ti2, generation, 0));
+                                self.pqpush((prio_key(&mr2), ti2, generation, 0));
                             }
                             for k in 0..3 {
                                 let nb = self.mesh.triangles[ti2 as usize].neighbors[k];
                                 if nb >= 0 {
-                                    let mr2 = triMetric(
+                                    let mr2 = tri_metric(
                                         self.mesh,
                                         nb,
-                                        self.minAng,
-                                        self.globalMaxA,
-                                        self.useRegionArea,
-                                        self.cosMinAng,
+                                        self.min_ang,
+                                        self.global_max_a,
+                                        self.use_region_area,
+                                        self.cos_min_ang,
                                         self.state,
                                     );
                                     if mr2.metric > 0.0 {
                                         let generation =
                                             self.mesh.triangles[nb as usize].generation;
-                                        self.pqpush((prioKey(&mr2), nb, generation, 0));
+                                        self.pqpush((prio_key(&mr2), nb, generation, 0));
                                     }
                                 }
                             }
@@ -1354,8 +1363,8 @@ impl<'a> Refiner<'a> {
                 continue 'refine;
             }
 
-            let minEdge2 = cppMin(tmr.la2, cppMin(tmr.lb2, tmr.lc2));
-            let guardDist2 = GUARD_FACTOR * GUARD_FACTOR * minEdge2;
+            let min_edge2 = cpp_min(tmr.la2, cpp_min(tmr.lb2, tmr.lc2));
+            let guard_dist2 = GUARD_FACTOR * GUARD_FACTOR * min_edge2;
             let np = Point {
                 x: tcx,
                 y: tcy,
@@ -1365,72 +1374,72 @@ impl<'a> Refiner<'a> {
                 lfs: -1.0,
             };
             affected.clear();
-            let newPt = insertPointLawson(
+            let new_pt = insert_point_lawson(
                 self.mesh,
                 &np,
-                badIdx,
-                &self.constrainedEdges,
+                bad_idx,
+                &self.constrained_edges,
                 &mut affected,
-                Some(&mut flipBuf),
-                guardDist2,
+                Some(&mut flip_buf),
+                guard_dist2,
                 self.state,
             );
-            if newPt < 0 {
-                dbgFail += 1;
+            if new_pt < 0 {
+                dbg_fail += 1;
                 continue;
             }
-            self.noteTris(&affected);
-            self.steinerCount += 1;
-            dbgInsert += 1;
+            self.note_tris(&affected);
+            self.steiner_count += 1;
+            dbg_insert += 1;
 
-            toCheck.clear();
-            toCheck.extend(&affected);
-            cppSortBy(&mut toCheck, |a, b| a < b);
-            toCheck.dedup();
-            for &ti in &toCheck {
+            to_check.clear();
+            to_check.extend(&affected);
+            cpp_sort_by(&mut to_check, |a, b| a < b);
+            to_check.dedup();
+            for &ti in &to_check {
                 if ti < 0 || ti >= self.mesh.triangles.len() as i32 {
                     continue;
                 }
-                let mr = triMetric(
+                let mr = tri_metric(
                     self.mesh,
                     ti,
-                    self.minAng,
-                    self.globalMaxA,
-                    self.useRegionArea,
-                    self.cosMinAng,
+                    self.min_ang,
+                    self.global_max_a,
+                    self.use_region_area,
+                    self.cos_min_ang,
                     self.state,
                 );
                 if mr.metric > 0.0 {
                     let generation = self.mesh.triangles[ti as usize].generation;
-                    self.pqpush((prioKey(&mr), ti, generation, 0));
+                    self.pqpush((prio_key(&mr), ti, generation, 0));
                 }
             }
         }
 
-        let mut stoppedShort: Option<TangleError> = None;
-        if self.steinerCount >= self.maxSteiner && self.nQ > 0 {
+        let mut stopped_short: Option<TangleError> = None;
+        if self.steiner_count >= self.max_steiner && self.n_q > 0 {
             let mut left = 0i64;
             for i in 0..self.mesh.triangles.len() as i32 {
                 if self.mesh.triangles[i as usize].v[0] < 0 {
                     continue;
                 }
-                let m = triMetric(
+                let m = tri_metric(
                     self.mesh,
                     i,
-                    self.minAng,
-                    self.globalMaxA,
-                    self.useRegionArea,
-                    self.cosMinAng,
+                    self.min_ang,
+                    self.global_max_a,
+                    self.use_region_area,
+                    self.cos_min_ang,
                     self.state,
                 );
-                if m.angViol || m.areaViol {
+                if m.ang_viol || m.area_viol {
                     left += 1;
                 }
             }
             if left > 0 {
                 let error = TangleError::Mesh(format!(
                     "{QUALITY_LIMIT_REASON_PREFIX} {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
-                    self.maxSteiner, left
+                    self.max_steiner, left
                 ));
                 // The C++ original prints this reason inside the refinement
                 // step, before the advisory summary below (refineQuality in
@@ -1438,17 +1447,17 @@ impl<'a> Refiner<'a> {
                 // the console order matches the oracle; the CLI boundary
                 // recognizes the pre-reported reason
                 // (TangleError::reported_at_source) and does not print it twice.
-                reportError(&error);
-                stoppedShort = Some(error);
+                report_error(&error);
+                stopped_short = Some(error);
             }
         }
         if !self.opts.quiet {
             eprintln!(
                 "Quality refinement: {} Steiner points, {} segment splits, {} skipped, {} failed insertions",
-                dbgInsert, dbgEncroach, dbgSkip, dbgFail
+                dbg_insert, dbg_encroach, dbg_skip, dbg_fail
             );
         }
-        match stoppedShort {
+        match stopped_short {
             Some(error) => Err(error),
             None => Ok(()),
         }
@@ -1456,27 +1465,27 @@ impl<'a> Refiner<'a> {
 }
 
 #[doc(hidden)]
-pub fn refineQuality(
+pub fn refine_quality(
     mesh: &mut Mesh,
     opts: &Options,
-    nInputVerts: i32,
+    n_input_verts: i32,
     state: &PipelineState,
 ) -> Result<(), TangleError> {
     if !opts.quality && !opts.area_limit {
         return Ok(());
     }
-    Refiner::new(mesh, opts, state, nInputVerts).run()
+    Refiner::new(mesh, opts, state, n_input_verts).run()
 }
 
-fn headRef(L: &mut SegLevel, ix: i64, iy: i64) -> &mut i32 {
-    if L.dense {
-        return &mut L.head[(ix * L.ny + iy) as usize];
+fn head_ref(l: &mut SegLevel, ix: i64, iy: i64) -> &mut i32 {
+    if l.dense {
+        return &mut l.head[(ix * l.ny + iy) as usize];
     }
     let key = SegCellKey::from_parts(ix, iy);
-    L.hhead.entry(key).or_insert(-1)
+    l.hhead.entry(key).or_insert(-1)
 }
 
-fn distToSeg(px: f64, py: f64, a: &Point, b: &Point) -> f64 {
+fn dist_to_seg(px: f64, py: f64, a: &Point, b: &Point) -> f64 {
     let dx = b.x - a.x;
     let dy = b.y - a.y;
     let l2 = dx * dx + dy * dy;
@@ -1485,13 +1494,13 @@ fn distToSeg(px: f64, py: f64, a: &Point, b: &Point) -> f64 {
     } else {
         0.0
     };
-    t = cppMax(0.0, cppMin(1.0, t));
+    t = cpp_max(0.0, cpp_min(1.0, t));
     let ex = px - (a.x + t * dx);
     let ey = py - (a.y + t * dy);
     (ex * ex + ey * ey).sqrt()
 }
 
-fn prioKey(mr: &TriMetricResult) -> f64 {
-    let minEdge2 = cppMin(mr.la2, cppMin(mr.lb2, mr.lc2));
-    -minEdge2
+fn prio_key(mr: &TriMetricResult) -> f64 {
+    let min_edge2 = cpp_min(mr.la2, cpp_min(mr.lb2, mr.lc2));
+    -min_edge2
 }

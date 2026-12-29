@@ -3,7 +3,7 @@
 
 //! Reader-seam characterization pins (issue #32), kept in the meshew crate
 //! per ADR 0007: the readers are interchange surface (meshew-io, re-exported
-//! by meshew), not CLI surface. The tangleMain-driven oracle pins, the
+//! by meshew), not CLI surface. The tangle_main-driven oracle pins, the
 //! writer pins, and the option-parser pin live in
 //! crates/meshew-cli/tests/seam_pin.rs with the shared test support
 //! (seam_common) and the output manifests, because they drive the CLI
@@ -15,7 +15,7 @@
 
 use std::path::PathBuf;
 
-use meshew::{Mesh, Options, readFemFile, readNodeFile, readPolyFile};
+use meshew::{Mesh, Options, read_fem_file, read_node_file, read_poly_file};
 
 /// Repository root, derived from the crate manifest directory.
 fn repo_root() -> PathBuf {
@@ -32,7 +32,7 @@ fn seam_pin_read_poly_file() {
     let fixture = repo_root().join("vendor/tangle/myExample.poly");
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    readPolyFile(
+    read_poly_file(
         fixture.to_string_lossy().as_ref(),
         &mut mesh,
         &mut n_attribs,
@@ -53,7 +53,7 @@ fn seam_pin_read_node_file() {
     let mut points = Vec::new();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    readNodeFile(
+    read_node_file(
         fixture.to_string_lossy().as_ref(),
         &mut points,
         &mut n_attribs,
@@ -86,8 +86,8 @@ fn seam_pin_read_node_file() {
 fn seam_pin_read_fem_file() {
     let fixture = repo_root().join("tests/parity/fixtures/femm-qt/testing/age_sector.fem");
     let mut mesh = Mesh::default();
-    // parseOptions moved to meshew-cli with the CLI surface (ADR 0007);
-    // parseOptions("") is Options::default() (pinned in meshew-cli's
+    // parse_options moved to meshew-cli with the CLI surface (ADR 0007);
+    // parse_options("") is Options::default() (pinned in meshew-cli's
     // unit_a5.rs), so the default keeps this reader pin in the lib crate.
     let mut opts = Options::default();
     let Mesh {
@@ -98,7 +98,7 @@ fn seam_pin_read_fem_file() {
         age_defs,
         ..
     } = &mut mesh;
-    readFemFile(
+    read_fem_file(
         fixture.to_string_lossy().as_ref(),
         vertices,
         segments,

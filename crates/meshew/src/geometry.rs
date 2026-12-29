@@ -2,12 +2,10 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Geometry primitives transliterated from `tangle.cpp`.
-
-#![allow(non_snake_case)]
 #![allow(unused_assignments)]
 
 use crate::predicates::{orient2d, orient2d_xy};
-use meshew_io::mesh::{Mesh, Point, cppMin};
+use meshew_io::mesh::{Mesh, Point, cpp_min};
 
 pub(crate) const EPS_SCALE: f64 = 1e-10;
 pub(crate) const CLOSE_ENOUGH: f64 = 1e-6;
@@ -25,11 +23,11 @@ impl Default for PipelineState {
     }
 }
 
-pub(crate) fn triArea(a: &Point, b: &Point, c: &Point) -> f64 {
+pub(crate) fn tri_area(a: &Point, b: &Point, c: &Point) -> f64 {
     0.5 * orient2d(a, b, c).abs()
 }
 
-fn cppClamp(value: f64, low: f64, high: f64) -> f64 {
+fn cpp_clamp(value: f64, low: f64, high: f64) -> f64 {
     if value < low {
         low
     } else if high < value {
@@ -39,24 +37,25 @@ fn cppClamp(value: f64, low: f64, high: f64) -> f64 {
     }
 }
 
-pub(crate) fn minAngle(a: &Point, b: &Point, c: &Point, state: &PipelineState) -> f64 {
+pub(crate) fn min_angle(a: &Point, b: &Point, c: &Point, state: &PipelineState) -> f64 {
     let la = ((b.x - c.x) * (b.x - c.x) + (b.y - c.y) * (b.y - c.y)).sqrt();
     let lb = ((a.x - c.x) * (a.x - c.x) + (a.y - c.y) * (a.y - c.y)).sqrt();
     let lc = ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).sqrt();
     if la < state.eps || lb < state.eps || lc < state.eps {
         return 0.0;
     }
-    let cosA = cppClamp((lb * lb + lc * lc - la * la) / (2.0 * lb * lc), -1.0, 1.0);
-    let cosB = cppClamp((la * la + lc * lc - lb * lb) / (2.0 * la * lc), -1.0, 1.0);
-    let cosC = cppClamp((la * la + lb * lb - lc * lc) / (2.0 * la * lb), -1.0, 1.0);
-    cppMin(cppMin(cosA.acos(), cosB.acos()), cosC.acos()) * 180.0 / std::f64::consts::PI
+    let cos_a = cpp_clamp((lb * lb + lc * lc - la * la) / (2.0 * lb * lc), -1.0, 1.0);
+    let cos_b = cpp_clamp((la * la + lc * lc - lb * lb) / (2.0 * la * lc), -1.0, 1.0);
+    let cos_c = cpp_clamp((la * la + lb * lb - lc * lc) / (2.0 * la * lb), -1.0, 1.0);
+    cpp_min(cpp_min(cos_a.acos(), cos_b.acos()), cos_c.acos()) * 180.0 / std::f64::consts::PI
 }
 
-/// Free-function form of the upstream `Mesh::locateTriangle` (ADR 0007): the
+/// Free-function form of the upstream `Mesh::locateTriangle` (`locate_triangle`
+/// here, ADR 0007): the
 /// body needs the exact predicates, which stay in the meshing core, and
 /// inherent impls must live in the type's crate.
 #[doc(hidden)]
-pub fn locateTriangle(mesh: &Mesh, px: f64, py: f64, hint: i32, state: &PipelineState) -> i32 {
+pub fn locate_triangle(mesh: &Mesh, px: f64, py: f64, hint: i32, state: &PipelineState) -> i32 {
     if mesh.triangles.is_empty() {
         return -1;
     }
@@ -137,8 +136,8 @@ mod tests {
         let a = point(0.0, 0.0);
         let b = point(2.0, 0.0);
         let c = point(0.0, 2.0);
-        assert_eq!(triArea(&a, &b, &c).to_bits(), 2.0f64.to_bits());
-        assert!((minAngle(&a, &b, &c, &PipelineState::default()) - 45.0).abs() < 1e-12);
+        assert_eq!(tri_area(&a, &b, &c).to_bits(), 2.0f64.to_bits());
+        assert!((min_angle(&a, &b, &c, &PipelineState::default()) - 45.0).abs() < 1e-12);
     }
 
     #[test]
@@ -162,9 +161,9 @@ mod tests {
             ],
             ..Mesh::default()
         };
-        mesh.rebuildAdjacency();
+        mesh.rebuild_adjacency();
         let state = PipelineState::default();
-        assert_eq!(locateTriangle(&mesh, 0.25, 0.75, 0, &state), 1);
-        assert_eq!(locateTriangle(&mesh, 2.0, 2.0, 0, &state), -1);
+        assert_eq!(locate_triangle(&mesh, 0.25, 0.75, 0, &state), 1);
+        assert_eq!(locate_triangle(&mesh, 2.0, 2.0, 0, &state), -1);
     }
 }

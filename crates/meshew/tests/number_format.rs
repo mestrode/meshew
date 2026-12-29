@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{appendDefaultfloat, appendG17, appendInt, flushIfBig};
+use meshew::{append_defaultfloat, append_g17, append_int, flush_if_big};
 
 fn g17(value: f64) -> String {
     let mut out = String::new();
-    appendG17(&mut out, value);
+    append_g17(&mut out, value);
     out
 }
 
 fn defaultfloat(value: f64, precision: usize) -> String {
     let mut out = String::new();
-    appendDefaultfloat(&mut out, value, precision);
+    append_defaultfloat(&mut out, value, precision);
     out
 }
 
@@ -25,7 +25,7 @@ fn append_int_matches_the_cpp_integer_boundaries() {
     ];
     for (value, expected) in cases {
         let mut out = String::new();
-        appendInt(&mut out, value);
+        append_int(&mut out, value);
         assert_eq!(out, expected);
     }
 }
@@ -97,12 +97,12 @@ fn defaultfloat_matches_live_cpp_ostream_reference_cases() {
 fn flush_if_big_uses_the_cpp_one_mib_threshold() {
     let mut writer = Vec::new();
     let mut out = "x".repeat((1 << 20) - 1);
-    flushIfBig(&mut writer, &mut out).unwrap();
+    flush_if_big(&mut writer, &mut out).unwrap();
     assert!(writer.is_empty());
     assert_eq!(out.len(), (1 << 20) - 1);
 
     out.push('x');
-    flushIfBig(&mut writer, &mut out).unwrap();
+    flush_if_big(&mut writer, &mut out).unwrap();
     assert_eq!(writer.len(), 1 << 20);
     assert!(out.is_empty());
 }

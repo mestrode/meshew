@@ -10,8 +10,8 @@ use std::sync::OnceLock;
 
 use a3_common::repo_root;
 use meshew::{
-    AGEDef, Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle, writeEdgeFile,
-    writeEleFile, writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
+    AGEDef, Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle, write_edge_file,
+    write_ele_file, write_neigh_file, write_node_file, write_pbc_file, write_poly_file,
 };
 
 fn oracle_binary() -> &'static Path {
@@ -111,16 +111,16 @@ fn make_mesh() -> Mesh {
         age_defs: vec![AGEDef {
             name: "tied-ring".to_string(),
             format: 1,
-            innerAngle: 0.0,
-            outerAngle: 0.0,
+            inner_angle: 0.0,
+            outer_angle: 0.0,
             ri: 10.0,
             ro: 11.0,
-            totalArcLength: 90.0,
+            total_arc_length: 90.0,
             cx: 0.0,
             cy: 0.0,
             n: 2,
-            innerNodes: vec![0, 1],
-            outerNodes: vec![2, 3],
+            inner_nodes: vec![0, 1],
+            outer_nodes: vec![2, 3],
         }],
         ..Mesh::default()
     }
@@ -197,12 +197,12 @@ fn writers_and_tied_age_rings_match_live_cpp_byte_for_byte() {
             };
             let base = actual_dir.join("mesh");
             let base = base.to_string_lossy();
-            writeNodeFile(&format!("{base}.node"), &mesh.vertices, 2, true, &options);
-            writeEleFile(&format!("{base}.ele"), &mesh, true, &options);
-            writeEdgeFile(&format!("{base}.edge"), &mesh, &options);
-            writeNeighFile(&format!("{base}.neigh"), &mesh, &options);
-            writePolyFile(&format!("{base}.poly"), &mesh, &options);
-            writePbcFile(&format!("{base}.pbc"), &mesh, &options);
+            write_node_file(&format!("{base}.node"), &mesh.vertices, 2, true, &options);
+            write_ele_file(&format!("{base}.ele"), &mesh, true, &options);
+            write_edge_file(&format!("{base}.edge"), &mesh, &options);
+            write_neigh_file(&format!("{base}.neigh"), &mesh, &options);
+            write_poly_file(&format!("{base}.poly"), &mesh, &options);
+            write_pbc_file(&format!("{base}.pbc"), &mesh, &options);
 
             for extension in ["node", "ele", "edge", "neigh", "poly", "pbc"] {
                 let name = format!("mesh.{extension}");

@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// Counter that makes scratch directory names unique within one process.
 static NEXT_SCRATCH_DIR: AtomicU64 = AtomicU64::new(0);
 
-/// A unique temporary directory that removes itself on drop, including on
+/// a unique temporary directory that removes itself on drop, including on
 /// panic, so tests cannot leave scratch files behind.
 pub struct ScratchDir(PathBuf);
 
@@ -113,7 +113,7 @@ pub struct CapturedOutput {
 }
 
 /// Builds argv for the in-process CLI seam: argv[0] plus the given
-/// arguments, exactly like platformMain's process args. tangleMain skips
+/// arguments, exactly like platform_main's process args. tangle_main skips
 /// argv[0].
 pub fn seam_argv(items: &[&str]) -> Vec<String> {
     std::iter::once("meshew")
@@ -136,7 +136,7 @@ pub struct ManifestOutput {
     pub sha256: String,
 }
 
-/// A parsed seam-pin output manifest (issue #32): expected status, exact
+/// a parsed seam-pin output manifest (issue #32): expected status, exact
 /// arguments, fixture source, and the complete sorted output file list
 /// with size and SHA-256 per file. Refusal cases carry no outputs.
 pub struct OutputManifest {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{Marker, Point, inCircle, orient2d, orient2d_xy};
+use meshew::{Marker, Point, in_circle, orient2d, orient2d_xy};
 
 fn point(x: f64, y: f64) -> Point {
     Point {
@@ -40,8 +40,8 @@ fn orient2d_matches_simple_sign_and_exact_zero_cases() {
 
 #[test]
 fn mixed_scale_orient2d_recreates_the_float128_failure_case() {
-    // Real determinant: (X+s)(X+d) - (X+d+s)X = s*d = 2^-52.
-    // The double filter sees zero; a 117-bit fallback loses s next to X.
+    // Real determinant: (x+s)(x+d) - (x+d+s)x = s*d = 2^-52.
+    // The double filter sees zero; a 117-bit fallback loses s next to x.
     let s = pow2(-60);
     let x = pow2(60);
     let d = pow2(8);
@@ -63,9 +63,9 @@ fn incircle_matches_inside_and_exact_cocircular_cases() {
     let b = point(1.0, 0.0);
     let c = point(0.0, 1.0);
 
-    assert!(inCircle(&a, &b, &c, &point(0.1, 0.1)) > 0.0);
+    assert!(in_circle(&a, &b, &c, &point(0.1, 0.1)) > 0.0);
     assert_eq!(
-        inCircle(&a, &b, &c, &point(1.0, 1.0)).to_bits(),
+        in_circle(&a, &b, &c, &point(1.0, 1.0)).to_bits(),
         0.0_f64.to_bits()
     );
 }

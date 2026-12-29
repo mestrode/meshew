@@ -15,9 +15,11 @@ Rules applied:
 - Constants: verified already SCREAMING_SNAKE_CASE (`non_upper_case_globals`
   is clean on main); no constant renames.
 - Free names beyond the mechanical conversion (ADR 0009): `iPrefix` ->
-  `starts_with_ignore_ascii_case`, `buildV2T` -> `build_v2t`, and the one
+  `starts_with_ignore_ascii_case`, `buildV2T` -> `build_v2t`, the
   collision-avoiding local `H` -> `bg` in the refine.rs seed loop (an `h`
-  already exists in the same scope).
+  already exists in the same scope), and the `orient2d_xy` edge-vector
+  locals `Ax`/`Ay`/`Bx`/`By` -> `ab_x`/`ab_y`/`ac_x`/`ac_y` (the
+  mechanical names are the parameters, which the body reads again).
 - All user-visible strings (usage text, "Error:" reason texts, warnings,
   summaries) are byte-identical; only identifiers change.
 
@@ -677,6 +679,27 @@ Rules applied:
 | `inCircle` | `in_circle` | pub |
 
 **Local variables and parameters**
+
+The edge-vector locals of the three predicates rename per function, because
+the mechanical suggestion collides in one of them (ADR 0009, collision rule):
+
+- `orient2d_xy` (free names): the mechanical `ax`/`ay`/`bx`/`by` are the
+  parameter names, which the body reads again after the locals bind, so the
+  locals take the edge-vector names instead:
+
+| Old | New | Visibility |
+| --- | --- | --- |
+| `Ax` | `ab_x` | private |
+| `Ay` | `ab_y` | private |
+| `Bx` | `ac_x` | private |
+| `By` | `ac_y` | private |
+| `fAx` | `f_ab_x` | private |
+| `fAy` | `f_ab_y` | private |
+| `fBx` | `f_ac_x` | private |
+| `fBy` | `f_ac_y` | private |
+
+- `orient2d` and `inCircle` (mechanical, no collision; the parameters are
+  the points `a`/`b`/`c`/`d`):
 
 | Old | New | Visibility |
 | --- | --- | --- |

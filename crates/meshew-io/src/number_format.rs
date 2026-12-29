@@ -4,17 +4,14 @@
 
 //! Number formatting transliterated from `tangle.cpp`.
 //!
-//! The two C++ formatter families are intentionally separate. appendG17 uses
-//! shortest round-trip formatting like std::to_chars; appendDefaultfloat
+//! The two C++ formatter families are intentionally separate. append_g17 uses
+//! shortest round-trip formatting like std::to_chars; append_defaultfloat
 //! reproduces ostream defaultfloat with an explicit significant-digit precision.
-
-#![allow(non_snake_case)]
-
 use std::cmp::Ordering;
 use std::io::{self, Write};
 
 /// Appends an integer with the hand-rolled C++ digit loop.
-pub fn appendInt(s: &mut String, v: i64) {
+pub fn append_int(s: &mut String, v: i64) {
     let mut tmp = [0_u8; 24];
     let mut p = tmp.len();
     let mut u = if v < 0 {
@@ -37,7 +34,7 @@ pub fn appendInt(s: &mut String, v: i64) {
     s.extend(tmp[p..].iter().map(|&byte| char::from(byte)));
 }
 
-fn appendSpecial(s: &mut String, value: f64) -> bool {
+fn append_special(s: &mut String, value: f64) -> bool {
     let sign = if value.is_sign_negative() { "-" } else { "" };
     if value.is_nan() {
         s.push_str(sign);
@@ -52,7 +49,7 @@ fn appendSpecial(s: &mut String, value: f64) -> bool {
     }
 }
 
-fn scientificParts(text: &str) -> (String, i32) {
+fn scientific_parts(text: &str) -> (String, i32) {
     let (mantissa, exponent) = text
         .split_once('e')
         .expect("Rust scientific formatting contains e");
@@ -63,7 +60,7 @@ fn scientificParts(text: &str) -> (String, i32) {
     (digits, exponent)
 }
 
-fn fixedFromParts(digits: &str, exponent: i32) -> String {
+fn fixed_from_parts(digits: &str, exponent: i32) -> String {
     let point = exponent + 1;
     if point <= 0 {
         let mut out = String::from("0.");
@@ -83,7 +80,7 @@ fn fixedFromParts(digits: &str, exponent: i32) -> String {
     }
 }
 
-fn scientificFromParts(digits: &str, exponent: i32) -> String {
+fn scientific_from_parts(digits: &str, exponent: i32) -> String {
     let mut out = String::new();
     out.push(digits.as_bytes()[0] as char);
     if digits.len() > 1 {
@@ -106,7 +103,7 @@ struct BigUint {
 }
 
 impl BigUint {
-    fn fromU64(value: u64) -> Self {
+    fn from_u64(value: u64) -> Self {
         let mut limbs = vec![value as u32];
         if value >> 32 != 0 {
             limbs.push((value >> 32) as u32);
@@ -116,16 +113,16 @@ impl BigUint {
         result
     }
 
-    fn fromDecimal(digits: &str) -> Self {
-        let mut result = Self::fromU64(0);
+    fn from_decimal(digits: &str) -> Self {
+        let mut result = Self::from_u64(0);
         for digit in digits.bytes() {
-            result.mulSmall(10);
-            result.addSmall(u32::from(digit - b'0'));
+            result.mul_small(10);
+            result.add_small(u32::from(digit - b'0'));
         }
         result
     }
 
-    fn isZero(&self) -> bool {
+    fn is_zero(&self) -> bool {
         self.limbs.is_empty()
     }
 
@@ -135,7 +132,7 @@ impl BigUint {
         }
     }
 
-    fn addSmall(&mut self, addend: u32) {
+    fn add_small(&mut self, addend: u32) {
         let mut carry = u64::from(addend);
         for limb in &mut self.limbs {
             let sum = u64::from(*limb) + carry;
@@ -150,12 +147,12 @@ impl BigUint {
         }
     }
 
-    fn mulSmall(&mut self, multiplier: u32) {
-        self.mulU64(u64::from(multiplier));
+    fn mul_small(&mut self, multiplier: u32) {
+        self.mul_u64(u64::from(multiplier));
     }
 
-    fn mulU64(&mut self, multiplier: u64) {
-        if multiplier == 0 || self.isZero() {
+    fn mul_u64(&mut self, multiplier: u64) {
+        if multiplier == 0 || self.is_zero() {
             self.limbs.clear();
             return;
         }
@@ -171,16 +168,16 @@ impl BigUint {
         }
     }
 
-    fn shlBits(&mut self, shift: usize) {
-        if self.isZero() || shift == 0 {
+    fn shl_bits(&mut self, shift: usize) {
+        if self.is_zero() || shift == 0 {
             return;
         }
-        let wordShift = shift / 32;
-        let bitShift = shift % 32;
-        if bitShift != 0 {
+        let word_shift = shift / 32;
+        let bit_shift = shift % 32;
+        if bit_shift != 0 {
             let mut carry = 0_u64;
             for limb in &mut self.limbs {
-                let value = (u64::from(*limb) << bitShift) | carry;
+                let value = (u64::from(*limb) << bit_shift) | carry;
                 *limb = value as u32;
                 carry = value >> 32;
             }
@@ -188,20 +185,20 @@ impl BigUint {
                 self.limbs.push(carry as u32);
             }
         }
-        if wordShift != 0 {
-            let mut shifted = vec![0; wordShift];
+        if word_shift != 0 {
+            let mut shifted = vec![0; word_shift];
             shifted.extend_from_slice(&self.limbs);
             self.limbs = shifted;
         }
     }
 
-    fn mulPow10(&mut self, power: usize) {
-        if power == 0 || self.isZero() {
+    fn mul_pow10(&mut self, power: usize) {
+        if power == 0 || self.is_zero() {
             return;
         }
-        self.shlBits(power);
+        self.shl_bits(power);
         for _ in 0..power {
-            self.mulSmall(5);
+            self.mul_small(5);
         }
     }
 
@@ -240,13 +237,13 @@ impl BigUint {
 
 struct ShortestCandidate {
     digits: String,
-    decimalExponent: i32,
+    decimal_exponent: i32,
     text: String,
     style: u8,
     precision: usize,
 }
 
-fn targetDecimal(value: f64) -> (BigUint, i32) {
+fn target_decimal(value: f64) -> (BigUint, i32) {
     let bits = value.to_bits();
     let biased = ((bits >> 52) & 0x7ff) as i32;
     let fraction = bits & 0x000f_ffff_ffff_ffff;
@@ -256,50 +253,50 @@ fn targetDecimal(value: f64) -> (BigUint, i32) {
         (fraction | (1_u64 << 52), biased - 1075)
     };
     if exponent >= 0 {
-        let mut coefficient = BigUint::fromU64(mantissa);
-        coefficient.shlBits(exponent as usize);
+        let mut coefficient = BigUint::from_u64(mantissa);
+        coefficient.shl_bits(exponent as usize);
         (coefficient, 0)
     } else {
-        let mut coefficient = BigUint::fromU64(1);
+        let mut coefficient = BigUint::from_u64(1);
         for _ in 0..(-exponent) {
-            coefficient.mulSmall(5);
+            coefficient.mul_small(5);
         }
-        coefficient.mulU64(mantissa);
+        coefficient.mul_u64(mantissa);
         (coefficient, exponent)
     }
 }
 
-fn decimalDistance(
+fn decimal_distance(
     target: &BigUint,
-    targetExponent: i32,
+    target_exponent: i32,
     candidate: &ShortestCandidate,
 ) -> (BigUint, i32) {
-    let candidateCoefficient = BigUint::fromDecimal(&candidate.digits);
-    let commonExponent = targetExponent.min(candidate.decimalExponent);
-    let mut targetScaled = target.clone();
-    targetScaled.mulPow10((targetExponent - commonExponent) as usize);
-    let mut candidateScaled = candidateCoefficient;
-    candidateScaled.mulPow10((candidate.decimalExponent - commonExponent) as usize);
-    if targetScaled.compare(&candidateScaled) != Ordering::Less {
-        (targetScaled.sub(&candidateScaled), commonExponent)
+    let candidate_coefficient = BigUint::from_decimal(&candidate.digits);
+    let common_exponent = target_exponent.min(candidate.decimal_exponent);
+    let mut target_scaled = target.clone();
+    target_scaled.mul_pow10((target_exponent - common_exponent) as usize);
+    let mut candidate_scaled = candidate_coefficient;
+    candidate_scaled.mul_pow10((candidate.decimal_exponent - common_exponent) as usize);
+    if target_scaled.compare(&candidate_scaled) != Ordering::Less {
+        (target_scaled.sub(&candidate_scaled), common_exponent)
     } else {
-        (candidateScaled.sub(&targetScaled), commonExponent)
+        (candidate_scaled.sub(&target_scaled), common_exponent)
     }
 }
 
-fn compareDistance(left: &(BigUint, i32), right: &(BigUint, i32)) -> Ordering {
+fn compare_distance(left: &(BigUint, i32), right: &(BigUint, i32)) -> Ordering {
     if left.1 == right.1 {
         return left.0.compare(&right.0);
     }
-    let commonExponent = left.1.min(right.1);
-    let mut leftScaled = left.0.clone();
-    leftScaled.mulPow10((left.1 - commonExponent) as usize);
-    let mut rightScaled = right.0.clone();
-    rightScaled.mulPow10((right.1 - commonExponent) as usize);
-    leftScaled.compare(&rightScaled)
+    let common_exponent = left.1.min(right.1);
+    let mut left_scaled = left.0.clone();
+    left_scaled.mul_pow10((left.1 - common_exponent) as usize);
+    let mut right_scaled = right.0.clone();
+    right_scaled.mul_pow10((right.1 - common_exponent) as usize);
+    left_scaled.compare(&right_scaled)
 }
 
-fn normalizeDecimal(mut digits: String, mut decimalExponent: i32) -> (String, i32) {
+fn normalize_decimal(mut digits: String, mut decimal_exponent: i32) -> (String, i32) {
     let leading = digits.bytes().take_while(|&byte| byte == b'0').count();
     if leading == digits.len() {
         return (String::from("0"), 0);
@@ -309,12 +306,12 @@ fn normalizeDecimal(mut digits: String, mut decimalExponent: i32) -> (String, i3
     }
     while digits.len() > 1 && digits.ends_with('0') {
         digits.pop();
-        decimalExponent += 1;
+        decimal_exponent += 1;
     }
-    (digits, decimalExponent)
+    (digits, decimal_exponent)
 }
 
-fn incrementDecimal(digits: &str) -> String {
+fn increment_decimal(digits: &str) -> String {
     let mut bytes = digits.as_bytes().to_vec();
     for index in (0..bytes.len()).rev() {
         if bytes[index] < b'9' {
@@ -327,7 +324,7 @@ fn incrementDecimal(digits: &str) -> String {
     String::from_utf8(bytes).expect("decimal digits are UTF-8")
 }
 
-fn decrementDecimal(digits: &str) -> Option<String> {
+fn decrement_decimal(digits: &str) -> Option<String> {
     if digits == "0" {
         return None;
     }
@@ -349,32 +346,32 @@ fn decrementDecimal(digits: &str) -> Option<String> {
     Some(String::from_utf8(bytes).expect("decimal digits are UTF-8"))
 }
 
-fn considerDecimal(
+fn consider_decimal(
     digits: String,
-    decimalExponent: i32,
+    decimal_exponent: i32,
     style: u8,
     precision: usize,
-    targetBits: u64,
-    bestLen: &mut usize,
+    target_bits: u64,
+    best_len: &mut usize,
     best: &mut Vec<ShortestCandidate>,
 ) {
-    let exponent = decimalExponent + digits.len() as i32 - 1;
+    let exponent = decimal_exponent + digits.len() as i32 - 1;
     let text = if style == 1 {
-        fixedFromParts(&digits, exponent)
+        fixed_from_parts(&digits, exponent)
     } else {
-        scientificFromParts(&digits, exponent)
+        scientific_from_parts(&digits, exponent)
     };
-    if text.len() > *bestLen || text.parse::<f64>().ok().map(f64::to_bits) != Some(targetBits) {
+    if text.len() > *best_len || text.parse::<f64>().ok().map(f64::to_bits) != Some(target_bits) {
         return;
     }
-    if text.len() < *bestLen {
-        *bestLen = text.len();
+    if text.len() < *best_len {
+        *best_len = text.len();
         best.clear();
     }
     if !best.iter().any(|candidate| candidate.text == text) {
         best.push(ShortestCandidate {
             digits,
-            decimalExponent,
+            decimal_exponent,
             text,
             style,
             precision,
@@ -382,104 +379,118 @@ fn considerDecimal(
     }
 }
 
-fn generateAtPrecision(
+fn generate_at_precision(
     magnitude: f64,
     precision: usize,
     styles: u8,
-    targetBits: u64,
-    bestLen: &mut usize,
+    target_bits: u64,
+    best_len: &mut usize,
     best: &mut Vec<ShortestCandidate>,
 ) {
     let scientific = format!("{:.*e}", precision - 1, magnitude);
-    let (digits, exponent) = scientificParts(&scientific);
-    let decimalExponent = exponent + 1 - digits.len() as i32;
+    let (digits, exponent) = scientific_parts(&scientific);
+    let decimal_exponent = exponent + 1 - digits.len() as i32;
     let mut neighbors = Vec::with_capacity(3);
-    if let Some(decremented) = decrementDecimal(&digits) {
+    if let Some(decremented) = decrement_decimal(&digits) {
         neighbors.push(decremented);
     }
     neighbors.push(digits.clone());
-    neighbors.push(incrementDecimal(&digits));
+    neighbors.push(increment_decimal(&digits));
 
     for neighbor in neighbors {
-        let (digits, decimalExponent) = normalizeDecimal(neighbor, decimalExponent);
+        let (digits, decimal_exponent) = normalize_decimal(neighbor, decimal_exponent);
         if styles & 1 != 0 {
-            considerDecimal(
+            consider_decimal(
                 digits.clone(),
-                decimalExponent,
+                decimal_exponent,
                 1,
                 precision,
-                targetBits,
-                bestLen,
+                target_bits,
+                best_len,
                 best,
             );
         }
         if styles & 2 != 0 {
-            considerDecimal(
+            consider_decimal(
                 digits,
-                decimalExponent,
+                decimal_exponent,
                 0,
                 precision,
-                targetBits,
-                bestLen,
+                target_bits,
+                best_len,
                 best,
             );
         }
     }
 }
 
-fn selectShortest(best: &[ShortestCandidate], magnitude: f64) -> &ShortestCandidate {
+fn select_shortest(best: &[ShortestCandidate], magnitude: f64) -> &ShortestCandidate {
     assert!(!best.is_empty(), "17 significant digits always round-trip");
     if best.len() == 1 {
         return &best[0];
     }
-    let (target, targetExponent) = targetDecimal(magnitude);
+    let (target, target_exponent) = target_decimal(magnitude);
     let mut selected = &best[0];
-    let mut selectedDistance = decimalDistance(&target, targetExponent, selected);
+    let mut selected_distance = decimal_distance(&target, target_exponent, selected);
     for candidate in &best[1..] {
-        let distance = decimalDistance(&target, targetExponent, candidate);
-        let ordering = compareDistance(&distance, &selectedDistance);
+        let distance = decimal_distance(&target, target_exponent, candidate);
+        let ordering = compare_distance(&distance, &selected_distance);
         let tied = ordering == Ordering::Equal && {
             if candidate.style != selected.style {
                 candidate.style > selected.style
             } else {
-                let candidateEven = candidate.digits.as_bytes().last().unwrap() % 2 == 0;
-                let selectedEven = selected.digits.as_bytes().last().unwrap() % 2 == 0;
-                candidateEven != selectedEven && candidateEven
-                    || candidateEven == selectedEven && candidate.precision > selected.precision
+                let candidate_even = candidate.digits.as_bytes().last().unwrap() % 2 == 0;
+                let selected_even = selected.digits.as_bytes().last().unwrap() % 2 == 0;
+                candidate_even != selected_even && candidate_even
+                    || candidate_even == selected_even && candidate.precision > selected.precision
             }
         };
         if ordering == Ordering::Less || tied {
             selected = candidate;
-            selectedDistance = distance;
+            selected_distance = distance;
         }
     }
     selected
 }
 
 /// Appends the shortest round-trip representation produced by C++ std::to_chars.
-pub fn appendG17(s: &mut String, v: f64) {
-    if appendSpecial(s, v) {
+pub fn append_g17(s: &mut String, v: f64) {
+    if append_special(s, v) {
         return;
     }
 
     let negative = v.is_sign_negative();
     let magnitude = v.abs();
-    let targetBits = magnitude.to_bits();
-    let mut bestLen = usize::MAX;
+    let target_bits = magnitude.to_bits();
+    let mut best_len = usize::MAX;
     let mut best = Vec::new();
     for precision in 1..=17 {
-        generateAtPrecision(magnitude, precision, 3, targetBits, &mut bestLen, &mut best);
+        generate_at_precision(
+            magnitude,
+            precision,
+            3,
+            target_bits,
+            &mut best_len,
+            &mut best,
+        );
     }
 
-    let initialExponent = scientificParts(&format!("{:e}", magnitude)).1;
-    let integerDigits = initialExponent + 1;
-    if integerDigits > 17 && bestLen >= integerDigits as usize {
-        for precision in 18..=(integerDigits as usize) {
-            generateAtPrecision(magnitude, precision, 1, targetBits, &mut bestLen, &mut best);
+    let initial_exponent = scientific_parts(&format!("{:e}", magnitude)).1;
+    let integer_digits = initial_exponent + 1;
+    if integer_digits > 17 && best_len >= integer_digits as usize {
+        for precision in 18..=(integer_digits as usize) {
+            generate_at_precision(
+                magnitude,
+                precision,
+                1,
+                target_bits,
+                &mut best_len,
+                &mut best,
+            );
         }
     }
 
-    let selected = selectShortest(&best, magnitude);
+    let selected = select_shortest(&best, magnitude);
     if negative {
         s.push('-');
     }
@@ -487,27 +498,27 @@ pub fn appendG17(s: &mut String, v: f64) {
 }
 
 /// Appends ostream defaultfloat output at the requested significant precision.
-pub fn appendDefaultfloat(s: &mut String, v: f64, precision: usize) {
-    if appendSpecial(s, v) {
+pub fn append_defaultfloat(s: &mut String, v: f64, precision: usize) {
+    if append_special(s, v) {
         return;
     }
 
     let precision = precision.max(1);
     let negative = v.is_sign_negative();
     let scientific = format!("{:.*e}", precision - 1, v.abs());
-    let (mut digits, exponent) = scientificParts(&scientific);
-    let useScientific = exponent < -4 || exponent >= precision as i32;
+    let (mut digits, exponent) = scientific_parts(&scientific);
+    let use_scientific = exponent < -4 || exponent >= precision as i32;
 
     if negative {
         s.push('-');
     }
-    if useScientific {
+    if use_scientific {
         while digits.len() > 1 && digits.ends_with('0') {
             digits.pop();
         }
-        s.push_str(&scientificFromParts(&digits, exponent));
+        s.push_str(&scientific_from_parts(&digits, exponent));
     } else {
-        let mut fixed = fixedFromParts(&digits, exponent);
+        let mut fixed = fixed_from_parts(&digits, exponent);
         if fixed.contains('.') {
             while fixed.ends_with('0') {
                 fixed.pop();
@@ -521,7 +532,7 @@ pub fn appendDefaultfloat(s: &mut String, v: f64, precision: usize) {
 }
 
 /// Flushes a row buffer at the same 1 MiB threshold as the C++ helper.
-pub fn flushIfBig<W: Write>(f: &mut W, s: &mut String) -> io::Result<()> {
+pub fn flush_if_big<W: Write>(f: &mut W, s: &mut String) -> io::Result<()> {
     if s.len() >= (1 << 20) {
         let result = f.write_all(s.as_bytes());
         s.clear();

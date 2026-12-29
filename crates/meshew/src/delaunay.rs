@@ -2,28 +2,26 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Bowyer-Watson Delaunay construction transliterated from `tangle.cpp`.
-
-#![allow(non_snake_case)]
 #![allow(unused_assignments)]
 // Stage 0 preserves C++ index loops and test assertions.
 #![allow(clippy::needless_range_loop, clippy::manual_range_contains)]
 
 use std::collections::{HashMap, HashSet};
 
-use crate::cpp_sort::cppSortBy;
-use crate::geometry::{EPS_SCALE, PipelineState, locateTriangle};
-use crate::predicates::{inCircle, orient2d};
-use meshew_io::mesh::{Marker, Mesh, Point, Triangle, cppMax, cppMin};
+use crate::cpp_sort::cpp_sort_by;
+use crate::geometry::{EPS_SCALE, PipelineState, locate_triangle};
+use crate::predicates::{in_circle, orient2d};
+use meshew_io::mesh::{Marker, Mesh, Point, Triangle, cpp_max, cpp_min};
 
 #[derive(Clone, Copy)]
 struct BndEdge {
     v0: i32,
     v1: i32,
-    outerTri: i32,
-    outerLocalEdge: i32,
+    outer_tri: i32,
+    outer_local_edge: i32,
 }
 
-pub(crate) fn deadTriangle() -> Triangle {
+pub(crate) fn dead_triangle() -> Triangle {
     Triangle {
         v: [-1, -1, -1],
         neighbors: [-1, -1, -1],
@@ -35,7 +33,7 @@ pub(crate) fn deadTriangle() -> Triangle {
 }
 
 #[doc(hidden)]
-pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
+pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
     let n = mesh.vertices.len() as i32;
     if n == 0 {
         mesh.triangles.clear();
@@ -44,40 +42,40 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
 
     {
         let pts = &mut mesh.vertices;
-        let mut minX = pts[0].x;
-        let mut maxX = pts[0].x;
-        let mut minY = pts[0].y;
-        let mut maxY = pts[0].y;
+        let mut min_x = pts[0].x;
+        let mut max_x = pts[0].x;
+        let mut min_y = pts[0].y;
+        let mut max_y = pts[0].y;
         for p in pts.iter() {
-            minX = cppMin(minX, p.x);
-            maxX = cppMax(maxX, p.x);
-            minY = cppMin(minY, p.y);
-            maxY = cppMax(maxY, p.y);
+            min_x = cpp_min(min_x, p.x);
+            max_x = cpp_max(max_x, p.x);
+            min_y = cpp_min(min_y, p.y);
+            max_y = cpp_max(max_y, p.y);
         }
-        let dx = maxX - minX;
-        let dy = maxY - minY;
-        let d = cppMax(dx, dy) * 10.0;
-        let bboxDiag = (dx * dx + dy * dy).sqrt();
-        state.eps = bboxDiag * EPS_SCALE;
+        let dx = max_x - min_x;
+        let dy = max_y - min_y;
+        let d = cpp_max(dx, dy) * 10.0;
+        let bbox_diag = (dx * dx + dy * dy).sqrt();
+        state.eps = bbox_diag * EPS_SCALE;
         pts.push(Point {
-            x: minX - d,
-            y: minY - 3.0 * d,
+            x: min_x - d,
+            y: min_y - 3.0 * d,
             id: n,
             marker: Marker::ZERO,
             attribs: vec![],
             lfs: -1.0,
         });
         pts.push(Point {
-            x: minX + 3.0 * d,
-            y: minY - d,
+            x: min_x + 3.0 * d,
+            y: min_y - d,
             id: n + 1,
             marker: Marker::ZERO,
             attribs: vec![],
             lfs: -1.0,
         });
         pts.push(Point {
-            x: minX - d,
-            y: minY + 3.0 * d,
+            x: min_x - d,
+            y: min_y + 3.0 * d,
             id: n + 2,
             marker: Marker::ZERO,
             attribs: vec![],
@@ -96,28 +94,28 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
         });
 
         let mut order: Vec<i32> = (0..n).collect();
-        cppSortBy(&mut order, |a, b| {
+        cpp_sort_by(&mut order, |a, b| {
             pts[*a as usize].x < pts[*b as usize].x
                 || (pts[*a as usize].x == pts[*b as usize].x
                     && pts[*a as usize].y < pts[*b as usize].y)
         });
 
-        let mut lastTri = 0;
-        let mut visitEpoch: Vec<i32> = vec![];
+        let mut last_tri = 0;
+        let mut visit_epoch: Vec<i32> = vec![];
         let mut epoch = 0;
         let mut bad: Vec<i32> = vec![];
         let mut stk: Vec<i32> = vec![];
         let mut slots: Vec<i32> = vec![];
-        let mut badEpoch: Vec<i32> = vec![];
-        let mut pidxFan: Vec<(i32, (i32, i32))> = vec![];
-        let mut skippedPts = 0;
+        let mut bad_epoch: Vec<i32> = vec![];
+        let mut pidx_fan: Vec<(i32, (i32, i32))> = vec![];
+        let mut skipped_pts = 0;
 
         for ii in 0..n {
             let pidx = order[ii as usize];
             let p = &pts[pidx as usize];
-            let mut startTri = -1;
+            let mut start_tri = -1;
             {
-                let mut cur = lastTri.min(tris.len() as i32 - 1);
+                let mut cur = last_tri.min(tris.len() as i32 - 1);
                 for _step in 0..tris.len() as i32 * 2 {
                     let t = &tris[cur as usize];
                     if t.v[0] < 0 {
@@ -128,7 +126,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                     let o1 = orient2d(&pts[t.v[1] as usize], &pts[t.v[2] as usize], p);
                     let o2 = orient2d(&pts[t.v[2] as usize], &pts[t.v[0] as usize], p);
                     if o0 >= -state.eps && o1 >= -state.eps && o2 >= -state.eps {
-                        startTri = cur;
+                        start_tri = cur;
                         break;
                     }
                     let mut w: i32 = -1;
@@ -151,7 +149,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                         break;
                     }
                 }
-                if startTri < 0 {
+                if start_tri < 0 {
                     for i in 0..tris.len() as i32 {
                         let t = &tris[i as usize];
                         if t.v[0] < 0 {
@@ -163,52 +161,52 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                             && orient2d(&pts[t.v[2] as usize], &pts[t.v[0] as usize], p)
                                 >= -state.eps
                         {
-                            startTri = i;
+                            start_tri = i;
                             break;
                         }
                     }
                 }
             }
-            if startTri < 0 {
-                skippedPts += 1;
+            if start_tri < 0 {
+                skipped_pts += 1;
                 continue;
             }
 
             for _refine in 0..tris.len() as i32 {
-                let t = &tris[startTri as usize];
-                let mut negEdge = -1;
+                let t = &tris[start_tri as usize];
+                let mut neg_edge = -1;
                 for j in 0..3 {
                     if orient2d(&pts[t.v[j] as usize], &pts[t.v[(j + 1) % 3] as usize], p) < 0.0 {
-                        negEdge = j as i32;
+                        neg_edge = j as i32;
                         break;
                     }
                 }
-                if negEdge < 0 {
+                if neg_edge < 0 {
                     break;
                 }
-                let nb = t.neighbors[negEdge as usize];
+                let nb = t.neighbors[neg_edge as usize];
                 if nb < 0 {
                     break;
                 }
-                startTri = nb;
+                start_tri = nb;
             }
 
             epoch += 1;
-            visitEpoch.resize(tris.len(), 0);
-            badEpoch.resize(tris.len(), 0);
+            visit_epoch.resize(tris.len(), 0);
+            bad_epoch.resize(tris.len(), 0);
             bad.clear();
             stk.clear();
-            stk.push(startTri);
+            stk.push(start_tri);
             while let Some(cur) = stk.pop() {
-                if cur < 0 || cur >= tris.len() as i32 || visitEpoch[cur as usize] == epoch {
+                if cur < 0 || cur >= tris.len() as i32 || visit_epoch[cur as usize] == epoch {
                     continue;
                 }
-                visitEpoch[cur as usize] = epoch;
+                visit_epoch[cur as usize] = epoch;
                 let t = &tris[cur as usize];
                 if t.v[0] < 0 {
                     continue;
                 }
-                if inCircle(
+                if in_circle(
                     &pts[t.v[0] as usize],
                     &pts[t.v[1] as usize],
                     &pts[t.v[2] as usize],
@@ -216,9 +214,9 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 ) > 0.0
                 {
                     bad.push(cur);
-                    badEpoch[cur as usize] = epoch;
+                    bad_epoch[cur as usize] = epoch;
                     for j in 0..3 {
-                        if t.neighbors[j] >= 0 && visitEpoch[t.neighbors[j] as usize] != epoch {
+                        if t.neighbors[j] >= 0 && visit_epoch[t.neighbors[j] as usize] != epoch {
                             stk.push(t.neighbors[j]);
                         }
                     }
@@ -226,7 +224,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
             }
 
             if bad.is_empty() {
-                skippedPts += 1;
+                skipped_pts += 1;
                 continue;
             }
 
@@ -235,7 +233,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 let t = &tris[bi as usize];
                 for j in 0..3 {
                     let nb = t.neighbors[j];
-                    if nb < 0 || badEpoch[nb as usize] != epoch {
+                    if nb < 0 || bad_epoch[nb as usize] != epoch {
                         let mut oe = -1;
                         if nb >= 0 {
                             for k in 0..3 {
@@ -248,29 +246,29 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                         poly.push(BndEdge {
                             v0: t.v[j],
                             v1: t.v[(j + 1) % 3],
-                            outerTri: nb,
-                            outerLocalEdge: oe,
+                            outer_tri: nb,
+                            outer_local_edge: oe,
                         });
                     }
                 }
             }
 
-            let nNew = poly.len() as i32;
-            cppSortBy(&mut bad, |a, b| a < b);
+            let n_new = poly.len() as i32;
+            cpp_sort_by(&mut bad, |a, b| a < b);
             slots.clear();
-            for i in 0..nNew.min(bad.len() as i32) {
+            for i in 0..n_new.min(bad.len() as i32) {
                 slots.push(bad[i as usize]);
             }
-            while slots.len() < nNew as usize {
+            while slots.len() < n_new as usize {
                 slots.push(tris.len() as i32);
-                tris.push(deadTriangle());
+                tris.push(dead_triangle());
             }
-            for i in nNew..bad.len() as i32 {
+            for i in n_new..bad.len() as i32 {
                 tris[bad[i as usize] as usize].v = [-1, -1, -1];
                 tris[bad[i as usize] as usize].neighbors = [-1, -1, -1];
             }
 
-            for i in 0..nNew as usize {
+            for i in 0..n_new as usize {
                 let s = slots[i] as usize;
                 tris[s].v = [poly[i].v0, poly[i].v1, pidx];
                 tris[s].neighbors = [-1, -1, -1];
@@ -279,9 +277,9 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 tris[s].marker = 0;
             }
 
-            for i in 0..nNew as usize {
+            for i in 0..n_new as usize {
                 let s = slots[i] as usize;
-                if poly[i].outerTri < 0 {
+                if poly[i].outer_tri < 0 {
                     continue;
                 }
                 for j in 0..3 {
@@ -289,18 +287,18 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                     let b = tris[s].v[(j + 1) % 3];
                     if (a == poly[i].v0 && b == poly[i].v1) || (a == poly[i].v1 && b == poly[i].v0)
                     {
-                        tris[s].neighbors[j] = poly[i].outerTri;
-                        if poly[i].outerLocalEdge >= 0 {
-                            tris[poly[i].outerTri as usize].neighbors
-                                [poly[i].outerLocalEdge as usize] = s as i32;
+                        tris[s].neighbors[j] = poly[i].outer_tri;
+                        if poly[i].outer_local_edge >= 0 {
+                            tris[poly[i].outer_tri as usize].neighbors
+                                [poly[i].outer_local_edge as usize] = s as i32;
                         }
                         break;
                     }
                 }
             }
 
-            pidxFan.clear();
-            for i in 0..nNew as usize {
+            pidx_fan.clear();
+            for i in 0..n_new as usize {
                 let s = slots[i] as usize;
                 for j in 0..3 {
                     let a = tris[s].v[j];
@@ -310,29 +308,29 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                     }
                     let other = if a == pidx { b } else { a };
                     let mut found = -1;
-                    for q in 0..pidxFan.len() {
-                        if pidxFan[q].0 == other {
+                    for q in 0..pidx_fan.len() {
+                        if pidx_fan[q].0 == other {
                             found = q as i32;
                             break;
                         }
                     }
                     if found >= 0 {
-                        let (os, oe) = pidxFan[found as usize].1;
+                        let (os, oe) = pidx_fan[found as usize].1;
                         tris[s].neighbors[j] = os;
                         tris[os as usize].neighbors[oe as usize] = s as i32;
-                        pidxFan.swap_remove(found as usize);
+                        pidx_fan.swap_remove(found as usize);
                     } else {
-                        pidxFan.push((other, (s as i32, j as i32)));
+                        pidx_fan.push((other, (s as i32, j as i32)));
                     }
                 }
             }
-            lastTri = slots[0];
+            last_tri = slots[0];
         }
-        if skippedPts > 0 {
+        if skipped_pts > 0 {
             eprintln!(
                 "Warning: {} point{} could not be inserted (duplicate or unlocatable); left unconnected.",
-                skippedPts,
-                if skippedPts == 1 { "" } else { "s" }
+                skipped_pts,
+                if skipped_pts == 1 { "" } else { "s" }
             );
         }
 
@@ -347,14 +345,14 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
             keep[i] = true;
         }
         let mut remap = vec![-1; tris.len()];
-        let mut newTris: Vec<Triangle> = vec![];
+        let mut new_tris: Vec<Triangle> = vec![];
         for i in 0..tris.len() {
             if keep[i] {
-                remap[i] = newTris.len() as i32;
-                newTris.push(tris[i].clone());
+                remap[i] = new_tris.len() as i32;
+                new_tris.push(tris[i].clone());
             }
         }
-        for t in &mut newTris {
+        for t in &mut new_tris {
             for j in 0..3 {
                 t.neighbors[j] = if t.neighbors[j] >= 0 {
                     remap[t.neighbors[j] as usize]
@@ -363,28 +361,28 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 };
             }
         }
-        *tris = newTris;
+        *tris = new_tris;
         pts.truncate(n as usize);
     }
 
-    mesh.rebuildAdjacency();
-    let mut orphanVisitEpoch: Vec<i32> = vec![];
-    let mut orphanEpoch = 0;
+    mesh.rebuild_adjacency();
+    let mut orphan_visit_epoch: Vec<i32> = vec![];
+    let mut orphan_epoch = 0;
     for _retry in 0..10 {
         let n = mesh.vertices.len() as i32;
-        let mut inMesh = vec![false; n as usize];
+        let mut in_mesh = vec![false; n as usize];
         for t in &mesh.triangles {
             if t.v[0] >= 0 {
                 for j in 0..3 {
                     if t.v[j] < n {
-                        inMesh[t.v[j] as usize] = true;
+                        in_mesh[t.v[j] as usize] = true;
                     }
                 }
             }
         }
         let mut orphans = vec![];
         for i in 0..n {
-            if !inMesh[i as usize] {
+            if !in_mesh[i as usize] {
                 orphans.push(i);
             }
         }
@@ -397,43 +395,43 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 let p = &mesh.vertices[pidx as usize];
                 (p.x, p.y)
             };
-            let containTri = locateTriangle(mesh, px, py, 0, state);
-            if containTri < 0 {
+            let contain_tri = locate_triangle(mesh, px, py, 0, state);
+            if contain_tri < 0 {
                 continue;
             }
             let pts = &mut mesh.vertices;
             let tris = &mut mesh.triangles;
             let p = &pts[pidx as usize];
-            let mut tooClose = false;
+            let mut too_close = false;
             for j in 0..3 {
-                let dx2 = pts[tris[containTri as usize].v[j] as usize].x - p.x;
-                let dy2 = pts[tris[containTri as usize].v[j] as usize].y - p.y;
+                let dx2 = pts[tris[contain_tri as usize].v[j] as usize].x - p.x;
+                let dy2 = pts[tris[contain_tri as usize].v[j] as usize].y - p.y;
                 if dx2 * dx2 + dy2 * dy2 < state.eps * state.eps {
-                    tooClose = true;
+                    too_close = true;
                     break;
                 }
             }
-            if tooClose {
+            if too_close {
                 continue;
             }
 
-            orphanEpoch += 1;
-            orphanVisitEpoch.resize(tris.len(), 0);
+            orphan_epoch += 1;
+            orphan_visit_epoch.resize(tris.len(), 0);
             let mut bad: Vec<i32> = vec![];
-            let mut stk = vec![containTri];
+            let mut stk = vec![contain_tri];
             while let Some(cur) = stk.pop() {
                 if cur < 0
                     || cur >= tris.len() as i32
-                    || orphanVisitEpoch[cur as usize] == orphanEpoch
+                    || orphan_visit_epoch[cur as usize] == orphan_epoch
                 {
                     continue;
                 }
-                orphanVisitEpoch[cur as usize] = orphanEpoch;
+                orphan_visit_epoch[cur as usize] = orphan_epoch;
                 let t = &tris[cur as usize];
                 if t.v[0] < 0 {
                     continue;
                 }
-                if inCircle(
+                if in_circle(
                     &pts[t.v[0] as usize],
                     &pts[t.v[1] as usize],
                     &pts[t.v[2] as usize],
@@ -443,7 +441,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                     bad.push(cur);
                     for j in 0..3 {
                         if t.neighbors[j] >= 0
-                            && orphanVisitEpoch[t.neighbors[j] as usize] != orphanEpoch
+                            && orphan_visit_epoch[t.neighbors[j] as usize] != orphan_epoch
                         {
                             stk.push(t.neighbors[j]);
                         }
@@ -451,16 +449,16 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 }
             }
             if bad.is_empty() {
-                bad.push(containTri);
+                bad.push(contain_tri);
             }
 
-            let badSet: HashSet<i32> = bad.iter().copied().collect();
+            let bad_set: HashSet<i32> = bad.iter().copied().collect();
             let mut poly: Vec<BndEdge> = vec![];
             for &bi in &bad {
                 let t = &tris[bi as usize];
                 for j in 0..3 {
                     let nb = t.neighbors[j];
-                    if nb < 0 || !badSet.contains(&nb) {
+                    if nb < 0 || !bad_set.contains(&nb) {
                         let mut oe = -1;
                         if nb >= 0 {
                             for k in 0..3 {
@@ -473,29 +471,29 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                         poly.push(BndEdge {
                             v0: t.v[j],
                             v1: t.v[(j + 1) % 3],
-                            outerTri: nb,
-                            outerLocalEdge: oe,
+                            outer_tri: nb,
+                            outer_local_edge: oe,
                         });
                     }
                 }
             }
 
-            let nNew = poly.len() as i32;
-            cppSortBy(&mut bad, |a, b| a < b);
+            let n_new = poly.len() as i32;
+            cpp_sort_by(&mut bad, |a, b| a < b);
             let mut slots: Vec<i32> = vec![];
-            for i in 0..nNew.min(bad.len() as i32) {
+            for i in 0..n_new.min(bad.len() as i32) {
                 slots.push(bad[i as usize]);
             }
-            while slots.len() < nNew as usize {
+            while slots.len() < n_new as usize {
                 slots.push(tris.len() as i32);
-                tris.push(deadTriangle());
+                tris.push(dead_triangle());
             }
-            for i in nNew..bad.len() as i32 {
+            for i in n_new..bad.len() as i32 {
                 tris[bad[i as usize] as usize].v = [-1, -1, -1];
                 tris[bad[i as usize] as usize].neighbors = [-1, -1, -1];
             }
 
-            for i in 0..nNew as usize {
+            for i in 0..n_new as usize {
                 let s = slots[i] as usize;
                 tris[s].v = [poly[i].v0, poly[i].v1, pidx];
                 tris[s].neighbors = [-1, -1, -1];
@@ -512,9 +510,9 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 }
             }
 
-            for i in 0..nNew as usize {
+            for i in 0..n_new as usize {
                 let s = slots[i] as usize;
-                if poly[i].outerTri < 0 {
+                if poly[i].outer_tri < 0 {
                     continue;
                 }
                 for j in 0..3 {
@@ -522,18 +520,18 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                     let b = tris[s].v[(j + 1) % 3];
                     if (a == poly[i].v0 && b == poly[i].v1) || (a == poly[i].v1 && b == poly[i].v0)
                     {
-                        tris[s].neighbors[j] = poly[i].outerTri;
-                        if poly[i].outerLocalEdge >= 0 {
-                            tris[poly[i].outerTri as usize].neighbors
-                                [poly[i].outerLocalEdge as usize] = s as i32;
+                        tris[s].neighbors[j] = poly[i].outer_tri;
+                        if poly[i].outer_local_edge >= 0 {
+                            tris[poly[i].outer_tri as usize].neighbors
+                                [poly[i].outer_local_edge as usize] = s as i32;
                         }
                         break;
                     }
                 }
             }
 
-            let mut pidxEdges: HashMap<i32, (i32, i32)> = HashMap::new();
-            for i in 0..nNew as usize {
+            let mut pidx_edges: HashMap<i32, (i32, i32)> = HashMap::new();
+            for i in 0..n_new as usize {
                 let s = slots[i] as usize;
                 for j in 0..3 {
                     let a = tris[s].v[j];
@@ -542,11 +540,11 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                         continue;
                     }
                     let other = if a == pidx { b } else { a };
-                    if let Some((os, oe)) = pidxEdges.remove(&other) {
+                    if let Some((os, oe)) = pidx_edges.remove(&other) {
                         tris[s].neighbors[j] = os;
                         tris[os as usize].neighbors[oe as usize] = s as i32;
                     } else {
-                        pidxEdges.insert(other, (s as i32, j as i32));
+                        pidx_edges.insert(other, (s as i32, j as i32));
                     }
                 }
             }
@@ -571,7 +569,7 @@ mod tests {
     fn empty_input_clears_triangles() {
         let mut mesh = Mesh::default();
         let mut state = PipelineState::default();
-        buildDelaunay(&mut mesh, &mut state);
+        build_delaunay(&mut mesh, &mut state);
         assert!(mesh.triangles.is_empty());
     }
 
@@ -587,7 +585,7 @@ mod tests {
             ..Mesh::default()
         };
         let mut state = PipelineState::default();
-        buildDelaunay(&mut mesh, &mut state);
+        build_delaunay(&mut mesh, &mut state);
         assert_eq!(mesh.vertices.len(), 4);
         assert_eq!(mesh.triangles.len(), 2);
         assert_eq!(state.eps, (2.0f64.sqrt()) * EPS_SCALE);
@@ -609,7 +607,7 @@ mod tests {
         }
         for t in &mesh.triangles {
             for j in 0..3 {
-                assert!(mesh.hasEdge(t.v[j], t.v[(j + 1) % 3], &v2t));
+                assert!(mesh.has_edge(t.v[j], t.v[(j + 1) % 3], &v2t));
             }
         }
     }
@@ -626,7 +624,7 @@ mod tests {
             ..Mesh::default()
         };
         let mut state = PipelineState::default();
-        buildDelaunay(&mut mesh, &mut state);
+        build_delaunay(&mut mesh, &mut state);
         assert_eq!(mesh.vertices.len(), 4);
         assert!(!mesh.triangles.iter().any(|t| t.v.contains(&3)));
     }

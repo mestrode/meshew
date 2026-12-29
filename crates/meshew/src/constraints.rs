@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Constrained Delaunay enforcement transliterated from `tangle.cpp`.
-
-#![allow(non_snake_case)]
 #![allow(unused_assignments)]
 // Stage 0 preserves C++ control flow, index loops, and float comparisons.
 #![allow(
@@ -14,13 +12,13 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use crate::cpp_sort::cppSortBy;
+use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::{EPS_SCALE, PipelineState};
 use crate::predicates::orient2d;
-use meshew_io::geometry::edgeKey;
-use meshew_io::mesh::{Mesh, Segment, cppMax, cppMin};
+use meshew_io::geometry::edge_key;
+use meshew_io::mesh::{Mesh, Segment, cpp_max, cpp_min};
 
-fn buildV2T(mesh: &Mesh) -> Vec<Vec<i32>> {
+fn build_v2t(mesh: &Mesh) -> Vec<Vec<i32>> {
     let mut v2t = vec![vec![]; mesh.vertices.len()];
     for i in 0..mesh.triangles.len() as i32 {
         if mesh.triangles[i as usize].v[0] < 0 {
@@ -33,7 +31,7 @@ fn buildV2T(mesh: &Mesh) -> Vec<Vec<i32>> {
     v2t
 }
 
-fn earClip(mesh: &Mesh, poly: &[i32]) -> Vec<[i32; 3]> {
+fn ear_clip(mesh: &Mesh, poly: &[i32]) -> Vec<[i32; 3]> {
     let mut result = vec![];
     let mut p = poly.to_vec();
     while p.len() > 3 {
@@ -106,8 +104,8 @@ fn earClip(mesh: &Mesh, poly: &[i32]) -> Vec<[i32; 3]> {
     result
 }
 
-fn v2tDrop(v2t: &mut [Vec<i32>], tri: i32, oldV: &[i32; 3]) {
-    for &w in oldV {
+fn v2t_drop(v2t: &mut [Vec<i32>], tri: i32, old_v: &[i32; 3]) {
+    for &w in old_v {
         if w < 0 || w >= v2t.len() as i32 {
             continue;
         }
@@ -115,7 +113,7 @@ fn v2tDrop(v2t: &mut [Vec<i32>], tri: i32, oldV: &[i32; 3]) {
     }
 }
 
-fn v2tAddCurrent(mesh: &Mesh, v2t: &mut [Vec<i32>], tri: i32) {
+fn v2t_add_current(mesh: &Mesh, v2t: &mut [Vec<i32>], tri: i32) {
     let tv = mesh.triangles[tri as usize].v;
     for j in 0..3 {
         let w = tv[j];
@@ -125,7 +123,7 @@ fn v2tAddCurrent(mesh: &Mesh, v2t: &mut [Vec<i32>], tri: i32) {
     }
 }
 
-fn lowerBound(values: &[f64], value: f64) -> usize {
+fn lower_bound(values: &[f64], value: f64) -> usize {
     let mut first = 0;
     let mut last = values.len();
     while first < last {
@@ -139,7 +137,7 @@ fn lowerBound(values: &[f64], value: f64) -> usize {
     first
 }
 
-fn upperBound(values: &[f64], value: f64) -> usize {
+fn upper_bound(values: &[f64], value: f64) -> usize {
     let mut first = 0;
     let mut last = values.len();
     while first < last {
@@ -153,7 +151,7 @@ fn upperBound(values: &[f64], value: f64) -> usize {
     first
 }
 
-fn segsCross(mesh: &Mesh, v1: i32, v2: i32, v3: i32, v4: i32) -> bool {
+fn segs_cross(mesh: &Mesh, v1: i32, v2: i32, v3: i32, v4: i32) -> bool {
     let d1 = orient2d(
         &mesh.vertices[v1 as usize],
         &mesh.vertices[v2 as usize],
@@ -188,19 +186,19 @@ fn consider(
     su: i32,
     sv: i32,
     ti: i32,
-    crossedSet: &mut BTreeSet<i32>,
+    crossed_set: &mut BTreeSet<i32>,
     stk: &mut Vec<i32>,
 ) {
     if ti < 0 {
         return;
     }
     let t = &mesh.triangles[ti as usize];
-    if t.v[0] < 0 || crossedSet.contains(&ti) {
+    if t.v[0] < 0 || crossed_set.contains(&ti) {
         return;
     }
     for j in 0..3 {
-        if segsCross(mesh, su, sv, t.v[j], t.v[(j + 1) % 3]) {
-            crossedSet.insert(ti);
+        if segs_cross(mesh, su, sv, t.v[j], t.v[(j + 1) % 3]) {
+            crossed_set.insert(ti);
             stk.push(ti);
             return;
         }
@@ -211,20 +209,20 @@ fn consider(
 struct BndEdge {
     v0: i32,
     v1: i32,
-    outerTri: i32,
+    outer_tri: i32,
 }
 
 #[doc(hidden)]
-pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -> i32 {
+pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -> i32 {
     if mesh.segments.is_empty() {
         return 0;
     }
 
-    let mut v2t = buildV2T(mesh);
+    let mut v2t = build_v2t(mesh);
 
     {
         let mut xorder: Vec<i32> = (0..mesh.vertices.len() as i32).collect();
-        cppSortBy(&mut xorder, |a, b| {
+        cpp_sort_by(&mut xorder, |a, b| {
             mesh.vertices[*a as usize].x < mesh.vertices[*b as usize].x
         });
         let mut xsorted = vec![0.0; xorder.len()];
@@ -232,7 +230,7 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
             xsorted[i] = mesh.vertices[xorder[i] as usize].x;
         }
 
-        let mut newSegs: Vec<Segment> = vec![];
+        let mut new_segs: Vec<Segment> = vec![];
         for seg in &mesh.segments {
             let su = seg.v0;
             let sv = seg.v1;
@@ -242,17 +240,17 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
             let dy = mesh.vertices[sv as usize].y - sy;
             let len2 = dx * dx + dy * dy;
             if len2 < state.eps * state.eps {
-                newSegs.push(seg.clone());
+                new_segs.push(seg.clone());
                 continue;
             }
-            let EPS2len2 = state.eps * state.eps * len2;
-            let bxlo = cppMin(sx, sx + dx) - state.eps;
-            let bxhi = cppMax(sx, sx + dx) + state.eps;
-            let bylo = cppMin(sy, sy + dy) - state.eps;
-            let byhi = cppMax(sy, sy + dy) + state.eps;
-            let ilo = lowerBound(&xsorted, bxlo) as i32;
-            let ihi = upperBound(&xsorted, bxhi) as i32;
-            let mut onSeg: Vec<(f64, i32)> = vec![];
+            let eps2len2 = state.eps * state.eps * len2;
+            let bxlo = cpp_min(sx, sx + dx) - state.eps;
+            let bxhi = cpp_max(sx, sx + dx) + state.eps;
+            let bylo = cpp_min(sy, sy + dy) - state.eps;
+            let byhi = cpp_max(sy, sy + dy) + state.eps;
+            let ilo = lower_bound(&xsorted, bxlo) as i32;
+            let ihi = upper_bound(&xsorted, bxhi) as i32;
+            let mut on_seg: Vec<(f64, i32)> = vec![];
             for ii in ilo..ihi {
                 let i = xorder[ii as usize];
                 if i == su || i == sv {
@@ -265,22 +263,22 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                 let px = mesh.vertices[i as usize].x - sx;
                 let py = vy - sy;
                 let cross = dx * py - dy * px;
-                if cross * cross > EPS2len2 {
+                if cross * cross > eps2len2 {
                     continue;
                 }
                 let t = (dx * px + dy * py) / len2;
                 if t <= EPS_SCALE || t >= 1.0 - EPS_SCALE {
                     continue;
                 }
-                onSeg.push((t, i));
+                on_seg.push((t, i));
             }
-            if onSeg.is_empty() {
-                newSegs.push(seg.clone());
+            if on_seg.is_empty() {
+                new_segs.push(seg.clone());
             } else {
-                cppSortBy(&mut onSeg, |a, b| a.0 < b.0 || (!(b.0 < a.0) && a.1 < b.1));
+                cpp_sort_by(&mut on_seg, |a, b| a.0 < b.0 || (!(b.0 < a.0) && a.1 < b.1));
                 let mut prev = su;
-                for &(_t, vi) in &onSeg {
-                    newSegs.push(Segment {
+                for &(_t, vi) in &on_seg {
+                    new_segs.push(Segment {
                         v0: prev,
                         v1: vi,
                         marker: seg.marker,
@@ -292,7 +290,7 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                     });
                     prev = vi;
                 }
-                newSegs.push(Segment {
+                new_segs.push(Segment {
                     v0: prev,
                     v1: sv,
                     marker: seg.marker,
@@ -304,42 +302,42 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                 });
             }
         }
-        if newSegs.len() != mesh.segments.len() {
+        if new_segs.len() != mesh.segments.len() {
             if !quiet {
                 eprintln!(
                     "  Split {} segments into {} sub-segments (collinear vertices)",
                     mesh.segments.len(),
-                    newSegs.len()
+                    new_segs.len()
                 );
             }
-            mesh.segments = newSegs;
+            mesh.segments = new_segs;
         }
     }
 
     {
-        mesh.rebuildAdjacency();
-        v2t = buildV2T(mesh);
-        let mut segSet = HashSet::new();
+        mesh.rebuild_adjacency();
+        v2t = build_v2t(mesh);
+        let mut seg_set = HashSet::new();
         for s in &mesh.segments {
-            segSet.insert(edgeKey(s.v0, s.v1));
+            seg_set.insert(edge_key(s.v0, s.v1));
         }
-        let mut anyFixed = true;
-        let mut flipPasses = 2 * mesh.segments.len() as i32 + 16;
-        while anyFixed && {
-            let old = flipPasses;
-            flipPasses -= 1;
+        let mut any_fixed = true;
+        let mut flip_passes = 2 * mesh.segments.len() as i32 + 16;
+        while any_fixed && {
+            let old = flip_passes;
+            flip_passes -= 1;
             old > 0
         } {
-            anyFixed = false;
+            any_fixed = false;
             'nextSeg: for seg in &mesh.segments {
                 let su2 = seg.v0;
                 let sv2 = seg.v1;
-                if mesh.hasEdge(su2, sv2, &v2t) {
+                if mesh.has_edge(su2, sv2, &v2t) {
                     continue;
                 }
-                let suTris = v2t[su2 as usize].clone();
-                for &ti in &suTris {
-                    if mesh.hasEdge(su2, sv2, &v2t) {
+                let su_tris = v2t[su2 as usize].clone();
+                for &ti in &su_tris {
+                    if mesh.has_edge(su2, sv2, &v2t) {
                         break;
                     }
                     if mesh.triangles[ti as usize].v[0] < 0 {
@@ -350,8 +348,8 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                         if nb < 0 {
                             continue;
                         }
-                        let hasSv = mesh.triangles[nb as usize].v.contains(&sv2);
-                        if !hasSv {
+                        let has_sv = mesh.triangles[nb as usize].v.contains(&sv2);
+                        if !has_sv {
                             continue;
                         }
                         let tv = mesh.triangles[ti as usize].v;
@@ -361,7 +359,7 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                         if a == su2 || b == su2 || a == sv2 || b == sv2 {
                             continue;
                         }
-                        if segSet.contains(&edgeKey(a, b)) {
+                        if seg_set.contains(&edge_key(a, b)) {
                             continue;
                         }
                         let p = su2;
@@ -379,57 +377,57 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                         if o1 < 0.0 || o2 < 0.0 {
                             continue;
                         }
-                        let mut N_pa = -1;
-                        let mut N_bp = -1;
+                        let mut n_pa = -1;
+                        let mut n_bp = -1;
                         for k in 0..3 {
                             let e0 = tv[k];
                             let e1 = tv[(k + 1) % 3];
                             if (e0 == p && e1 == a) || (e0 == a && e1 == p) {
-                                N_pa = mesh.triangles[ti as usize].neighbors[k];
+                                n_pa = mesh.triangles[ti as usize].neighbors[k];
                             }
                             if (e0 == b && e1 == p) || (e0 == p && e1 == b) {
-                                N_bp = mesh.triangles[ti as usize].neighbors[k];
+                                n_bp = mesh.triangles[ti as usize].neighbors[k];
                             }
                         }
-                        let mut N_aq = -1;
-                        let mut N_qb = -1;
+                        let mut n_aq = -1;
+                        let mut n_qb = -1;
                         for k in 0..3 {
                             let e0 = tnv[k];
                             let e1 = tnv[(k + 1) % 3];
                             if (e0 == a && e1 == q) || (e0 == q && e1 == a) {
-                                N_aq = mesh.triangles[nb as usize].neighbors[k];
+                                n_aq = mesh.triangles[nb as usize].neighbors[k];
                             }
                             if (e0 == q && e1 == b) || (e0 == b && e1 == q) {
-                                N_qb = mesh.triangles[nb as usize].neighbors[k];
+                                n_qb = mesh.triangles[nb as usize].neighbors[k];
                             }
                         }
-                        let oVti = tv;
-                        let oVnb = tnv;
+                        let o_vti = tv;
+                        let o_vnb = tnv;
                         mesh.triangles[ti as usize].v = [p, a, q];
-                        mesh.triangles[ti as usize].neighbors = [N_pa, N_aq, nb];
+                        mesh.triangles[ti as usize].neighbors = [n_pa, n_aq, nb];
                         mesh.triangles[nb as usize].v = [p, q, b];
-                        mesh.triangles[nb as usize].neighbors = [ti, N_qb, N_bp];
-                        if N_aq >= 0 {
+                        mesh.triangles[nb as usize].neighbors = [ti, n_qb, n_bp];
+                        if n_aq >= 0 {
                             for k in 0..3 {
-                                if mesh.triangles[N_aq as usize].neighbors[k] == nb {
-                                    mesh.triangles[N_aq as usize].neighbors[k] = ti;
+                                if mesh.triangles[n_aq as usize].neighbors[k] == nb {
+                                    mesh.triangles[n_aq as usize].neighbors[k] = ti;
                                     break;
                                 }
                             }
                         }
-                        if N_bp >= 0 {
+                        if n_bp >= 0 {
                             for k in 0..3 {
-                                if mesh.triangles[N_bp as usize].neighbors[k] == ti {
-                                    mesh.triangles[N_bp as usize].neighbors[k] = nb;
+                                if mesh.triangles[n_bp as usize].neighbors[k] == ti {
+                                    mesh.triangles[n_bp as usize].neighbors[k] = nb;
                                     break;
                                 }
                             }
                         }
-                        v2tDrop(&mut v2t, ti, &oVti);
-                        v2tDrop(&mut v2t, nb, &oVnb);
-                        v2tAddCurrent(mesh, &mut v2t, ti);
-                        v2tAddCurrent(mesh, &mut v2t, nb);
-                        anyFixed = true;
+                        v2t_drop(&mut v2t, ti, &o_vti);
+                        v2t_drop(&mut v2t, nb, &o_vnb);
+                        v2t_add_current(mesh, &mut v2t, ti);
+                        v2t_add_current(mesh, &mut v2t, nb);
+                        any_fixed = true;
                         continue 'nextSeg;
                     }
                 }
@@ -440,22 +438,22 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
     for seg in &mesh.segments {
         let su = seg.v0;
         let sv = seg.v1;
-        if mesh.hasEdge(su, sv, &v2t) {
+        if mesh.has_edge(su, sv, &v2t) {
             continue;
         }
 
-        let mut crossedSet: BTreeSet<i32> = BTreeSet::new();
+        let mut crossed_set: BTreeSet<i32> = BTreeSet::new();
         {
             let mut stk: Vec<i32> = vec![];
             for vi in [su, sv] {
                 for &ti in &v2t[vi as usize] {
-                    consider(mesh, su, sv, ti, &mut crossedSet, &mut stk);
+                    consider(mesh, su, sv, ti, &mut crossed_set, &mut stk);
                 }
             }
             while let Some(ti) = stk.pop() {
                 let t = &mesh.triangles[ti as usize];
                 for j in 0..3 {
-                    consider(mesh, su, sv, t.neighbors[j], &mut crossedSet, &mut stk);
+                    consider(mesh, su, sv, t.neighbors[j], &mut crossed_set, &mut stk);
                 }
             }
         }
@@ -466,12 +464,12 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                     continue;
                 }
                 for j in 0..3 {
-                    if crossedSet.contains(&t.neighbors[j]) {
+                    if crossed_set.contains(&t.neighbors[j]) {
                         for k in 0..3 {
                             let a = t.v[k];
                             let b = t.v[(k + 1) % 3];
-                            if segsCross(mesh, su, sv, a, b) {
-                                crossedSet.insert(ti);
+                            if segs_cross(mesh, su, sv, a, b) {
+                                crossed_set.insert(ti);
                                 break;
                             }
                         }
@@ -481,32 +479,32 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
             }
         }
 
-        if !crossedSet.is_empty() {
-            let mut bndEdges: Vec<BndEdge> = vec![];
-            for &ti in &crossedSet {
+        if !crossed_set.is_empty() {
+            let mut bnd_edges: Vec<BndEdge> = vec![];
+            for &ti in &crossed_set {
                 let t = &mesh.triangles[ti as usize];
                 for j in 0..3 {
                     let nb = t.neighbors[j];
-                    if nb < 0 || !crossedSet.contains(&nb) {
-                        bndEdges.push(BndEdge {
+                    if nb < 0 || !crossed_set.contains(&nb) {
+                        bnd_edges.push(BndEdge {
                             v0: t.v[j],
                             v1: t.v[(j + 1) % 3],
-                            outerTri: nb,
+                            outer_tri: nb,
                         });
                     }
                 }
             }
 
-            let mut adjMap: BTreeMap<i32, Vec<(i32, i32)>> = BTreeMap::new();
-            for i in 0..bndEdges.len() {
-                adjMap
-                    .entry(bndEdges[i].v0)
+            let mut adj_map: BTreeMap<i32, Vec<(i32, i32)>> = BTreeMap::new();
+            for i in 0..bnd_edges.len() {
+                adj_map
+                    .entry(bnd_edges[i].v0)
                     .or_default()
-                    .push((bndEdges[i].v1, i as i32));
+                    .push((bnd_edges[i].v1, i as i32));
             }
-            for (&v, edges) in adjMap.iter_mut() {
+            for (&v, edges) in adj_map.iter_mut() {
                 if edges.len() > 1 {
-                    cppSortBy(edges, |a, b| {
+                    cpp_sort_by(edges, |a, b| {
                         let ax = mesh.vertices[a.0 as usize].x - mesh.vertices[v as usize].x;
                         let ay = mesh.vertices[a.0 as usize].y - mesh.vertices[v as usize].y;
                         let bx = mesh.vertices[b.0 as usize].x - mesh.vertices[v as usize].x;
@@ -519,122 +517,122 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
             }
 
             let mut poly: Vec<i32> = vec![];
-            let mut usedEdges: BTreeSet<i32> = BTreeSet::new();
-            let startV = bndEdges[0].v0;
-            let mut curV = startV;
-            let mut prevV = -1;
-            let mut chainOK = true;
-            for _iter in 0..bndEdges.len() as i32 + 1 {
-                poly.push(curV);
-                let outs = adjMap.entry(curV).or_default().clone();
-                let mut bestIdx = -1;
-                if outs.len() == 1 && !usedEdges.contains(&outs[0].1) {
-                    bestIdx = 0;
-                } else if prevV >= 0 {
-                    let inDx = mesh.vertices[curV as usize].x - mesh.vertices[prevV as usize].x;
-                    let inDy = mesh.vertices[curV as usize].y - mesh.vertices[prevV as usize].y;
-                    let inAngle = inDy.atan2(inDx);
-                    let mut bestTurn = 1e30;
+            let mut used_edges: BTreeSet<i32> = BTreeSet::new();
+            let start_v = bnd_edges[0].v0;
+            let mut cur_v = start_v;
+            let mut prev_v = -1;
+            let mut chain_ok = true;
+            for _iter in 0..bnd_edges.len() as i32 + 1 {
+                poly.push(cur_v);
+                let outs = adj_map.entry(cur_v).or_default().clone();
+                let mut best_idx = -1;
+                if outs.len() == 1 && !used_edges.contains(&outs[0].1) {
+                    best_idx = 0;
+                } else if prev_v >= 0 {
+                    let in_dx = mesh.vertices[cur_v as usize].x - mesh.vertices[prev_v as usize].x;
+                    let in_dy = mesh.vertices[cur_v as usize].y - mesh.vertices[prev_v as usize].y;
+                    let in_angle = in_dy.atan2(in_dx);
+                    let mut best_turn = 1e30;
                     for k in 0..outs.len() {
-                        if usedEdges.contains(&outs[k].1) {
+                        if used_edges.contains(&outs[k].1) {
                             continue;
                         }
                         let ox =
-                            mesh.vertices[outs[k].0 as usize].x - mesh.vertices[curV as usize].x;
+                            mesh.vertices[outs[k].0 as usize].x - mesh.vertices[cur_v as usize].x;
                         let oy =
-                            mesh.vertices[outs[k].0 as usize].y - mesh.vertices[curV as usize].y;
-                        let outAngle = oy.atan2(ox);
-                        let mut turn = outAngle - inAngle;
+                            mesh.vertices[outs[k].0 as usize].y - mesh.vertices[cur_v as usize].y;
+                        let out_angle = oy.atan2(ox);
+                        let mut turn = out_angle - in_angle;
                         while turn <= 0.0 {
                             turn += 2.0 * std::f64::consts::PI;
                         }
-                        if turn < bestTurn
-                            || (turn == bestTurn
-                                && bestIdx >= 0
-                                && outs[k].0 < outs[bestIdx as usize].0)
+                        if turn < best_turn
+                            || (turn == best_turn
+                                && best_idx >= 0
+                                && outs[k].0 < outs[best_idx as usize].0)
                         {
-                            bestTurn = turn;
-                            bestIdx = k as i32;
+                            best_turn = turn;
+                            best_idx = k as i32;
                         }
                     }
                 } else {
                     for k in 0..outs.len() {
-                        if !usedEdges.contains(&outs[k].1) {
-                            bestIdx = k as i32;
+                        if !used_edges.contains(&outs[k].1) {
+                            best_idx = k as i32;
                             break;
                         }
                     }
                 }
-                if bestIdx < 0 {
-                    chainOK = false;
+                if best_idx < 0 {
+                    chain_ok = false;
                     break;
                 }
-                usedEdges.insert(outs[bestIdx as usize].1);
-                prevV = curV;
-                curV = outs[bestIdx as usize].0;
-                if curV == startV && poly.len() > 2 {
+                used_edges.insert(outs[best_idx as usize].1);
+                prev_v = cur_v;
+                cur_v = outs[best_idx as usize].0;
+                if cur_v == start_v && poly.len() > 2 {
                     break;
                 }
             }
-            if poly.len() >= 3 && curV != startV {
-                chainOK = false;
+            if poly.len() >= 3 && cur_v != start_v {
+                chain_ok = false;
             }
 
-            let mut newTris: Vec<[i32; 3]> = vec![];
-            if chainOK && poly.len() >= 3 {
-                let mut suIdx = -1;
-                let mut svIdx = -1;
+            let mut new_tris: Vec<[i32; 3]> = vec![];
+            if chain_ok && poly.len() >= 3 {
+                let mut su_idx = -1;
+                let mut sv_idx = -1;
                 for i in 0..poly.len() {
                     if poly[i] == su {
-                        suIdx = i as i32;
+                        su_idx = i as i32;
                     }
                     if poly[i] == sv {
-                        svIdx = i as i32;
+                        sv_idx = i as i32;
                     }
                 }
-                if suIdx >= 0 && svIdx >= 0 {
+                if su_idx >= 0 && sv_idx >= 0 {
                     let n = poly.len() as i32;
                     let mut poly1 = vec![];
                     let mut poly2 = vec![];
-                    let mut i = suIdx;
+                    let mut i = su_idx;
                     loop {
                         poly1.push(poly[i as usize]);
-                        if i == svIdx {
+                        if i == sv_idx {
                             break;
                         }
                         i = (i + 1) % n;
                     }
-                    let mut i = svIdx;
+                    let mut i = sv_idx;
                     loop {
                         poly2.push(poly[i as usize]);
-                        if i == suIdx {
+                        if i == su_idx {
                             break;
                         }
                         i = (i + 1) % n;
                     }
-                    let t1 = earClip(mesh, &poly1);
-                    let t2 = earClip(mesh, &poly2);
+                    let t1 = ear_clip(mesh, &poly1);
+                    let t2 = ear_clip(mesh, &poly2);
                     if t1.len() as i32 == (poly1.len() as i32 - 2).max(0)
                         && t2.len() as i32 == (poly2.len() as i32 - 2).max(0)
                     {
-                        newTris.extend(t1);
-                        newTris.extend(t2);
+                        new_tris.extend(t1);
+                        new_tris.extend(t2);
                     }
                 } else {
-                    let tt = earClip(mesh, &poly);
+                    let tt = ear_clip(mesh, &poly);
                     if tt.len() as i32 == (poly.len() as i32 - 2).max(0) {
-                        newTris = tt;
+                        new_tris = tt;
                     }
                 }
             }
 
-            if !newTris.is_empty() {
-                let onPoly: BTreeSet<i32> = poly.iter().copied().collect();
+            if !new_tris.is_empty() {
+                let on_poly: BTreeSet<i32> = poly.iter().copied().collect();
                 let mut enclosed: BTreeSet<i32> = BTreeSet::new();
-                for &ti in &crossedSet {
+                for &ti in &crossed_set {
                     for j in 0..3 {
                         let v = mesh.triangles[ti as usize].v[j];
-                        if !onPoly.contains(&v) {
+                        if !on_poly.contains(&v) {
                             enclosed.insert(v);
                         }
                     }
@@ -642,10 +640,10 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                 'enclosed: for v in enclosed {
                     let mut placed = false;
                     let mut k = 0usize;
-                    while k < newTris.len() && !placed {
-                        let a = newTris[k][0];
-                        let b = newTris[k][1];
-                        let c = newTris[k][2];
+                    while k < new_tris.len() && !placed {
+                        let a = new_tris[k][0];
+                        let b = new_tris[k][1];
+                        let c = new_tris[k][2];
                         let o = [
                             orient2d(
                                 &mesh.vertices[a as usize],
@@ -671,9 +669,9 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                             + i32::from(o[1] == 0.0)
                             + i32::from(o[2] == 0.0);
                         if nz == 0 {
-                            newTris[k] = [a, b, v];
-                            newTris.push([b, c, v]);
-                            newTris.push([c, a, v]);
+                            new_tris[k] = [a, b, v];
+                            new_tris.push([b, c, v]);
+                            new_tris.push([c, a, v]);
                             placed = true;
                         } else if nz == 1 {
                             let (e0, e1, ap) = if o[0] == 0.0 {
@@ -688,7 +686,7 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                             }
                             let mut k2 = -1;
                             let mut ap2 = -1;
-                            for m in 0..newTris.len() {
+                            for m in 0..new_tris.len() {
                                 if k2 >= 0 {
                                     break;
                                 }
@@ -696,9 +694,9 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                                     continue;
                                 }
                                 for j in 0..3 {
-                                    if newTris[m][j] == e1 && newTris[m][(j + 1) % 3] == e0 {
+                                    if new_tris[m][j] == e1 && new_tris[m][(j + 1) % 3] == e0 {
                                         k2 = m as i32;
-                                        ap2 = newTris[m][(j + 2) % 3];
+                                        ap2 = new_tris[m][(j + 2) % 3];
                                         break;
                                     }
                                 }
@@ -706,75 +704,75 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                             if k2 < 0 {
                                 break;
                             }
-                            newTris[k] = [e0, v, ap];
-                            newTris[k2 as usize] = [e1, v, ap2];
-                            newTris.push([v, e1, ap]);
-                            newTris.push([v, e0, ap2]);
+                            new_tris[k] = [e0, v, ap];
+                            new_tris[k2 as usize] = [e1, v, ap2];
+                            new_tris.push([v, e1, ap]);
+                            new_tris.push([v, e0, ap2]);
                             placed = true;
                         } else {
                             break;
                         }
                     }
                     if !placed {
-                        newTris.clear();
+                        new_tris.clear();
                         break 'enclosed;
                     }
                 }
             }
 
-            if !newTris.is_empty() {
-                let mut crossedVec: Vec<i32> = crossedSet.iter().copied().collect();
-                cppSortBy(&mut crossedVec, |a, b| a < b);
-                let mut oldCrossedV2 = Vec::with_capacity(crossedVec.len());
-                for &ct in &crossedVec {
-                    oldCrossedV2.push(mesh.triangles[ct as usize].v);
+            if !new_tris.is_empty() {
+                let mut crossed_vec: Vec<i32> = crossed_set.iter().copied().collect();
+                cpp_sort_by(&mut crossed_vec, |a, b| a < b);
+                let mut old_crossed_v2 = Vec::with_capacity(crossed_vec.len());
+                for &ct in &crossed_vec {
+                    old_crossed_v2.push(mesh.triangles[ct as usize].v);
                 }
-                let totalNew = newTris.len() as i32;
-                let totalOld = crossedVec.len() as i32;
+                let total_new = new_tris.len() as i32;
+                let total_old = crossed_vec.len() as i32;
                 let mut slots = vec![];
-                for i in 0..totalOld.min(totalNew) {
-                    slots.push(crossedVec[i as usize]);
+                for i in 0..total_old.min(total_new) {
+                    slots.push(crossed_vec[i as usize]);
                 }
-                while slots.len() < totalNew as usize {
+                while slots.len() < total_new as usize {
                     slots.push(mesh.triangles.len() as i32);
-                    mesh.triangles.push(crate::delaunay::deadTriangle());
+                    mesh.triangles.push(crate::delaunay::dead_triangle());
                 }
-                for i in totalNew..totalOld {
-                    mesh.triangles[crossedVec[i as usize] as usize].v = [-1, -1, -1];
-                    mesh.triangles[crossedVec[i as usize] as usize].neighbors = [-1, -1, -1];
+                for i in total_new..total_old {
+                    mesh.triangles[crossed_vec[i as usize] as usize].v = [-1, -1, -1];
+                    mesh.triangles[crossed_vec[i as usize] as usize].neighbors = [-1, -1, -1];
                 }
-                for i in 0..totalNew as usize {
+                for i in 0..total_new as usize {
                     let s = slots[i] as usize;
-                    mesh.triangles[s].v = newTris[i];
+                    mesh.triangles[s].v = new_tris[i];
                     mesh.triangles[s].neighbors = [-1, -1, -1];
                 }
 
-                let mut edgeMap2: BTreeMap<(i32, i32), (i32, i32)> = BTreeMap::new();
-                for i in 0..totalNew as usize {
+                let mut edge_map2: BTreeMap<(i32, i32), (i32, i32)> = BTreeMap::new();
+                for i in 0..total_new as usize {
                     let s = slots[i] as usize;
                     for j in 0..3 {
                         let tv = mesh.triangles[s].v;
-                        let key = edgeKey(tv[j], tv[(j + 1) % 3]);
-                        if let Some((os, oe)) = edgeMap2.remove(&key) {
+                        let key = edge_key(tv[j], tv[(j + 1) % 3]);
+                        if let Some((os, oe)) = edge_map2.remove(&key) {
                             mesh.triangles[s].neighbors[j] = os;
                             mesh.triangles[os as usize].neighbors[oe as usize] = s as i32;
                         } else {
-                            edgeMap2.insert(key, (s as i32, j as i32));
+                            edge_map2.insert(key, (s as i32, j as i32));
                         }
                     }
                 }
 
-                for be in &bndEdges {
-                    let key = edgeKey(be.v0, be.v1);
-                    if let Some(&(s, j)) = edgeMap2.get(&key) {
-                        mesh.triangles[s as usize].neighbors[j as usize] = be.outerTri;
-                        if be.outerTri >= 0 {
+                for be in &bnd_edges {
+                    let key = edge_key(be.v0, be.v1);
+                    if let Some(&(s, j)) = edge_map2.get(&key) {
+                        mesh.triangles[s as usize].neighbors[j as usize] = be.outer_tri;
+                        if be.outer_tri >= 0 {
                             for k in 0..3 {
-                                let ot = &mut mesh.triangles[be.outerTri as usize];
-                                if crossedSet.contains(&ot.neighbors[k]) {
+                                let ot = &mut mesh.triangles[be.outer_tri as usize];
+                                if crossed_set.contains(&ot.neighbors[k]) {
                                     let e0 = ot.v[k];
                                     let e1 = ot.v[(k + 1) % 3];
-                                    if edgeKey(e0, e1) == key {
+                                    if edge_key(e0, e1) == key {
                                         ot.neighbors[k] = s;
                                         break;
                                     }
@@ -784,20 +782,20 @@ pub fn enforceConstraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -
                     }
                 }
 
-                for i in 0..crossedVec.len() {
-                    v2tDrop(&mut v2t, crossedVec[i], &oldCrossedV2[i]);
+                for i in 0..crossed_vec.len() {
+                    v2t_drop(&mut v2t, crossed_vec[i], &old_crossed_v2[i]);
                 }
-                for i in 0..totalNew {
-                    v2tAddCurrent(mesh, &mut v2t, slots[i as usize]);
+                for i in 0..total_new {
+                    v2t_add_current(mesh, &mut v2t, slots[i as usize]);
                 }
             }
         }
     }
 
     let mut miss = 0;
-    v2t = buildV2T(mesh);
+    v2t = build_v2t(mesh);
     for s in &mesh.segments {
-        if !mesh.hasEdge(s.v0, s.v1, &v2t) {
+        if !mesh.has_edge(s.v0, s.v1, &v2t) {
             miss += 1;
             if !quiet {
                 eprintln!(

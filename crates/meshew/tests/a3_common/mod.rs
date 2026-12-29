@@ -3,7 +3,7 @@
 
 use meshew::{
     AGEDef, Hole, Mesh, OpenMode, Options, PBCDef, PBCNodePair, Point, Region, Segment, Triangle,
-    fileExists, openWithRetry, readFemFile, readNodeFile, readPolyFile,
+    file_exists, open_with_retry, read_fem_file, read_node_file, read_poly_file,
 };
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -174,11 +174,11 @@ fn dump_age(out: &mut String, index: usize, age: &AGEDef) {
     push_name(out, &age.name);
     write!(out, " {}", age.format).expect("write AGE");
     for value in [
-        age.innerAngle,
-        age.outerAngle,
+        age.inner_angle,
+        age.outer_angle,
         age.ri,
         age.ro,
-        age.totalArcLength,
+        age.total_arc_length,
         age.cx,
         age.cy,
     ] {
@@ -188,14 +188,14 @@ fn dump_age(out: &mut String, index: usize, age: &AGEDef) {
         out,
         " {} {} {}",
         age.n,
-        age.innerNodes.len(),
-        age.outerNodes.len()
+        age.inner_nodes.len(),
+        age.outer_nodes.len()
     )
     .expect("write AGE");
-    for (node_index, node) in age.innerNodes.iter().enumerate() {
+    for (node_index, node) in age.inner_nodes.iter().enumerate() {
         writeln!(out, "age_inner {index} {node_index} {node}").expect("write AGE inner ring");
     }
-    for (node_index, node) in age.outerNodes.iter().enumerate() {
+    for (node_index, node) in age.outer_nodes.iter().enumerate() {
         writeln!(out, "age_outer {index} {node_index} {node}").expect("write AGE outer ring");
     }
 }
@@ -273,7 +273,7 @@ fn finished(
 #[allow(dead_code)] // Each integration test compiles this shared module separately.
 pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
     let filename = path.to_str().expect("UTF-8 fixture path");
-    if !fileExists(filename) || openWithRetry(filename, OpenMode::Input, true).is_none() {
+    if !file_exists(filename) || open_with_retry(filename, OpenMode::Input, true).is_none() {
         return finished(2, Mesh::default(), Options::default(), 0, 0);
     }
 
@@ -283,11 +283,11 @@ pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
     let mut n_markers = 0;
     let ok = match kind {
         ReaderKind::Node => {
-            readNodeFile(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers).is_ok()
+            read_node_file(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers).is_ok()
         }
         ReaderKind::Poly => {
             options.pslg = true;
-            readPolyFile(filename, &mut mesh, &mut n_attribs).is_ok()
+            read_poly_file(filename, &mut mesh, &mut n_attribs).is_ok()
         }
         ReaderKind::Fem => {
             let Mesh {
@@ -298,7 +298,7 @@ pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
                 age_defs,
                 ..
             } = &mut mesh;
-            readFemFile(
+            read_fem_file(
                 filename,
                 vertices,
                 segments,
@@ -325,7 +325,7 @@ pub struct MeshInput {
 #[allow(dead_code)] // Each integration test compiles this shared module separately.
 pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
     let filename = path.to_str().expect("UTF-8 fixture path");
-    if !fileExists(filename) || openWithRetry(filename, OpenMode::Input, true).is_none() {
+    if !file_exists(filename) || open_with_retry(filename, OpenMode::Input, true).is_none() {
         return MeshInput {
             status: 2,
             mesh: Mesh::default(),
@@ -340,11 +340,11 @@ pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
     let mut n_markers = 0;
     let ok = match kind {
         ReaderKind::Node => {
-            readNodeFile(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers).is_ok()
+            read_node_file(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers).is_ok()
         }
         ReaderKind::Poly => {
             options.pslg = true;
-            readPolyFile(filename, &mut mesh, &mut n_attribs).is_ok()
+            read_poly_file(filename, &mut mesh, &mut n_attribs).is_ok()
         }
         ReaderKind::Fem => {
             let Mesh {
@@ -355,7 +355,7 @@ pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
                 age_defs,
                 ..
             } = &mut mesh;
-            readFemFile(
+            read_fem_file(
                 filename,
                 vertices,
                 segments,

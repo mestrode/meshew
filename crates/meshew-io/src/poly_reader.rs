@@ -3,26 +3,24 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! `.node` and `.poly` readers transliterated from `tangle.cpp`.
-
-#![allow(non_snake_case)]
 // Stage 0 keeps the C++ index loops and cursor structure for source diffing.
 #![allow(clippy::needless_range_loop, clippy::collapsible_if)]
 
-use crate::file_io::{OpenMode, openWithRetry};
+use crate::file_io::{OpenMode, open_with_retry};
 use crate::mesh::{
-    Hole, Marker, Mesh, PBCDef, Point, Region, Segment, TangleError, cppIntCast, cppMax, cppMin,
-    reportError,
+    Hole, Marker, Mesh, PBCDef, Point, Region, Segment, TangleError, cpp_int_cast, cpp_max,
+    cpp_min, report_error,
 };
 use crate::strtod_impl::strtod;
 use std::io::Read;
 
-fn isStrtolSpace(byte: u8) -> bool {
+fn is_strtol_space(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)
 }
 
-fn strtolPrefix(input: &[u8]) -> Option<(i64, usize)> {
+fn strtol_prefix(input: &[u8]) -> Option<(i64, usize)> {
     let mut cursor = 0;
-    while input.get(cursor).is_some_and(|byte| isStrtolSpace(*byte)) {
+    while input.get(cursor).is_some_and(|byte| is_strtol_space(*byte)) {
         cursor += 1;
     }
     let negative = match input.get(cursor) {
@@ -73,7 +71,7 @@ pub struct TokScan {
 
 impl TokScan {
     pub fn load(&mut self, filename: &str) -> bool {
-        let Some(mut file) = openWithRetry(filename, OpenMode::Input, true) else {
+        let Some(mut file) = open_with_retry(filename, OpenMode::Input, true) else {
             return false;
         };
         self.buf.clear();
@@ -84,7 +82,7 @@ impl TokScan {
         true
     }
 
-    fn skipWs(&mut self) {
+    fn skip_ws(&mut self) {
         while self
             .buf
             .get(self.pos)
@@ -94,22 +92,22 @@ impl TokScan {
         }
     }
 
-    fn skipComments(&mut self) {
-        self.skipWs();
+    fn skip_comments(&mut self) {
+        self.skip_ws();
         while self.buf.get(self.pos) == Some(&b'#') {
             while self.buf.get(self.pos).is_some_and(|byte| *byte != b'\n') {
                 self.pos += 1;
             }
-            self.skipWs();
+            self.skip_ws();
         }
     }
 
-    fn nextInt(&mut self, value: &mut i32) -> bool {
-        self.skipWs();
+    fn next_int(&mut self, value: &mut i32) -> bool {
+        self.skip_ws();
         if self.pos >= self.buf.len() {
             return false;
         }
-        let Some((parsed, consumed)) = strtolPrefix(&self.buf[self.pos..]) else {
+        let Some((parsed, consumed)) = strtol_prefix(&self.buf[self.pos..]) else {
             return false;
         };
         *value = parsed as i32;
@@ -117,8 +115,8 @@ impl TokScan {
         true
     }
 
-    fn nextDouble(&mut self, value: &mut f64) -> bool {
-        self.skipWs();
+    fn next_double(&mut self, value: &mut f64) -> bool {
+        self.skip_ws();
         if self.pos >= self.buf.len() {
             return false;
         }
@@ -130,7 +128,7 @@ impl TokScan {
         true
     }
 
-    fn skipToEol(&mut self) {
+    fn skip_to_eol(&mut self) {
         while self.buf.get(self.pos).is_some_and(|byte| *byte != b'\n') {
             self.pos += 1;
         }
@@ -139,7 +137,7 @@ impl TokScan {
         }
     }
 
-    fn lineDouble(&mut self, value: &mut f64) -> bool {
+    fn line_double(&mut self, value: &mut f64) -> bool {
         while self
             .buf
             .get(self.pos)
@@ -151,69 +149,69 @@ impl TokScan {
             if let Some((parsed, consumed)) = strtod(&self.buf[self.pos..]) {
                 *value = parsed;
                 self.pos += consumed;
-                self.skipToEol();
+                self.skip_to_eol();
                 return true;
             }
         }
-        self.skipToEol();
+        self.skip_to_eol();
         false
     }
 }
 
-pub fn readNodeFile(
+pub fn read_node_file(
     filename: &str,
     pts: &mut Vec<Point>,
-    nAttribs: &mut i32,
-    nMarkers: &mut i32,
+    n_attribs: &mut i32,
+    n_markers: &mut i32,
 ) -> Result<(), TangleError> {
     let mut scanner = TokScan::default();
     if !scanner.load(filename) {
         return Err(TangleError::Parse(format!("Cannot open {filename}")));
     }
-    scanner.skipComments();
+    scanner.skip_comments();
     let mut n = 0;
     let mut dim = 0;
-    scanner.nextInt(&mut n);
-    scanner.nextInt(&mut dim);
-    scanner.nextInt(nAttribs);
-    scanner.nextInt(nMarkers);
+    scanner.next_int(&mut n);
+    scanner.next_int(&mut dim);
+    scanner.next_int(n_attribs);
+    scanner.next_int(n_markers);
     pts.resize(n as usize, Point::default());
     for i in 0..n as usize {
-        scanner.skipComments();
+        scanner.skip_comments();
         let mut idx = 0;
         let mut x = pts[i].x;
         let mut y = pts[i].y;
-        scanner.nextInt(&mut idx);
-        scanner.nextDouble(&mut x);
-        scanner.nextDouble(&mut y);
+        scanner.next_int(&mut idx);
+        scanner.next_double(&mut x);
+        scanner.next_double(&mut y);
         pts[i].id = idx;
         pts[i].x = x;
         pts[i].y = y;
-        pts[i].attribs.resize(*nAttribs as usize, 0.0);
-        for a in 0..*nAttribs as usize {
+        pts[i].attribs.resize(*n_attribs as usize, 0.0);
+        for a in 0..*n_attribs as usize {
             let mut value = pts[i].attribs[a];
-            scanner.nextDouble(&mut value);
+            scanner.next_double(&mut value);
             pts[i].attribs[a] = value;
         }
-        if *nMarkers > 0 {
+        if *n_markers > 0 {
             let mut marker = pts[i].marker.as_raw();
-            scanner.nextInt(&mut marker);
+            scanner.next_int(&mut marker);
             pts[i].marker = Marker::from_raw(marker);
         } else {
             pts[i].marker = Marker::ZERO;
         }
         let mut lval = 0.0;
-        if scanner.lineDouble(&mut lval) {
+        if scanner.line_double(&mut lval) {
             pts[i].lfs = lval;
         }
     }
     Ok(())
 }
 
-pub fn readPolyFile(
+pub fn read_poly_file(
     filename: &str,
     mesh: &mut Mesh,
-    nAttribs: &mut i32,
+    n_attribs: &mut i32,
 ) -> Result<(), TangleError> {
     let Mesh {
         vertices: pts,
@@ -228,80 +226,80 @@ pub fn readPolyFile(
     if !scanner.load(filename) {
         return Err(TangleError::Parse(format!("Cannot open {filename}")));
     }
-    scanner.skipComments();
+    scanner.skip_comments();
     let mut nv = 0;
     let mut dim = 0;
     let mut nmark = 0;
-    scanner.nextInt(&mut nv);
-    scanner.nextInt(&mut dim);
-    scanner.nextInt(nAttribs);
-    scanner.nextInt(&mut nmark);
+    scanner.next_int(&mut nv);
+    scanner.next_int(&mut dim);
+    scanner.next_int(n_attribs);
+    scanner.next_int(&mut nmark);
 
-    let mut firstVertIdx = i32::MAX;
+    let mut first_vert_idx = i32::MAX;
     if nv == 0 {
-        let mut nodeFile = filename.to_string();
-        if let Some(pos) = nodeFile.rfind(".poly") {
-            nodeFile = format!("{}.node", &nodeFile[..pos]);
+        let mut node_file = filename.to_string();
+        if let Some(pos) = node_file.rfind(".poly") {
+            node_file = format!("{}.node", &node_file[..pos]);
         }
         let mut nm2 = 0;
-        if let Err(error) = readNodeFile(&nodeFile, pts, nAttribs, &mut nm2) {
-            reportError(&error);
+        if let Err(error) = read_node_file(&node_file, pts, n_attribs, &mut nm2) {
+            report_error(&error);
             return Err(TangleError::Parse(format!(
-                "Poly file declares 0 nodes but companion .node ({nodeFile}) could not be read"
+                "Poly file declares 0 nodes but companion .node ({node_file}) could not be read"
             )));
         }
         for point in pts.iter() {
-            firstVertIdx = firstVertIdx.min(point.id);
+            first_vert_idx = first_vert_idx.min(point.id);
         }
     } else {
         pts.resize(nv as usize, Point::default());
         for i in 0..nv as usize {
-            scanner.skipComments();
+            scanner.skip_comments();
             let mut idx = 0;
             let mut x = pts[i].x;
             let mut y = pts[i].y;
-            scanner.nextInt(&mut idx);
-            scanner.nextDouble(&mut x);
-            scanner.nextDouble(&mut y);
+            scanner.next_int(&mut idx);
+            scanner.next_double(&mut x);
+            scanner.next_double(&mut y);
             pts[i].id = idx;
             pts[i].x = x;
             pts[i].y = y;
-            firstVertIdx = firstVertIdx.min(idx);
-            pts[i].attribs.resize(*nAttribs as usize, 0.0);
-            for a in 0..*nAttribs as usize {
+            first_vert_idx = first_vert_idx.min(idx);
+            pts[i].attribs.resize(*n_attribs as usize, 0.0);
+            for a in 0..*n_attribs as usize {
                 let mut value = pts[i].attribs[a];
-                scanner.nextDouble(&mut value);
+                scanner.next_double(&mut value);
                 pts[i].attribs[a] = value;
             }
             if nmark > 0 {
                 let mut marker = pts[i].marker.as_raw();
-                scanner.nextInt(&mut marker);
+                scanner.next_int(&mut marker);
                 pts[i].marker = Marker::from_raw(marker);
             } else {
                 pts[i].marker = Marker::ZERO;
             }
             let mut lval = 0.0;
-            if scanner.lineDouble(&mut lval) {
+            if scanner.line_double(&mut lval) {
                 pts[i].lfs = lval;
             }
         }
     }
-    let base = if firstVertIdx == 0 { 0 } else { 1 };
+    let base = if first_vert_idx == 0 { 0 } else { 1 };
 
-    scanner.skipComments();
+    scanner.skip_comments();
     let mut ns = 0;
     let mut smark = 0;
-    scanner.nextInt(&mut ns);
-    scanner.nextInt(&mut smark);
+    scanner.next_int(&mut ns);
+    scanner.next_int(&mut smark);
     segs.resize(ns as usize, Segment::default());
     for i in 0..ns as usize {
-        scanner.skipComments();
+        scanner.skip_comments();
         let mut idx = 0;
         let mut v0 = segs[i].v0;
         let mut v1 = segs[i].v1;
-        scanner.nextInt(&mut idx);
-        scanner.nextInt(&mut v0);
-        scanner.nextInt(&mut v1);
+        scanner.next_int(&mut idx);
+        scanner.next_int(&mut v0);
+        scanner.next_int(&mut v1);
         segs[i].v0 = v0 - base;
         segs[i].v1 = v1 - base;
         for v in [segs[i].v0, segs[i].v1] {
@@ -315,77 +313,77 @@ pub fn readPolyFile(
         }
         if smark > 0 {
             let mut marker = segs[i].marker.as_raw();
-            scanner.nextInt(&mut marker);
+            scanner.next_int(&mut marker);
             segs[i].marker = Marker::from_raw(marker);
         } else {
             segs[i].marker = Marker::ZERO;
         }
         let mut lval = 0.0;
-        if scanner.lineDouble(&mut lval) {
+        if scanner.line_double(&mut lval) {
             segs[i].lfs = lval;
         }
     }
 
-    scanner.skipComments();
+    scanner.skip_comments();
     let mut nh = 0;
-    scanner.nextInt(&mut nh);
+    scanner.next_int(&mut nh);
     holes.resize(nh as usize, Hole::default());
     for i in 0..nh as usize {
-        scanner.skipComments();
+        scanner.skip_comments();
         let mut idx = 0;
         let mut x = holes[i].x;
         let mut y = holes[i].y;
-        scanner.nextInt(&mut idx);
-        scanner.nextDouble(&mut x);
-        scanner.nextDouble(&mut y);
+        scanner.next_int(&mut idx);
+        scanner.next_double(&mut x);
+        scanner.next_double(&mut y);
         holes[i].x = x;
         holes[i].y = y;
     }
 
-    scanner.skipComments();
+    scanner.skip_comments();
     let mut nr = 0;
-    if scanner.nextInt(&mut nr) {
+    if scanner.next_int(&mut nr) {
         regions.resize(nr as usize, Region::default());
         for i in 0..nr as usize {
-            scanner.skipComments();
+            scanner.skip_comments();
             let mut idx = 0;
             let mut x = regions[i].x;
             let mut y = regions[i].y;
             let mut attrib = regions[i].attrib;
-            scanner.nextInt(&mut idx);
-            scanner.nextDouble(&mut x);
-            scanner.nextDouble(&mut y);
-            scanner.nextDouble(&mut attrib);
+            scanner.next_int(&mut idx);
+            scanner.next_double(&mut x);
+            scanner.next_double(&mut y);
+            scanner.next_double(&mut attrib);
             regions[i].x = x;
             regions[i].y = y;
             regions[i].attrib = attrib;
             regions[i].max_area = -1.0;
             let mut aval = 0.0;
-            if scanner.lineDouble(&mut aval) {
+            if scanner.line_double(&mut aval) {
                 regions[i].max_area = aval;
             }
         }
     }
 
-    let mut polyArcs: Vec<[i32; 3]> = Vec::new();
-    let nPlainSegs = segs.len();
-    scanner.skipComments();
-    let mut nArcs = 0;
-    let mut arcHasMarkers = 0;
-    if scanner.nextInt(&mut nArcs) && scanner.nextInt(&mut arcHasMarkers) {
-        for _ in 0..nArcs {
-            scanner.skipComments();
-            let arcFirst = segs.len();
+    let mut poly_arcs: Vec<[i32; 3]> = Vec::new();
+    let n_plain_segs = segs.len();
+    scanner.skip_comments();
+    let mut n_arcs = 0;
+    let mut arc_has_markers = 0;
+    if scanner.next_int(&mut n_arcs) && scanner.next_int(&mut arc_has_markers) {
+        for _ in 0..n_arcs {
+            scanner.skip_comments();
+            let arc_first = segs.len();
             let mut idx = 0;
             let mut v0 = 0;
             let mut v1 = 0;
             let mut angle = 0.0;
-            let mut maxSegAngle = 0.0;
-            scanner.nextInt(&mut idx);
-            scanner.nextInt(&mut v0);
-            scanner.nextInt(&mut v1);
-            scanner.nextDouble(&mut angle);
-            scanner.nextDouble(&mut maxSegAngle);
+            let mut max_seg_angle = 0.0;
+            scanner.next_int(&mut idx);
+            scanner.next_int(&mut v0);
+            scanner.next_int(&mut v1);
+            scanner.next_double(&mut angle);
+            scanner.next_double(&mut max_seg_angle);
             v0 -= base;
             v1 -= base;
             for v in [v0, v1] {
@@ -398,22 +396,22 @@ pub fn readPolyFile(
                 }
             }
             let mut marker = 0;
-            if arcHasMarkers != 0 {
-                scanner.nextInt(&mut marker);
+            if arc_has_markers != 0 {
+                scanner.next_int(&mut marker);
             }
-            let mut arcLfs = -1.0;
+            let mut arc_lfs = -1.0;
             let mut lval = 0.0;
-            if scanner.lineDouble(&mut lval) {
-                arcLfs = lval;
+            if scanner.line_double(&mut lval) {
+                arc_lfs = lval;
             }
 
             angle = angle.abs();
             if angle < 1.0 || angle > 180.0 {
                 eprintln!("Warning: arc {idx} angle {angle} deg clamped to [1,180]");
-                angle = cppMax(1.0, cppMin(180.0, angle));
+                angle = cpp_max(1.0, cpp_min(180.0, angle));
             }
-            if maxSegAngle > 10.0 || maxSegAngle <= 0.01 {
-                maxSegAngle = 10.0;
+            if max_seg_angle > 10.0 || max_seg_angle <= 0.01 {
+                max_seg_angle = 10.0;
             }
 
             let ax = pts[v0 as usize].x;
@@ -426,10 +424,10 @@ pub fn readPolyFile(
                     v0,
                     v1,
                     marker: Marker::from_raw(marker),
-                    lfs: arcLfs,
+                    lfs: arc_lfs,
                     ..Segment::default()
                 });
-                polyArcs.push([arcFirst as i32, 1, marker]);
+                poly_arcs.push([arc_first as i32, 1, marker]);
                 continue;
             }
 
@@ -437,11 +435,11 @@ pub fn readPolyFile(
             let radius = d / (2.0 * (tta / 2.0).sin());
             let tx = (bx - ax) / d;
             let ty = (by - ay) / d;
-            let h = cppMax(0.0, radius * radius - d * d / 4.0).sqrt();
+            let h = cpp_max(0.0, radius * radius - d * d / 4.0).sqrt();
             let cx = ax + (d / 2.0) * tx + h * (-ty);
             let cy = ay + (d / 2.0) * ty + h * tx;
 
-            let mut k = cppIntCast((angle / maxSegAngle).ceil());
+            let mut k = cpp_int_cast((angle / max_seg_angle).ceil());
             if k < 1 {
                 k = 1;
             }
@@ -450,102 +448,102 @@ pub fn readPolyFile(
                     v0,
                     v1,
                     marker: Marker::from_raw(marker),
-                    lfs: arcLfs,
+                    lfs: arc_lfs,
                     ..Segment::default()
                 });
             } else {
                 let dtheta = angle * std::f64::consts::PI / (180.0 * k as f64);
-                let cosD = dtheta.cos();
-                let sinD = dtheta.sin();
+                let cos_d = dtheta.cos();
+                let sin_d = dtheta.sin();
                 let mut px = ax;
                 let mut py = ay;
-                let mut prevIdx = v0;
+                let mut prev_idx = v0;
                 for j in 0..k {
                     let dx2 = px - cx;
                     let dy2 = py - cy;
-                    px = cx + dx2 * cosD - dy2 * sinD;
-                    py = cy + dx2 * sinD + dy2 * cosD;
+                    px = cx + dx2 * cos_d - dy2 * sin_d;
+                    py = cy + dx2 * sin_d + dy2 * cos_d;
                     if j < k - 1 {
-                        let newIdx = pts.len() as i32;
+                        let new_idx = pts.len() as i32;
                         pts.push(Point {
                             x: px,
                             y: py,
-                            id: newIdx,
+                            id: new_idx,
                             marker: Marker::from_raw(marker),
                             attribs: Vec::new(),
-                            lfs: arcLfs,
+                            lfs: arc_lfs,
                         });
                         segs.push(Segment {
-                            v0: prevIdx,
-                            v1: newIdx,
+                            v0: prev_idx,
+                            v1: new_idx,
                             marker: Marker::from_raw(marker),
-                            lfs: arcLfs,
+                            lfs: arc_lfs,
                             ..Segment::default()
                         });
-                        prevIdx = newIdx;
+                        prev_idx = new_idx;
                     } else {
                         segs.push(Segment {
-                            v0: prevIdx,
+                            v0: prev_idx,
                             v1,
                             marker: Marker::from_raw(marker),
-                            lfs: arcLfs,
+                            lfs: arc_lfs,
                             ..Segment::default()
                         });
                     }
                 }
             }
-            polyArcs.push([arcFirst as i32, (segs.len() - arcFirst) as i32, marker]);
+            poly_arcs.push([arc_first as i32, (segs.len() - arc_first) as i32, marker]);
         }
     }
 
-    scanner.skipComments();
-    let mut nPBCs = 0;
-    if scanner.nextInt(&mut nPBCs) {
-        for _ in 0..nPBCs {
-            scanner.skipComments();
+    scanner.skip_comments();
+    let mut n_pbcs = 0;
+    if scanner.next_int(&mut n_pbcs) {
+        for _ in 0..n_pbcs {
+            scanner.skip_comments();
             let mut idx = 0;
-            let mut markerA = 0;
-            let mut markerB = 0;
+            let mut marker_a = 0;
+            let mut marker_b = 0;
             let mut type_ = 0;
-            scanner.nextInt(&mut idx);
-            scanner.nextInt(&mut markerA);
-            scanner.nextInt(&mut markerB);
-            scanner.nextInt(&mut type_);
-            if markerA != markerB {
+            scanner.next_int(&mut idx);
+            scanner.next_int(&mut marker_a);
+            scanner.next_int(&mut marker_b);
+            scanner.next_int(&mut type_);
+            if marker_a != marker_b {
                 for seg in segs.iter_mut() {
-                    if seg.marker.as_raw() == markerA {
+                    if seg.marker.as_raw() == marker_a {
                         seg.pbc_type = type_;
                         seg.pbc_side = 0;
-                    } else if seg.marker.as_raw() == markerB {
+                    } else if seg.marker.as_raw() == marker_b {
                         seg.pbc_type = type_;
                         seg.pbc_side = 1;
                     }
                 }
             } else {
                 let mut plain = Vec::new();
-                for (si, seg) in segs.iter().enumerate().take(nPlainSegs) {
-                    if seg.marker.as_raw() == markerA {
+                for (si, seg) in segs.iter().enumerate().take(n_plain_segs) {
+                    if seg.marker.as_raw() == marker_a {
                         plain.push(si);
                     }
                 }
-                let mut arcIdx = Vec::new();
-                for (ai, arc) in polyArcs.iter().enumerate() {
-                    if arc[2] == markerA {
-                        arcIdx.push(ai);
+                let mut arc_idx = Vec::new();
+                for (ai, arc) in poly_arcs.iter().enumerate() {
+                    if arc[2] == marker_a {
+                        arc_idx.push(ai);
                     }
                 }
-                if plain.len() == 2 && arcIdx.is_empty() {
+                if plain.len() == 2 && arc_idx.is_empty() {
                     segs[plain[0]].pbc_type = type_;
                     segs[plain[0]].pbc_side = 0;
                     segs[plain[1]].pbc_type = type_;
                     segs[plain[1]].pbc_side = 1;
-                } else if !arcIdx.is_empty()
-                    && arcIdx.len() == 2
+                } else if !arc_idx.is_empty()
+                    && arc_idx.len() == 2
                     && plain.is_empty()
-                    && polyArcs[arcIdx[0]][1] == polyArcs[arcIdx[1]][1]
+                    && poly_arcs[arc_idx[0]][1] == poly_arcs[arc_idx[1]][1]
                 {
                     for side in 0..2 {
-                        let arc = polyArcs[arcIdx[side]];
+                        let arc = poly_arcs[arc_idx[side]];
                         for k2 in 0..arc[1] {
                             let index = (arc[0] + k2) as usize;
                             segs[index].pbc_type = type_;
@@ -554,15 +552,15 @@ pub fn readPolyFile(
                     }
                 } else {
                     return Err(TangleError::Parse(format!(
-                        "Error: PBC declaration {idx} (marker {markerA}, type {type_}) must name exactly two segments or two equal-count arcs when both markers are the same; found {} segment(s) and {} arc(s).",
+                        "Error: PBC declaration {idx} (marker {marker_a}, type {type_}) must name exactly two segments or two equal-count arcs when both markers are the same; found {} segment(s) and {} arc(s).",
                         plain.len(),
-                        arcIdx.len()
+                        arc_idx.len()
                     )));
                 }
             }
             pbc_defs.push(PBCDef {
-                marker_a: Marker::from_raw(markerA),
-                marker_b: Marker::from_raw(markerB),
+                marker_a: Marker::from_raw(marker_a),
+                marker_b: Marker::from_raw(marker_b),
                 type_,
             });
         }

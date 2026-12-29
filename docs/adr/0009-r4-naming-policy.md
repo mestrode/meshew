@@ -59,12 +59,22 @@ freed into idiomatic Rust names.
    the exit-status vocabulary is the `#[repr(i32)]` discriminant, which is
    unchanged, as are the exit codes the CLI maps it to.
 
-5. Collision rule: where the mechanical suggestion collides with an existing
-   binding in the same scope, the renamed local gets a descriptive name
-   instead. Exactly one case exists: the refine.rs seed-estimation loop binds
-   both `h` (the local feature size) and `H` (the background size); `H`
-   becomes `bg` there, while the other `H` (the triangle-mean background
-   size in the CDT loop) takes the mechanical `h`.
+5. Collision rule: where the mechanical suggestion collides with an
+   existing binding in the same scope, or shadows a parameter that later
+   lines read, the renamed local gets a descriptive name instead. Two cases
+   exist. The refine.rs seed-estimation loop binds both `h` (the local
+   feature size) and `H` (the background size); `H` becomes `bg` there,
+   while the other `H` (the triangle-mean background size in the CDT loop)
+   takes the mechanical `h`. In predicates.rs `orient2d_xy` the mechanical
+   `ax`/`ay`/`bx`/`by` are the parameter names, which the body reads again
+   after the edge-vector locals bind, so those locals take the edge-vector
+   names `ab_x`/`ab_y`/`ac_x`/`ac_y` (and `f_ab_x`.. for the float256
+   block); `orient2d` and `inCircle` have point parameters and keep the
+   mechanical `ax`..`m`. A per-function audit over the original sources
+   (old and new name both occurring in one function body) surfaced exactly
+   these cases; every other hit was a field access (`opts.min_angle`,
+   `s.pbc_type`, `.x`), a closure parameter, or a comment naming the C++
+   algorithm, none of which a local rename can capture.
 
 6. Single-letter math locals take the lowercase suggestion (`Ax` -> `ax`,
    `M` -> `m`, `L` -> `l`); shadowing a same-named parameter preserves the

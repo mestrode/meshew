@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use meshew::{
-    Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle, writeEdgeFile, writeEleFile,
-    writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
+    Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle, write_edge_file, write_ele_file,
+    write_neigh_file, write_node_file, write_pbc_file, write_poly_file,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
@@ -67,7 +67,7 @@ fn node_writer_uses_shortest_round_trip_and_optional_columns() {
     second.marker = Marker::from_raw(8);
     let pts = vec![first, second];
     let filename = dir.join("mesh.node");
-    writeNodeFile(&filename, &pts, 1, true, &Options::default());
+    write_node_file(&filename, &pts, 1, true, &Options::default());
     assert_eq!(
         read(&filename),
         "2 2 1 1
@@ -77,7 +77,7 @@ fn node_writer_uses_shortest_round_trip_and_optional_columns() {
     );
 
     let zero = dir.join("zero.node");
-    writeNodeFile(
+    write_node_file(
         &zero,
         &pts,
         1,
@@ -111,7 +111,7 @@ fn element_and_neighbor_writers_preserve_index_modes() {
         ..Mesh::default()
     };
     let ele = dir.join("mesh.ele");
-    writeEleFile(
+    write_ele_file(
         &ele,
         &mesh,
         true,
@@ -129,7 +129,7 @@ fn element_and_neighbor_writers_preserve_index_modes() {
     );
 
     let neigh = dir.join("mesh.neigh");
-    writeNeighFile(&neigh, &mesh, &Options::default());
+    write_neigh_file(&neigh, &mesh, &Options::default());
     assert_eq!(
         read(&neigh),
         "1 3
@@ -148,7 +148,7 @@ fn edge_writer_uses_segment_markers_and_boundary_flags() {
         ..Mesh::default()
     };
     let filename = dir.join("mesh.edge");
-    writeEdgeFile(
+    write_edge_file(
         &filename,
         &mesh,
         &Options {
@@ -177,7 +177,7 @@ fn poly_writer_uses_companion_nodes_and_segment_lfs() {
         ..Mesh::default()
     };
     let filename = dir.join("mesh.poly");
-    writePolyFile(&filename, &mesh, &Options::default());
+    write_poly_file(&filename, &mesh, &Options::default());
     assert_eq!(
         read(&filename),
         "0 2 0 1
@@ -201,7 +201,7 @@ fn pbc_writer_shifts_pair_rows_and_nodes_together() {
         ..Mesh::default()
     };
     let one = dir.join("one.pbc");
-    writePbcFile(&one, &mesh, &Options::default());
+    write_pbc_file(&one, &mesh, &Options::default());
     assert_eq!(
         read(&one),
         "1
@@ -211,7 +211,7 @@ fn pbc_writer_shifts_pair_rows_and_nodes_together() {
     );
 
     let zero = dir.join("zero.pbc");
-    writePbcFile(
+    write_pbc_file(
         &zero,
         &mesh,
         &Options {
@@ -234,6 +234,6 @@ fn output_open_failure_is_nonfatal_and_writes_nothing() {
     let dir = TestDir::new("open-failure");
     let filename = dir.join("missing/mesh.node");
     assert!(!Path::new(&filename).exists());
-    writeNodeFile(&filename, &[], 0, false, &Options::default());
+    write_node_file(&filename, &[], 0, false, &Options::default());
     assert!(!Path::new(&filename).exists());
 }

@@ -3,22 +3,18 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Mesh data structures transliterated from `tangle.cpp`.
-
-#![allow(non_camel_case_types)]
-#![allow(non_snake_case)]
-
 use std::collections::BTreeMap;
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(i32)]
 pub enum TangleStatus {
-    TANGLE_OK = 0,
-    TANGLE_ERR_USAGE = 1,
-    TANGLE_ERR_NO_FILE = 2,
-    TANGLE_ERR_PARSE = 3,
-    TANGLE_ERR_MESH = 4,
-    TANGLE_ERR_OPTION = 5,
+    TangleOk = 0,
+    TangleErrUsage = 1,
+    TangleErrNoFile = 2,
+    TangleErrParse = 3,
+    TangleErrMesh = 4,
+    TangleErrOption = 5,
 }
 
 /// Result-based error taxonomy mirroring `TangleStatus` (ADR 0001, rung R1).
@@ -50,11 +46,11 @@ impl TangleError {
     /// The exit-status vocabulary this failure maps to.
     pub fn status(&self) -> TangleStatus {
         match self {
-            TangleError::Usage(_) => TangleStatus::TANGLE_ERR_USAGE,
-            TangleError::NoFile(_) => TangleStatus::TANGLE_ERR_NO_FILE,
-            TangleError::Parse(_) => TangleStatus::TANGLE_ERR_PARSE,
-            TangleError::Mesh(_) => TangleStatus::TANGLE_ERR_MESH,
-            TangleError::Option(_) => TangleStatus::TANGLE_ERR_OPTION,
+            TangleError::Usage(_) => TangleStatus::TangleErrUsage,
+            TangleError::NoFile(_) => TangleStatus::TangleErrNoFile,
+            TangleError::Parse(_) => TangleStatus::TangleErrParse,
+            TangleError::Mesh(_) => TangleStatus::TangleErrMesh,
+            TangleError::Option(_) => TangleStatus::TangleErrOption,
         }
     }
 
@@ -72,7 +68,8 @@ impl TangleError {
     /// True when the pipeline already reported this reason at the failure
     /// site. The C++ original prints the quality-refinement limit error
     /// inside the refinement step, before the step's advisory summary
-    /// (refineQuality in vendor/tangle/tangle.cpp); the port reports that
+    /// (refineQuality in vendor/tangle/tangle.cpp, `refine_quality` in the
+    /// port); the port reports that
     /// reason at the failure site too, so the CLI boundary (and the future
     /// compat layer) must not print it a second time. It is the only
     /// pre-reported failure; every other reason prints at the boundary.
@@ -87,7 +84,7 @@ impl TangleError {
 /// Reports the error's reason text on stderr, at the CLI boundary or at the
 /// failure site (the pre-reported quality-refinement limit reason). Silent
 /// failures print nothing.
-pub fn reportError(error: &TangleError) {
+pub fn report_error(error: &TangleError) {
     let message = error.message();
     if !message.is_empty() {
         eprintln!("{message}");
@@ -96,16 +93,16 @@ pub fn reportError(error: &TangleError) {
 
 pub const MINANGLE_MAX_VAL: f64 = 33.8;
 
-pub fn cppMin(a: f64, b: f64) -> f64 {
+pub fn cpp_min(a: f64, b: f64) -> f64 {
     if b < a { b } else { a }
 }
 
-pub fn cppMax(a: f64, b: f64) -> f64 {
+pub fn cpp_max(a: f64, b: f64) -> f64 {
     if a < b { b } else { a }
 }
 
 /// GCC's x86-64 cvttsd2si result for the C++ floating-to-int casts.
-pub fn cppIntCast(value: f64) -> i32 {
+pub fn cpp_int_cast(value: f64) -> i32 {
     if value.is_nan() || value < -2_147_483_648.0 || value >= 2_147_483_648.0 {
         i32::MIN
     } else {
@@ -354,16 +351,16 @@ pub struct PBCDef {
 pub struct AGEDef {
     pub name: String,
     pub format: i32,
-    pub innerAngle: f64,
-    pub outerAngle: f64,
+    pub inner_angle: f64,
+    pub outer_angle: f64,
     pub ri: f64,
     pub ro: f64,
-    pub totalArcLength: f64,
+    pub total_arc_length: f64,
     pub cx: f64,
     pub cy: f64,
     pub n: i32,
-    pub innerNodes: Vec<i32>,
-    pub outerNodes: Vec<i32>,
+    pub inner_nodes: Vec<i32>,
+    pub outer_nodes: Vec<i32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

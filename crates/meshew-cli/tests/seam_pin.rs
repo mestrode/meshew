@@ -3,7 +3,7 @@
 
 //! CLI-seam and writer characterization pins (issue #32), located in the
 //! meshew-cli crate per ADR 0007: every pin here drives the CLI surface
-//! (tangleMain, parseOptions), which moved out of the meshew lib in the R2
+//! (tangle_main, parse_options), which moved out of the meshew lib in the r2
 //! workspace split. The reader pins stay in
 //! crates/meshew/tests/seam_pin.rs.
 //!
@@ -27,10 +27,11 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use meshew::{
-    Mesh, Options, PipelineState, TangleStatus, readFemFile, readPolyFile, runMeshPipeline,
-    writeEdgeFile, writeEleFile, writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
+    Mesh, Options, PipelineState, TangleStatus, read_fem_file, read_poly_file, run_mesh_pipeline,
+    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
+    write_poly_file,
 };
-use meshew_cli::{parseOptions, tangleMain};
+use meshew_cli::{parse_options, tangle_main};
 use seam_common::OutputManifest;
 use seam_common::sha256::sha256_hex;
 use seam_common::{ScratchDir, load_output_manifest, repo_root, seam_argv};
@@ -39,9 +40,9 @@ use seam_common::{ScratchDir, load_output_manifest, repo_root, seam_argv};
 /// compared as TangleStatus values, never as numeric exit codes.
 fn manifest_status(manifest: &OutputManifest) -> TangleStatus {
     match manifest.expected_status.as_str() {
-        "TANGLE_OK" => TangleStatus::TANGLE_OK,
-        "TANGLE_ERR_PARSE" => TangleStatus::TANGLE_ERR_PARSE,
-        "TANGLE_ERR_MESH" => TangleStatus::TANGLE_ERR_MESH,
+        "TANGLE_OK" => TangleStatus::TangleOk,
+        "TANGLE_ERR_PARSE" => TangleStatus::TangleErrParse,
+        "TANGLE_ERR_MESH" => TangleStatus::TangleErrMesh,
         other => panic!("unsupported expected_status in manifest: {other}"),
     }
 }
@@ -59,7 +60,7 @@ fn run_pipeline_pin_case(case_id: &str) {
     // The manifest records the exact oracle arguments. The single
     // non-option argument is the input; the test rewrites it to the
     // absolute path of its fixture copy, so no working-directory change
-    // is needed: tangleMain resolves the outputs next to the input.
+    // is needed: tangle_main resolves the outputs next to the input.
     let mut argv = seam_argv(&[]);
     let mut input_args = 0;
     for arg in &manifest.args {
@@ -75,7 +76,7 @@ fn run_pipeline_pin_case(case_id: &str) {
         "case {case_id} must have exactly one input argument"
     );
 
-    let status = tangleMain(&argv);
+    let status = tangle_main(&argv);
     assert_eq!(
         status, expected_status,
         "status diverges from the oracle for {case_id}"
@@ -94,7 +95,7 @@ fn run_pipeline_pin_case(case_id: &str) {
         missing.is_empty() && unexpected.is_empty(),
         "output file set diverges from the oracle manifest for {case_id}: missing {missing:?}, unexpected {unexpected:?}"
     );
-    if expected_status != TangleStatus::TANGLE_OK {
+    if expected_status != TangleStatus::TangleOk {
         assert!(
             outputs.is_empty(),
             "refusal case {case_id} must leave no output files"
@@ -183,21 +184,21 @@ fn sha256_known_answers_cover_empty_single_and_multi_block_inputs() {
 }
 
 /// Meshes the upstream baseline fixture in-process with the option string
-/// of the writer oracle run, mirroring tangleMain's call sequence up to
+/// of the writer oracle run, mirroring tangle_main's call sequence up to
 /// (and excluding) the writers.
 fn meshed_upstream_my_example() -> (Mesh, Options, i32) {
     let fixture = repo_root().join("vendor/tangle/myExample.poly");
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    readPolyFile(
+    read_poly_file(
         fixture.to_string_lossy().as_ref(),
         &mut mesh,
         &mut n_attribs,
     )
     .expect("readPolyFile must accept the upstream baseline fixture");
-    let opts = parseOptions("pq30enQ");
+    let opts = parse_options("pq30enQ");
     let mut state = PipelineState::default();
-    runMeshPipeline(&mut mesh, &opts, &mut state).expect("runMeshPipeline must succeed");
+    run_mesh_pipeline(&mut mesh, &opts, &mut state).expect("runMeshPipeline must succeed");
     (mesh, opts, n_attribs)
 }
 
@@ -224,15 +225,15 @@ fn assert_matches_manifest_entry(
     );
 }
 
-/// Direct writer pin: writeNodeFile must reproduce the oracle's
+/// Direct writer pin: write_node_file must reproduce the oracle's
 /// myExample.1.node bytes.
 #[test]
 fn seam_pin_writer_node_file() {
     let (mesh, opts, n_attribs) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-node");
-    // tangleMain passes "nMarkers > 0 || opts.pslg"; the .poly path leaves
-    // nMarkers at 0, so has_markers is opts.pslg here.
-    writeNodeFile(
+    // tangle_main passes "nMarkers > 0 || opts.pslg"; the .poly path leaves
+    // n_markers at 0, so has_markers is opts.pslg here.
+    write_node_file(
         &dir.join("out.node"),
         &mesh.vertices,
         n_attribs,
@@ -247,13 +248,13 @@ fn seam_pin_writer_node_file() {
     );
 }
 
-/// Direct writer pin: writeEleFile must reproduce the oracle's
+/// Direct writer pin: write_ele_file must reproduce the oracle's
 /// myExample.1.ele bytes.
 #[test]
 fn seam_pin_writer_ele_file() {
     let (mesh, opts, _) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-ele");
-    writeEleFile(&dir.join("out.ele"), &mesh, opts.regions, &opts);
+    write_ele_file(&dir.join("out.ele"), &mesh, opts.regions, &opts);
     assert_matches_manifest_entry(
         &dir,
         "out.ele",
@@ -262,13 +263,13 @@ fn seam_pin_writer_ele_file() {
     );
 }
 
-/// Direct writer pin: writeEdgeFile must reproduce the oracle's
+/// Direct writer pin: write_edge_file must reproduce the oracle's
 /// myExample.1.edge bytes.
 #[test]
 fn seam_pin_writer_edge_file() {
     let (mesh, opts, _) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-edge");
-    writeEdgeFile(&dir.join("out.edge"), &mesh, &opts);
+    write_edge_file(&dir.join("out.edge"), &mesh, &opts);
     assert_matches_manifest_entry(
         &dir,
         "out.edge",
@@ -277,13 +278,13 @@ fn seam_pin_writer_edge_file() {
     );
 }
 
-/// Direct writer pin: writeNeighFile must reproduce the oracle's
+/// Direct writer pin: write_neigh_file must reproduce the oracle's
 /// myExample.1.neigh bytes.
 #[test]
 fn seam_pin_writer_neigh_file() {
     let (mesh, opts, _) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-neigh");
-    writeNeighFile(&dir.join("out.neigh"), &mesh, &opts);
+    write_neigh_file(&dir.join("out.neigh"), &mesh, &opts);
     assert_matches_manifest_entry(
         &dir,
         "out.neigh",
@@ -292,13 +293,13 @@ fn seam_pin_writer_neigh_file() {
     );
 }
 
-/// Direct writer pin: writePolyFile must reproduce the oracle's
+/// Direct writer pin: write_poly_file must reproduce the oracle's
 /// myExample.1.poly bytes.
 #[test]
 fn seam_pin_writer_poly_file() {
     let (mesh, opts, _) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-poly");
-    writePolyFile(&dir.join("out.poly"), &mesh, &opts);
+    write_poly_file(&dir.join("out.poly"), &mesh, &opts);
     assert_matches_manifest_entry(
         &dir,
         "out.poly",
@@ -307,15 +308,15 @@ fn seam_pin_writer_poly_file() {
     );
 }
 
-/// Direct writer pin: writePbcFile must reproduce the oracle's
+/// Direct writer pin: write_pbc_file must reproduce the oracle's
 /// age_sector.pbc bytes from the femm-qt baseline run.
 #[test]
 fn seam_pin_writer_pbc_file() {
     let fixture = repo_root().join("tests/parity/fixtures/femm-qt/testing/age_sector.fem");
     let mut mesh = Mesh::default();
     // The femm-qt baseline case passes no switches, exactly like the
-    // oracle invocation; readFemFile then forces the FEMM option matrix.
-    let mut opts = parseOptions("");
+    // oracle invocation; read_fem_file then forces the FEMM option matrix.
+    let mut opts = parse_options("");
     let Mesh {
         vertices,
         segments,
@@ -324,7 +325,7 @@ fn seam_pin_writer_pbc_file() {
         age_defs,
         ..
     } = &mut mesh;
-    readFemFile(
+    read_fem_file(
         fixture.to_string_lossy().as_ref(),
         vertices,
         segments,
@@ -335,9 +336,9 @@ fn seam_pin_writer_pbc_file() {
     )
     .expect("readFemFile must accept the femm-qt baseline fixture");
     let mut state = PipelineState::default();
-    runMeshPipeline(&mut mesh, &opts, &mut state).expect("runMeshPipeline must succeed");
+    run_mesh_pipeline(&mut mesh, &opts, &mut state).expect("runMeshPipeline must succeed");
     let dir = ScratchDir::new("seam-pin-writer-pbc");
-    writePbcFile(&dir.join("out.pbc"), &mesh, &opts);
+    write_pbc_file(&dir.join("out.pbc"), &mesh, &opts);
     assert_matches_manifest_entry(
         &dir,
         "out.pbc",
@@ -350,7 +351,7 @@ fn seam_pin_writer_pbc_file() {
 /// counterpart; the switch matrix is corpus-covered end to end).
 #[test]
 fn seam_pin_parse_options_fields() {
-    let opts = parseOptions("pq30eQ");
+    let opts = parse_options("pq30eQ");
     assert!(opts.pslg);
     assert!(opts.quality);
     assert_eq!(opts.min_angle, 30.0);
@@ -360,7 +361,7 @@ fn seam_pin_parse_options_fields() {
     assert_eq!(opts.first_index, 1);
 
     let defaults: Options = Options::default();
-    let quiet = parseOptions("Q");
+    let quiet = parse_options("Q");
     assert!(!quiet.pslg);
     assert!(!quiet.quality);
     assert_eq!(quiet.min_angle, defaults.min_angle);
@@ -369,7 +370,7 @@ fn seam_pin_parse_options_fields() {
     assert_eq!(quiet.first_index, defaults.first_index);
     assert!(quiet.quiet);
 
-    let zero_indexed = parseOptions("zQ");
+    let zero_indexed = parse_options("zQ");
     assert!(zero_indexed.zero_indexed);
     assert!(zero_indexed.quiet);
     assert!(!zero_indexed.pslg);

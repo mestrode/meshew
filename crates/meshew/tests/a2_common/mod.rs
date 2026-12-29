@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{appendDefaultfloat, appendG17, appendInt, strtod};
+use meshew::{append_defaultfloat, append_g17, append_int, strtod};
 
 fn hex_field(text: &str, line: usize) -> u64 {
     u64::from_str_radix(text, 16)
@@ -31,8 +31,8 @@ fn input_bytes(text: &str, line: usize) -> Vec<u8> {
 fn formatted(value: f64, precision: Option<usize>) -> String {
     let mut out = String::new();
     match precision {
-        Some(precision) => appendDefaultfloat(&mut out, value, precision),
-        None => appendG17(&mut out, value),
+        Some(precision) => append_defaultfloat(&mut out, value, precision),
+        None => append_g17(&mut out, value),
     }
     out
 }
@@ -62,7 +62,7 @@ pub fn assert_rust_matches(text: &str) -> (usize, usize, usize) {
                 assert_eq!(fields.len(), 3, "malformed I vector at line {line_number}");
                 let value = fields[1].parse::<i64>().expect("I vector value");
                 let mut actual = String::new();
-                appendInt(&mut actual, value);
+                append_int(&mut actual, value);
                 assert_eq!(actual, fields[2], "I vector at line {line_number}");
                 integers += 1;
             }

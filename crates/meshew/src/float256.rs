@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 David Meeker
 // SPDX-FileCopyrightText: 2026 mestrode
 
-//! Extended-precision arithmetic transliterated from `float256.cpp`.
+//! Extended-precision arithmetic transliterated from `Float256.cpp`.
 //!
 //! Rust's `u128` and `i128` implement the GNU/Clang C++ path used by the
 //! reference oracle and by MinGW. Word order, truncation, and operation order
@@ -17,16 +17,15 @@ use core::ops::{Add, Mul, Neg, Sub};
 ///
 /// The low words extend the magnitude away from zero. Arithmetic truncates
 /// rather than rounding to nearest, exactly as in the C++ original.
-#[allow(non_camel_case_types)]
 #[derive(Clone, Copy, Debug, Default)]
-pub struct float256 {
+pub struct Float256 {
     /// Sign, exponent, and top 52 mantissa bits.
     pub hi: f64,
     /// Next 192 mantissa bits, most significant word first.
     pub lo: [u64; 3],
 }
 
-impl float256 {
+impl Float256 {
     /// Constructs positive zero with zero low words.
     pub const fn new() -> Self {
         Self {
@@ -52,22 +51,20 @@ impl float256 {
     }
 }
 
-impl From<f64> for float256 {
+impl From<f64> for Float256 {
     fn from(a: f64) -> Self {
         Self::from_double(a)
     }
 }
-
-#[allow(non_camel_case_types)]
 #[derive(Clone, Copy, Debug, Default)]
-struct u256 {
+struct U256 {
     // w[0] is the most significant word.
     w: [u64; 4],
 }
 
-const U256_ZERO: u256 = u256 { w: [0, 0, 0, 0] };
+const U256_ZERO: U256 = U256 { w: [0, 0, 0, 0] };
 
-fn u256_cmp(a: u256, b: u256) -> i32 {
+fn u256_cmp(a: U256, b: U256) -> i32 {
     for i in 0..4 {
         if a.w[i] < b.w[i] {
             return -1;
@@ -79,7 +76,7 @@ fn u256_cmp(a: u256, b: u256) -> i32 {
     0
 }
 
-fn u256_add(a: u256, b: u256) -> (u256, i32) {
+fn u256_add(a: U256, b: U256) -> (U256, i32) {
     let mut r = U256_ZERO;
     let mut c: u128 = 0;
     for i in (0..4).rev() {
@@ -90,7 +87,7 @@ fn u256_add(a: u256, b: u256) -> (u256, i32) {
     (r, c as i32)
 }
 
-fn u256_sub(a: u256, b: u256) -> (u256, i32) {
+fn u256_sub(a: U256, b: U256) -> (U256, i32) {
     let mut r = U256_ZERO;
     let mut c: i128 = 0;
     for i in (0..4).rev() {
@@ -102,7 +99,7 @@ fn u256_sub(a: u256, b: u256) -> (u256, i32) {
     (r, borrow)
 }
 
-fn u256_shr(a: u256, s: i32) -> u256 {
+fn u256_shr(a: U256, s: i32) -> U256 {
     if s >= 256 {
         return U256_ZERO;
     }
@@ -125,7 +122,7 @@ fn u256_shr(a: u256, s: i32) -> u256 {
     r
 }
 
-fn u256_shl(a: u256, s: i32) -> u256 {
+fn u256_shl(a: U256, s: i32) -> U256 {
     if s >= 256 {
         return U256_ZERO;
     }
@@ -148,7 +145,7 @@ fn u256_shl(a: u256, s: i32) -> u256 {
     r
 }
 
-fn u256_clz(a: u256) -> i32 {
+fn u256_clz(a: U256) -> i32 {
     for i in 0..4 {
         if a.w[i] != 0 {
             let mut z = 0;
@@ -183,7 +180,7 @@ fn u256_clz(a: u256) -> i32 {
 }
 
 // 256x256 -> 512-bit multiply using the C++ GNU/Clang partial products.
-fn u256_mul(a: u256, b: u256) -> (u256, u256) {
+fn u256_mul(a: U256, b: U256) -> (U256, U256) {
     let mut accum = [0_u128; 8];
     for i in 0..4 {
         for j in 0..4 {
@@ -205,7 +202,7 @@ fn u256_mul(a: u256, b: u256) -> (u256, u256) {
     (rhi, rlo)
 }
 
-fn f256_is_zero(a: &float256) -> bool {
+fn f256_is_zero(a: &Float256) -> bool {
     a.hi == 0.0 && a.lo[0] == 0 && a.lo[1] == 0 && a.lo[2] == 0
 }
 
@@ -214,13 +211,13 @@ fn f256_is_special(d: f64) -> bool {
     ((bits >> 52) & 0x7ff) == 0x7ff
 }
 
-fn f256_unpack(hi: f64, lo: &[u64; 3]) -> (bool, i32, u256) {
+fn f256_unpack(hi: f64, lo: &[u64; 3]) -> (bool, i32, U256) {
     let bits = hi.to_bits();
     let sign = (bits >> 63) != 0;
     let exp = ((bits >> 52) & 0x7ff) as i32 - 1023;
     let frac = bits & 0x000f_ffff_ffff_ffff;
 
-    let m = u256 {
+    let m = U256 {
         w: [
             (1_u64 << 63) | (frac << 11) | (lo[0] >> 53),
             (lo[0] << 11) | (lo[1] >> 53),
@@ -231,22 +228,22 @@ fn f256_unpack(hi: f64, lo: &[u64; 3]) -> (bool, i32, u256) {
     (sign, exp, m)
 }
 
-fn f256_pack(sign: bool, exp: i32, m: u256) -> float256 {
+fn f256_pack(sign: bool, exp: i32, m: U256) -> Float256 {
     let biased = exp + 1023;
     if biased >= 2047 {
-        return float256::from_double(if sign {
+        return Float256::from_double(if sign {
             f64::NEG_INFINITY
         } else {
             f64::INFINITY
         });
     }
     if biased <= 0 {
-        return float256::from_double(if sign { -0.0 } else { 0.0 });
+        return Float256::from_double(if sign { -0.0 } else { 0.0 });
     }
 
     let frac = (m.w[0] >> 11) & 0x000f_ffff_ffff_ffff;
     let bits = ((sign as u64) << 63) | ((biased as u64) << 52) | frac;
-    float256::from_parts(
+    Float256::from_parts(
         f64::from_bits(bits),
         (m.w[0] << 53) | (m.w[1] >> 11),
         (m.w[1] << 53) | (m.w[2] >> 11),
@@ -254,7 +251,7 @@ fn f256_pack(sign: bool, exp: i32, m: u256) -> float256 {
     )
 }
 
-impl Add for float256 {
+impl Add for Float256 {
     type Output = Self;
 
     fn add(self, b: Self) -> Self {
@@ -286,7 +283,7 @@ impl Add for float256 {
         }
 
         let m2a = u256_shr(m2, shift);
-        let mut result_m: u256;
+        let mut result_m: U256;
         let result_sign: bool;
         let mut result_exp = e1;
 
@@ -323,7 +320,7 @@ impl Add for float256 {
     }
 }
 
-impl Neg for float256 {
+impl Neg for Float256 {
     type Output = Self;
 
     fn neg(self) -> Self {
@@ -331,7 +328,7 @@ impl Neg for float256 {
     }
 }
 
-impl Sub for float256 {
+impl Sub for Float256 {
     type Output = Self;
 
     fn sub(self, z: Self) -> Self {
@@ -339,7 +336,7 @@ impl Sub for float256 {
     }
 }
 
-impl Mul for float256 {
+impl Mul for Float256 {
     type Output = Self;
 
     fn mul(self, b: Self) -> Self {
@@ -357,7 +354,7 @@ impl Mul for float256 {
 
         let result_sign = s1 != s2;
         let mut result_exp = e1 + e2;
-        let result_m: u256;
+        let result_m: U256;
 
         if phi.w[0] >> 63 != 0 {
             // Product MSB at bit 511: mantissa = top 256 bits as-is.
@@ -365,7 +362,7 @@ impl Mul for float256 {
             result_exp += 1;
         } else {
             // Product MSB at bit 510: shift left by 1 to normalize.
-            result_m = u256 {
+            result_m = U256 {
                 w: [
                     (phi.w[0] << 1) | (phi.w[1] >> 63),
                     (phi.w[1] << 1) | (phi.w[2] >> 63),
