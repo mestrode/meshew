@@ -145,7 +145,11 @@ jobs:
           export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
           cd "$GITHUB_WORKSPACE"
           cargo build -p meshew-capi --release
-          statlib="$(ls target/release/meshew_capi.lib target/release/libmeshew_capi.a 2>/dev/null | head -1)"
+          ls target/release | grep -i meshew_capi
+          statlib=""
+          for candidate in target/release/meshew_capi.lib target/release/libmeshew_capi.a; do
+            if [ -f "$candidate" ]; then statlib="$candidate"; break; fi
+          done
           test -n "$statlib"
           gcc -c vendor/tangle/tangle_c_test.c -Icrates/meshew-capi/include -o tangle_c_test.o
           g++ -o tangle_c_test.exe tangle_c_test.o "$statlib"
