@@ -1,0 +1,26 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -338,11 +338,20 @@
+ # --- Tangle mesher (MIT, self-contained: tangle + float256) ---
+ # tangle uses only float256 (no complex/spars), so tangle_lib has no
+ # femm_common dependency. Its PUBLIC include exports tangle_mesh.h/float256.h.
++# meshew compat (docs/compat-femm-qt.md in the meshew repo): the C++ shim
++# tangle_mesh_fem.cpp plus the meshew staticlib replace tangle.cpp and
++# float256.cpp in the tangle_lib source list. The host sources do not
++# change; only this build does.
++set(MESHEW_DIR "" CACHE PATH "Root of the meshew checkout")
+ add_library(tangle_lib STATIC
+-    "${TANGLE_DIR}/tangle.cpp"
+-    "${TANGLE_DIR}/float256.cpp"
++    "${MESHEW_DIR}/crates/meshew-capi/src/tangle_mesh_fem.cpp"
+ )
+-target_include_directories(tangle_lib PUBLIC "${TANGLE_DIR}")
++target_include_directories(tangle_lib PUBLIC "${MESHEW_DIR}/crates/meshew-capi/include")
++target_link_libraries(tangle_lib PUBLIC
++    "${MESHEW_DIR}/target/release/libmeshew_capi.a"
++    $<$<PLATFORM_ID:Linux>:pthread>
++    $<$<PLATFORM_ID:Linux>:dl>
++    $<$<PLATFORM_ID:Linux>:m>)
+ target_compile_definitions(tangle_lib PRIVATE TANGLE_AS_LIBRARY)
+ target_compile_options(tangle_lib PRIVATE -Wall
+     -Wno-unused-variable -Wno-sign-compare -Wno-write-strings
