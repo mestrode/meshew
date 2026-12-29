@@ -9,110 +9,36 @@
 use std::collections::BTreeSet;
 use std::io::{self, Write};
 
-use meshew::{PipelineState, run_mesh_pipeline};
-use meshew_io::fem_reader::read_fem_file;
+use meshew::{OptionsNumberError, PipelineState, run_mesh_pipeline};
+use meshew_io::fem_reader::{probe_fem_input, read_fem_file};
 use meshew_io::file_io::{OpenMode, file_exists, open_with_retry};
-use meshew_io::mesh::{MINANGLE_MAX_VAL, Mesh, Options, TangleStatus, report_error};
+use meshew_io::mesh::{Mesh, Options, TangleStatus, report_error};
 use meshew_io::number_format::{append_defaultfloat, append_int};
 use meshew_io::poly_reader::{read_node_file, read_poly_file};
-use meshew_io::strtod_impl::strtod;
 use meshew_io::writers::{
     write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
     write_poly_file,
 };
 
-fn stod_or_abort(num: &str) -> f64 {
-    match strtod(num.as_bytes()) {
-        Some((value, consumed)) if value.is_finite() => {
-            let nonzero = num.as_bytes()[..consumed]
-                .iter()
-                .any(|byte| matches!(byte, b'1'..=b'9'));
-            if (value == 0.0 && nonzero) || (value != 0.0 && value.abs() < f64::MIN_POSITIVE) {
-                eprintln!("terminate called after throwing an instance of 'std::out_of_range'");
-                eprintln!("  what():  stod");
-                std::process::abort();
-            }
-            value
-        }
-        Some(_) => {
-            eprintln!("terminate called after throwing an instance of 'std::out_of_range'");
-            eprintln!("  what():  stod");
-            std::process::abort();
-        }
-        None => {
-            eprintln!("terminate called after throwing an instance of 'std::invalid_argument'");
-            eprintln!("  what():  stod");
-            std::process::abort();
-        }
+/// The CLI boundary of the shared option parser (issue #42): the mapping
+/// itself lives in the meshew core, shared with the compat layer; this
+/// wrapper reproduces the C++ process termination when std::stod throws,
+/// which the CLI inherits from upstream main() (an uncaught exception).
+pub fn parse_options(switch_str: &str) -> Options {
+    match meshew::parse_options(switch_str) {
+        Ok(opts) => opts,
+        Err(error) => abort_stod(error),
     }
 }
 
-pub fn parse_options(switch_str: &str) -> Options {
-    let mut opts = Options::default();
-    let bytes = switch_str.as_bytes();
-    let mut i = 0_usize;
-    while i < bytes.len() {
-        let c = bytes[i];
-        i += 1;
-        match c {
-            b'p' => opts.pslg = true,
-            b'P' => opts.no_poly_out = true,
-            b'g' => opts.dump_poly = true,
-            b'j' => opts.jettison = true,
-            b'q' => {
-                opts.quality = true;
-                if i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-                    let start = i;
-                    while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-                        i += 1;
-                    }
-                    let mut req = stod_or_abort(&switch_str[start..i]);
-                    if req > MINANGLE_MAX_VAL {
-                        eprintln!(
-                            "Warning: requested minimum angle {req} exceeds the {MINANGLE_MAX_VAL} deg termination limit; clamping to {MINANGLE_MAX_VAL}."
-                        );
-                        req = MINANGLE_MAX_VAL;
-                    }
-                    opts.min_angle = req;
-                }
-            }
-            b'e' => opts.edges = true,
-            b'A' => opts.regions = true,
-            b'a' => {
-                opts.area_limit = true;
-                if i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-                    let start = i;
-                    while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-                        i += 1;
-                    }
-                    opts.max_area = stod_or_abort(&switch_str[start..i]);
-                }
-            }
-            b'z' => {
-                opts.zero_indexed = true;
-                opts.first_index = 0;
-            }
-            b'Q' => opts.quiet = true,
-            b'I' => opts.suppress_iter = true,
-            b'O' => opts.no_holes = true,
-            b'Y' => opts.no_steiner = true,
-            b'n' => opts.neighbors = true,
-            b'x' => opts.stamp = true,
-            b'R' => opts.reorder = true,
-            b'C' => {
-                opts.clean_pslg = true;
-                if i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-                    let start = i;
-                    while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-                        i += 1;
-                    }
-                    opts.clean_tol = stod_or_abort(&switch_str[start..i]);
-                }
-            }
-            _ => {}
-        }
-    }
-    opts
+fn abort_stod(error: OptionsNumberError) -> ! {
+    let exception = match error {
+        OptionsNumberError::OutOfRange => "std::out_of_range",
+        OptionsNumberError::InvalidArgument => "std::invalid_argument",
+    };
+    eprintln!("terminate called after throwing an instance of '{exception}'");
+    eprintln!("  what():  stod");
+    std::process::abort();
 }
 
 pub fn print_usage() {
@@ -177,15 +103,10 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
         if file_exists(&format!("{input_file}.poly")) {
             ext = ".poly".to_string();
             input_file.push_str(&ext);
-        } else {
-            for try_ext in [".fem", ".fee", ".feh", ".fec"] {
-                if file_exists(&format!("{input_file}{try_ext}")) {
-                    ext = try_ext.to_string();
-                    input_file.push_str(&ext);
-                    base = input_file[..input_file.len() - 4].to_string();
-                    break;
-                }
-            }
+        } else if let Some(resolved) = probe_fem_input(&input_file) {
+            ext = resolved[input_file.len()..].to_string();
+            base = resolved[..input_file.len()].to_string();
+            input_file = resolved;
         }
     }
     if ext.is_empty() {

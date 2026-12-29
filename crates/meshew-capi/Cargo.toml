@@ -1,0 +1,25 @@
+[package]
+name = "meshew-capi"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "meshew_capi"
+# staticlib + cdylib per ADR 0002; rlib is added so the crate's integration
+# tests (the compat harnesses of issues #42) can link it.
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+meshew = { path = "../meshew" }
+meshew-io = { path = "../meshew-io" }
+
+# The single unsafe exception of the workspace (ADR 0001, ADR 0002): all
+# unsafe code of the compat surface lives in this crate's ffi module. The
+# workspace-level unsafe_code = "forbid" cannot be lifted per module, so this
+# crate opts out of the workspace lint table and every safe module file
+# carries its own inner #![forbid(unsafe_code)].
+[lints.rust]
+unsafe_code = "allow"

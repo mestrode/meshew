@@ -10,6 +10,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "meshew-capi"
+version = "0.1.0"
+dependencies = [
+ "meshew",
+ "meshew-io",
+]
+
+[[package]]
 name = "meshew-cli"
 version = "0.1.0"
 dependencies = [

@@ -16,6 +16,7 @@ mod float256_impl;
 mod geometry;
 mod insertion;
 mod metric;
+mod options;
 mod pbc;
 mod pipeline;
 mod predicates;
@@ -31,6 +32,7 @@ pub use float256_impl::Float256;
 pub use geometry::{PipelineState, locate_triangle};
 pub use insertion::insert_point_lawson;
 pub use metric::{TriMetricResult, tri_metric};
+pub use options::{OptionsNumberError, parse_options};
 pub use pbc::{build_pbc_twin_from_cdt, extract_edges};
 pub use pipeline::run_mesh_pipeline;
 pub use predicates::{in_circle, orient2d, orient2d_xy};
@@ -39,7 +41,8 @@ pub use regions::{assign_regions, remove_holes};
 
 // Interchange surface re-exported from meshew-io (ADR 0007).
 pub use meshew_io::fem_reader::{
-    age_ring_problem, parse_nums, read_fem_file, starts_with_ignore_ascii_case, strip_key,
+    FEM_INPUT_EXTENSIONS, age_ring_problem, fem_input_extension, parse_nums, probe_fem_input,
+    read_fem_file, resolve_fem_input, starts_with_ignore_ascii_case, strip_key,
 };
 pub use meshew_io::file_io::{OpenMode, file_exists, fs_path, open_with_retry};
 pub use meshew_io::geometry::edge_key;

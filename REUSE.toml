@@ -27,6 +27,7 @@ path = [
   "GLOSSARY.md",
   "REUSE.toml",
   "crates/meshew/**",
+  "crates/meshew-capi/**",
   "crates/meshew-cli/**",
   "crates/meshew-io/**",
   "docs/**",

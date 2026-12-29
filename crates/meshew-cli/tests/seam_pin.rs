@@ -4,8 +4,9 @@
 //! CLI-seam and writer characterization pins (issue #32), located in the
 //! meshew-cli crate per ADR 0007: every pin here drives the CLI surface
 //! (tangle_main, parse_options), which moved out of the meshew lib in the R2
-//! workspace split. The reader pins stay in
-//! crates/meshew/tests/seam_pin.rs.
+//! workspace split; the parse_options wrapper kept its signature when the
+//! shared mapping moved into the core in C1 (ADR 0010). The reader pins
+//! stay in crates/meshew/tests/seam_pin.rs.
 //!
 //! Expected statuses, complete output file sets, and per-file sizes and
 //! SHA-256 values come from the output manifests under
