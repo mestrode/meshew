@@ -92,6 +92,18 @@ jobs:
         run: rustup toolchain install 1.101.0 --profile minimal
       - name: Build the capi static library
         run: cargo build -p meshew-capi --release
+      - name: Compile the C++ shim and run the behavioral round-trip
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -o shim-roundtrip \
+            crates/meshew-capi/tests/shim/roundtrip.cpp \
+            crates/meshew-capi/src/tangle_mesh_fem.cpp \
+            -Icrates/meshew-capi/include \
+            target/release/libmeshew_capi.a -lpthread -ldl -lm
+          mkdir -p target/shim-fixtures
+          python3 tests/parity/generators/generate_coverage_slice.py target/shim-fixtures
+          cd target/shim-fixtures
+          ../../shim-roundtrip age-pbc-base.fem
       - name: Compile upstream tangle_c_test.c against the Rust capi
         run: |
           set -euo pipefail
@@ -105,9 +117,43 @@ jobs:
           cargo build -p meshew-cli
           python3 vendor/tangle/test_tangle_c.py --tangle target/debug/meshew --driver ./tangle_c_test
 
+  shim-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.101.0 --profile minimal
+      - name: Build the capi static library
+        run: cargo build -p meshew-capi --release
+      - name: Fetch femm-qt at the pinned ref and swap in the shim
+        run: |
+          set -euo pipefail
+          git clone https://github.com/dcm3c/femm-qt.git "$RUNNER_TEMP/femm-qt"
+          git -C "$RUNNER_TEMP/femm-qt" checkout 7314bf9077b65bee1932a04d924cc545c377f754
+          # Only the host build changes (docs/compat-femm-qt.md): the patch
+          # replaces the tangle_lib source list with the shim plus the
+          # meshew staticlib. No femm-qt source is modified.
+          patch -d "$RUNNER_TEMP/femm-qt" -p1 --fuzz=0 \
+            < crates/meshew-capi/tests/shim/femm-qt-tangle-lib.patch
+          test -z "$(git -C "$RUNNER_TEMP/femm-qt" status --porcelain -- ':!CMakeLists.txt')"
+      - name: Build the femm-qt host consumers against the shim
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/femm-qt" -B "$RUNNER_TEMP/femm-qt/build" \
+            -DMESHEW_DIR="$GITHUB_WORKSPACE" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/femm-qt/build" \
+            --target fkn belasolv hsolv csolv femm_headless -j"$(nproc)"
+          test -x "$RUNNER_TEMP/femm-qt/build/bin/fkn"
+          test -x "$RUNNER_TEMP/femm-qt/build/bin/belasolv"
+          test -x "$RUNNER_TEMP/femm-qt/build/bin/hsolv"
+          test -x "$RUNNER_TEMP/femm-qt/build/bin/csolv"
+          test -x "$RUNNER_TEMP/femm-qt/build/bin/femm_headless"
+
   windows-smoke:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -116,7 +162,7 @@ jobs:
         with:
           msystem: MINGW64
           update: true
-          install: mingw-w64-x86_64-toolchain
+          install: mingw-w64-x86_64-toolchain python
       - name: Install the pinned GNU Rust toolchain
         shell: msys2 {0}
         run: |
@@ -146,19 +192,8 @@ jobs:
           export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
           cd "$GITHUB_WORKSPACE"
           RUSTFLAGS="--print native-static-libs" cargo build -p meshew-capi --release 2>&1 | tee /tmp/capi-build.log >/dev/null
-          statlib=""
-          for candidate in target/release/meshew_capi.lib target/release/libmeshew_capi.a; do
-            if [ -f "$candidate" ]; then statlib="$candidate"; break; fi
-          done
-          test -n "$statlib"
-          link_libs=""
-          for lib in $(sed -n 's/.*native-static-libs: //p' /tmp/capi-build.log); do
-            case "$lib" in
-              -*) link_libs="$link_libs $lib" ;;
-              *) link_libs="$link_libs -l$lib" ;;
-            esac
-          done
-          echo "link libs:$link_libs"
+          eval "$(sh crates/meshew-capi/tests/shim/capi-link-flags.sh /tmp/capi-build.log)"
+          echo "statlib:$statlib link libs:$link_libs"
           gcc -c vendor/tangle/tangle_c_test.c -Icrates/meshew-capi/include -o tangle_c_test.o
           g++ -o tangle_c_test.exe tangle_c_test.o "$statlib" $link_libs
           ./tangle_c_test.exe --selftest
@@ -168,3 +203,19 @@ jobs:
           cd target/windows-smoke-capi
           "$GITHUB_WORKSPACE/tangle_c_test.exe" pq30 square.poly > dump.txt
           test -s dump.txt
+      - name: Compile the C++ shim and run the round-trip through it (smoke step 3)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          eval "$(sh crates/meshew-capi/tests/shim/capi-link-flags.sh /tmp/capi-build.log)"
+          g++ -std=c++17 -Wall -Wextra -o shim-roundtrip.exe \
+            crates/meshew-capi/tests/shim/roundtrip.cpp \
+            crates/meshew-capi/src/tangle_mesh_fem.cpp \
+            -Icrates/meshew-capi/include "$statlib" $link_libs
+          rm -rf target/windows-smoke-shim
+          mkdir -p target/windows-smoke-shim
+          python3 tests/parity/generators/generate_coverage_slice.py target/windows-smoke-shim
+          cd target/windows-smoke-shim
+          "$GITHUB_WORKSPACE/shim-roundtrip.exe" age-pbc-base.fem

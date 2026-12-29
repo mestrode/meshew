@@ -31,3 +31,17 @@ fn tangle_femm_c_header_includes_the_mirror() {
     assert!(extension.contains("tangle_femm_free_result"));
     assert!(extension.contains("TangleFemmResult"));
 }
+
+#[test]
+fn tangle_mesh_header_is_byte_identical_to_the_vendored_mirror() {
+    // The C++ shim header (issue #43, ADR 0002): declaration-identical to
+    // upstream, kept as a byte-identical copy so femm-qt's unmodified
+    // sources compile against it and the diff against vendor/ stays empty.
+    let mirror = fs::read(repo_relative("include/tangle_mesh.h")).expect("mirror header readable");
+    let vendor = fs::read(repo_relative("../../vendor/tangle/tangle_mesh.h"))
+        .expect("vendor header readable");
+    assert_eq!(
+        mirror, vendor,
+        "capi/include/tangle_mesh.h must stay a byte-identical copy of vendor/tangle/tangle_mesh.h"
+    );
+}
