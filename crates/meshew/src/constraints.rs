@@ -15,21 +15,9 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::{EPS_SCALE, PipelineState};
 use crate::predicates::orient2d;
+use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Mesh, Segment, cpp_max, cpp_min};
-
-fn build_v2t(mesh: &Mesh) -> Vec<Vec<i32>> {
-    let mut v2t = vec![vec![]; mesh.vertices.len()];
-    for i in 0..mesh.triangles.len() as i32 {
-        if mesh.triangles[i as usize].v[0] < 0 {
-            continue;
-        }
-        for j in 0..3 {
-            v2t[mesh.triangles[i as usize].v[j] as usize].push(i);
-        }
-    }
-    v2t
-}
 
 fn ear_clip(mesh: &Mesh, poly: &[i32]) -> Vec<[i32; 3]> {
     let mut result = vec![];
@@ -102,25 +90,6 @@ fn ear_clip(mesh: &Mesh, poly: &[i32]) -> Vec<[i32; 3]> {
         }
     }
     result
-}
-
-fn v2t_drop(v2t: &mut [Vec<i32>], tri: i32, old_v: &[i32; 3]) {
-    for &w in old_v {
-        if w < 0 || w >= v2t.len() as i32 {
-            continue;
-        }
-        v2t[w as usize].retain(|&value| value != tri);
-    }
-}
-
-fn v2t_add_current(mesh: &Mesh, v2t: &mut [Vec<i32>], tri: i32) {
-    let tv = mesh.triangles[tri as usize].v;
-    for j in 0..3 {
-        let w = tv[j];
-        if w >= 0 && w < v2t.len() as i32 {
-            v2t[w as usize].push(tri);
-        }
-    }
 }
 
 fn lower_bound(values: &[f64], value: f64) -> usize {
@@ -218,7 +187,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
         return 0;
     }
 
-    let mut v2t = build_v2t(mesh);
+    let mut v2t = V2t::build(mesh);
 
     {
         let mut xorder: Vec<i32> = (0..mesh.vertices.len() as i32).collect();
@@ -316,7 +285,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
 
     {
         mesh.rebuild_adjacency();
-        v2t = build_v2t(mesh);
+        v2t = V2t::build(mesh);
         let mut seg_set = HashSet::new();
         for s in &mesh.segments {
             seg_set.insert(edge_key(s.v0, s.v1));
@@ -332,12 +301,12 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
             'nextSeg: for seg in &mesh.segments {
                 let su2 = seg.v0;
                 let sv2 = seg.v1;
-                if mesh.has_edge(su2, sv2, &v2t) {
+                if v2t.has_edge(mesh, su2, sv2) {
                     continue;
                 }
-                let su_tris = v2t[su2 as usize].clone();
+                let su_tris = v2t.tris_at(su2 as usize).to_vec();
                 for &ti in &su_tris {
-                    if mesh.has_edge(su2, sv2, &v2t) {
+                    if v2t.has_edge(mesh, su2, sv2) {
                         break;
                     }
                     if mesh.triangles[ti as usize].v[0] < 0 {
@@ -423,10 +392,10 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
                                 }
                             }
                         }
-                        v2t_drop(&mut v2t, ti, &o_vti);
-                        v2t_drop(&mut v2t, nb, &o_vnb);
-                        v2t_add_current(mesh, &mut v2t, ti);
-                        v2t_add_current(mesh, &mut v2t, nb);
+                        v2t.drop(ti, &o_vti);
+                        v2t.drop(nb, &o_vnb);
+                        v2t.add_current(mesh, ti);
+                        v2t.add_current(mesh, nb);
                         any_fixed = true;
                         continue 'nextSeg;
                     }
@@ -438,7 +407,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
     for seg in &mesh.segments {
         let su = seg.v0;
         let sv = seg.v1;
-        if mesh.has_edge(su, sv, &v2t) {
+        if v2t.has_edge(mesh, su, sv) {
             continue;
         }
 
@@ -446,7 +415,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
         {
             let mut stk: Vec<i32> = vec![];
             for vi in [su, sv] {
-                for &ti in &v2t[vi as usize] {
+                for &ti in v2t.tris_at(vi as usize) {
                     consider(mesh, su, sv, ti, &mut crossed_set, &mut stk);
                 }
             }
@@ -458,7 +427,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
             }
         }
         for vi in [su, sv] {
-            for &ti in &v2t[vi as usize] {
+            for &ti in v2t.tris_at(vi as usize) {
                 let t = &mesh.triangles[ti as usize];
                 if t.v[0] < 0 {
                     continue;
@@ -783,19 +752,19 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
                 }
 
                 for i in 0..crossed_vec.len() {
-                    v2t_drop(&mut v2t, crossed_vec[i], &old_crossed_v2[i]);
+                    v2t.drop(crossed_vec[i], &old_crossed_v2[i]);
                 }
                 for i in 0..total_new {
-                    v2t_add_current(mesh, &mut v2t, slots[i as usize]);
+                    v2t.add_current(mesh, slots[i as usize]);
                 }
             }
         }
     }
 
     let mut miss = 0;
-    v2t = build_v2t(mesh);
+    v2t = V2t::build(mesh);
     for s in &mesh.segments {
-        if !mesh.has_edge(s.v0, s.v1, &v2t) {
+        if !v2t.has_edge(mesh, s.v0, s.v1) {
             miss += 1;
             if !quiet {
                 eprintln!(

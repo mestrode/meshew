@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
 use meshew_io::mesh::Mesh;
 
@@ -101,16 +102,7 @@ pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh) {
     mesh.pbc_twin.clear();
     mesh.pbc_node_type.clear();
 
-    let mut v2t = vec![vec![]; mesh.vertices.len()];
-    for i in 0..mesh.triangles.len() as i32 {
-        let t = &mesh.triangles[i as usize];
-        if t.v[0] < 0 {
-            continue;
-        }
-        for j in 0..3 {
-            v2t[t.v[j] as usize].push(i);
-        }
-    }
+    let v2t = V2t::build(mesh);
     for si in 0..mesh.segments.len() {
         if mesh.segments[si].pbc_type < 0 {
             continue;
@@ -118,7 +110,7 @@ pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh) {
         let (sv0, sv1) = (mesh.segments[si].v0, mesh.segments[si].v1);
         let mut best_tri = i32::MAX;
         let mut best_j = -1;
-        for &ti in &v2t[sv0 as usize] {
+        for &ti in v2t.tris_at(sv0 as usize) {
             let t = &mesh.triangles[ti as usize];
             if t.v[0] < 0 {
                 continue;

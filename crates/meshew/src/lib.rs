@@ -22,6 +22,7 @@ mod pipeline;
 mod predicates;
 mod refine;
 mod regions;
+mod v2t;
 
 pub use clean::{CleanStats, clean_pslg};
 pub use constraints::enforce_constraints;

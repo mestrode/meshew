@@ -555,6 +555,7 @@ pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::v2t::V2t;
 
     fn point(x: f64, y: f64, id: i32) -> Point {
         Point {
@@ -599,15 +600,10 @@ mod tests {
                 ) > 0.0
             );
         }
-        let mut v2t = vec![vec![]; mesh.vertices.len()];
-        for (ti, t) in mesh.triangles.iter().enumerate() {
-            for &v in &t.v {
-                v2t[v as usize].push(ti as i32);
-            }
-        }
+        let v2t = V2t::build(&mesh);
         for t in &mesh.triangles {
             for j in 0..3 {
-                assert!(mesh.has_edge(t.v[j], t.v[(j + 1) % 3], &v2t));
+                assert!(v2t.has_edge(&mesh, t.v[j], t.v[(j + 1) % 3]));
             }
         }
     }

@@ -21,6 +21,7 @@ use crate::insertion::insert_point_lawson;
 use crate::pbc::{build_pbc_twin_from_cdt, extract_edges};
 use crate::refine::refine_quality;
 use crate::regions::{assign_regions, remove_holes};
+use crate::v2t::V2t;
 use meshew_io::fem_reader::age_ring_problem;
 use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{
@@ -37,19 +38,10 @@ fn split_unenforced_segments(
         if *miss <= 0 {
             break;
         }
-        let mut v2t = vec![Vec::<i32>::new(); mesh.vertices.len()];
-        for i in 0..mesh.triangles.len() as i32 {
-            let t = &mesh.triangles[i as usize];
-            if t.v[0] < 0 {
-                continue;
-            }
-            for j in 0..3 {
-                v2t[t.v[j] as usize].push(i);
-            }
-        }
+        let v2t = V2t::build(mesh);
         let mut to_split = Vec::new();
         for i in 0..mesh.segments.len() {
-            if mesh.has_edge(mesh.segments[i].v0, mesh.segments[i].v1, &v2t) {
+            if v2t.has_edge(mesh, mesh.segments[i].v0, mesh.segments[i].v1) {
                 continue;
             }
             to_split.push(i);
