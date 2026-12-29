@@ -103,7 +103,7 @@ jobs:
           mkdir -p target/shim-fixtures
           python3 tests/parity/generators/generate_coverage_slice.py target/shim-fixtures
           cd target/shim-fixtures
-          ../shim-roundtrip age-pbc-base.fem
+          ../../shim-roundtrip age-pbc-base.fem
       - name: Compile upstream tangle_c_test.c against the Rust capi
         run: |
           set -euo pipefail
