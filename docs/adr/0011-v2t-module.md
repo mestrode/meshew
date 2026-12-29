@@ -1,4 +1,4 @@
-# ADR 0011: V2T module in the meshew core (amends ADR 0007)
+# ADR 0011: V2T module in the meshew core (amends ADR 0007 and ADR 0009)
 
 Status: accepted
 
@@ -34,6 +34,11 @@ meshew-io; the decision is recorded here and in the glossary.
   module. `edge_key` and `Mesh::rebuild_adjacency` stay in meshew-io.
 - All five former construction sites use `V2t::build`; constraints.rs keeps
   its mutation flow through `V2t::drop`/`V2t::add_current`.
+- Amends ADR 0009 (decision 3): the free-function names `build_v2t`,
+  `v2t_drop` and `v2t_add_current` retire with the module. The V2T domain
+  token lives on in the type name `V2t`; the followers become the methods
+  `build`, `drop` and `add_current`. docs/r4-rename-record.md keeps the
+  historical R4 mapping.
 
 ## Consequences
 
