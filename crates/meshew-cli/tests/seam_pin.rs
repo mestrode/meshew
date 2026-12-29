@@ -3,7 +3,7 @@
 
 //! CLI-seam and writer characterization pins (issue #32), located in the
 //! meshew-cli crate per ADR 0007: every pin here drives the CLI surface
-//! (tangle_main, parse_options), which moved out of the meshew lib in the r2
+//! (tangle_main, parse_options), which moved out of the meshew lib in the R2
 //! workspace split. The reader pins stay in
 //! crates/meshew/tests/seam_pin.rs.
 //!
@@ -195,10 +195,10 @@ fn meshed_upstream_my_example() -> (Mesh, Options, i32) {
         &mut mesh,
         &mut n_attribs,
     )
-    .expect("readPolyFile must accept the upstream baseline fixture");
+    .expect("read_poly_file must accept the upstream baseline fixture");
     let opts = parse_options("pq30enQ");
     let mut state = PipelineState::default();
-    run_mesh_pipeline(&mut mesh, &opts, &mut state).expect("runMeshPipeline must succeed");
+    run_mesh_pipeline(&mut mesh, &opts, &mut state).expect("run_mesh_pipeline must succeed");
     (mesh, opts, n_attribs)
 }
 
@@ -231,7 +231,7 @@ fn assert_matches_manifest_entry(
 fn seam_pin_writer_node_file() {
     let (mesh, opts, n_attribs) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-node");
-    // tangle_main passes "nMarkers > 0 || opts.pslg"; the .poly path leaves
+    // tangle_main passes "n_markers > 0 || opts.pslg"; the .poly path leaves
     // n_markers at 0, so has_markers is opts.pslg here.
     write_node_file(
         &dir.join("out.node"),
@@ -334,9 +334,9 @@ fn seam_pin_writer_pbc_file() {
         &mut opts,
         age_defs,
     )
-    .expect("readFemFile must accept the femm-qt baseline fixture");
+    .expect("read_fem_file must accept the femm-qt baseline fixture");
     let mut state = PipelineState::default();
-    run_mesh_pipeline(&mut mesh, &opts, &mut state).expect("runMeshPipeline must succeed");
+    run_mesh_pipeline(&mut mesh, &opts, &mut state).expect("run_mesh_pipeline must succeed");
     let dir = ScratchDir::new("seam-pin-writer-pbc");
     write_pbc_file(&dir.join("out.pbc"), &mesh, &opts);
     assert_matches_manifest_entry(

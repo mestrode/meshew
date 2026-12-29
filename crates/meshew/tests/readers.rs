@@ -27,7 +27,7 @@ fn node_reader_loads_attributes_markers_and_optional_lfs() {
         &mut n_attribs,
         &mut n_markers,
     )
-    .expect("readNodeFile must succeed");
+    .expect("read_node_file must succeed");
 
     assert_eq!(n_attribs, 1);
     assert_eq!(n_markers, 1);
@@ -78,7 +78,7 @@ fn poly_reader_loads_a_companion_node_file() {
         &mut mesh,
         &mut n_attribs,
     )
-    .expect("readPolyFile must succeed");
+    .expect("read_poly_file must succeed");
     assert_eq!(n_attribs, 1);
     assert_eq!(mesh.vertices.len(), 2);
     assert_eq!(mesh.vertices[0].attribs, vec![5.0]);
@@ -108,7 +108,7 @@ fn poly_reader_detects_one_based_indices_and_clamps_arcs() {
         &mut mesh,
         &mut n_attribs,
     )
-    .expect("readPolyFile must succeed");
+    .expect("read_poly_file must succeed");
 
     assert_eq!(mesh.segments.len(), 18);
     assert_eq!(mesh.vertices.len(), 21);

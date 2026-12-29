@@ -22,6 +22,15 @@ Rules applied:
   mechanical names are the parameters, which the body reads again).
 - All user-visible strings (usage text, "Error:" reason texts, warnings,
   summaries) are byte-identical; only identifiers change.
+- String literals were masked during the mechanical sweep, so test-only
+  string literals kept the pre-R4 names (panic messages such as
+  `"runMeshPipeline must succeed"`). A follow-up commit on the same branch
+  aligned those test-only panic messages and one comment quote with the
+  renamed API; user-visible strings were never touched. Two masked literals
+  deliberately keep their camelCase because they are not API names: the
+  golden-file dump labels `nAttribs`/`nMarkers` (pinned by
+  tests/golden/a3 and a4 expectations) and the C++ oracle dump column name
+  `inCircle` (tests/cpp/pred_test.cpp output format).
 
 ## Crate meshew-io
 

@@ -37,7 +37,7 @@ fn seam_pin_read_poly_file() {
         &mut mesh,
         &mut n_attribs,
     )
-    .expect("readPolyFile must accept the upstream baseline fixture");
+    .expect("read_poly_file must accept the upstream baseline fixture");
     assert_eq!(mesh.vertices.len(), 24);
     assert_eq!(mesh.segments.len(), 24);
     assert_eq!(n_attribs, 0);
@@ -59,7 +59,7 @@ fn seam_pin_read_node_file() {
         &mut n_attribs,
         &mut n_markers,
     )
-    .expect("readNodeFile must accept the active-manifest companion fixture");
+    .expect("read_node_file must accept the active-manifest companion fixture");
     assert_eq!(n_attribs, 1);
     assert_eq!(n_markers, 1);
     assert_eq!(points.len(), 2);
@@ -107,7 +107,7 @@ fn seam_pin_read_fem_file() {
         &mut opts,
         age_defs,
     )
-    .expect("readFemFile must accept the femm-qt baseline fixture");
+    .expect("read_fem_file must accept the femm-qt baseline fixture");
     assert_eq!(vertices.len(), 364);
     assert_eq!(segments.len(), 364);
     assert!(holes.is_empty());
