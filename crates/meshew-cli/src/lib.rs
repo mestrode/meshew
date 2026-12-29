@@ -3,26 +3,25 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! CLI entry of the meshew binary (ADR 0007): option parsing and the
-//! tangleMain driver, transliterated from `tangle.cpp`.
-
-#![allow(non_snake_case)]
+//! tangle_main driver, transliterated from `tangle.cpp`.
 #![allow(clippy::needless_range_loop)]
 
 use std::collections::BTreeSet;
 use std::io::{self, Write};
 
-use meshew::{PipelineState, runMeshPipeline};
-use meshew_io::fem_reader::readFemFile;
-use meshew_io::file_io::{OpenMode, fileExists, openWithRetry};
-use meshew_io::mesh::{MINANGLE_MAX_VAL, Mesh, Options, TangleStatus, reportError};
-use meshew_io::number_format::{appendDefaultfloat, appendInt};
-use meshew_io::poly_reader::{readNodeFile, readPolyFile};
+use meshew::{PipelineState, run_mesh_pipeline};
+use meshew_io::fem_reader::read_fem_file;
+use meshew_io::file_io::{OpenMode, file_exists, open_with_retry};
+use meshew_io::mesh::{MINANGLE_MAX_VAL, Mesh, Options, TangleStatus, report_error};
+use meshew_io::number_format::{append_defaultfloat, append_int};
+use meshew_io::poly_reader::{read_node_file, read_poly_file};
 use meshew_io::strtod_impl::strtod;
 use meshew_io::writers::{
-    writeEdgeFile, writeEleFile, writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
+    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
+    write_poly_file,
 };
 
-fn stodOrAbort(num: &str) -> f64 {
+fn stod_or_abort(num: &str) -> f64 {
     match strtod(num.as_bytes()) {
         Some((value, consumed)) if value.is_finite() => {
             let nonzero = num.as_bytes()[..consumed]
@@ -48,9 +47,9 @@ fn stodOrAbort(num: &str) -> f64 {
     }
 }
 
-pub fn parseOptions(switchStr: &str) -> Options {
+pub fn parse_options(switch_str: &str) -> Options {
     let mut opts = Options::default();
-    let bytes = switchStr.as_bytes();
+    let bytes = switch_str.as_bytes();
     let mut i = 0_usize;
     while i < bytes.len() {
         let c = bytes[i];
@@ -67,7 +66,7 @@ pub fn parseOptions(switchStr: &str) -> Options {
                     while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
                         i += 1;
                     }
-                    let mut req = stodOrAbort(&switchStr[start..i]);
+                    let mut req = stod_or_abort(&switch_str[start..i]);
                     if req > MINANGLE_MAX_VAL {
                         eprintln!(
                             "Warning: requested minimum angle {req} exceeds the {MINANGLE_MAX_VAL} deg termination limit; clamping to {MINANGLE_MAX_VAL}."
@@ -86,7 +85,7 @@ pub fn parseOptions(switchStr: &str) -> Options {
                     while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
                         i += 1;
                     }
-                    opts.max_area = stodOrAbort(&switchStr[start..i]);
+                    opts.max_area = stod_or_abort(&switch_str[start..i]);
                 }
             }
             b'z' => {
@@ -107,7 +106,7 @@ pub fn parseOptions(switchStr: &str) -> Options {
                     while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
                         i += 1;
                     }
-                    opts.clean_tol = stodOrAbort(&switchStr[start..i]);
+                    opts.clean_tol = stod_or_abort(&switch_str[start..i]);
                 }
             }
             _ => {}
@@ -116,7 +115,7 @@ pub fn parseOptions(switchStr: &str) -> Options {
     opts
 }
 
-pub fn printUsage() {
+pub fn print_usage() {
     eprint!(
         "{}",
         concat!(
@@ -147,43 +146,43 @@ pub fn printUsage() {
     );
 }
 
-pub fn tangleMain(args: &[String]) -> TangleStatus {
+pub fn tangle_main(args: &[String]) -> TangleStatus {
     if args.len() < 2 {
-        printUsage();
-        return TangleStatus::TANGLE_ERR_USAGE;
+        print_usage();
+        return TangleStatus::TangleErrUsage;
     }
 
-    let mut switchStr = String::new();
-    let mut inputFile = String::new();
+    let mut switch_str = String::new();
+    let mut input_file = String::new();
     for arg in args.iter().skip(1) {
         if arg.as_bytes().first() == Some(&b'-') {
-            switchStr.push_str(&arg[1..]);
+            switch_str.push_str(&arg[1..]);
         } else {
-            inputFile = arg.clone();
+            input_file = arg.clone();
         }
     }
-    if inputFile.is_empty() {
+    if input_file.is_empty() {
         eprintln!("No input file specified.");
-        return TangleStatus::TANGLE_ERR_USAGE;
+        return TangleStatus::TangleErrUsage;
     }
 
-    let mut opts = parseOptions(&switchStr);
-    let mut base = inputFile.clone();
+    let mut opts = parse_options(&switch_str);
+    let mut base = input_file.clone();
     let mut ext = String::new();
     if let Some(dot) = base.rfind('.') {
         ext = base[dot..].to_string();
         base.truncate(dot);
     }
     if ext.is_empty() {
-        if fileExists(&format!("{inputFile}.poly")) {
+        if file_exists(&format!("{input_file}.poly")) {
             ext = ".poly".to_string();
-            inputFile.push_str(&ext);
+            input_file.push_str(&ext);
         } else {
-            for tryExt in [".fem", ".fee", ".feh", ".fec"] {
-                if fileExists(&format!("{inputFile}{tryExt}")) {
-                    ext = tryExt.to_string();
-                    inputFile.push_str(&ext);
-                    base = inputFile[..inputFile.len() - 4].to_string();
+            for try_ext in [".fem", ".fee", ".feh", ".fec"] {
+                if file_exists(&format!("{input_file}{try_ext}")) {
+                    ext = try_ext.to_string();
+                    input_file.push_str(&ext);
+                    base = input_file[..input_file.len() - 4].to_string();
                     break;
                 }
             }
@@ -191,19 +190,19 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
     }
     if ext.is_empty() {
         ext = if opts.pslg { ".poly" } else { ".node" }.to_string();
-        inputFile.push_str(&ext);
+        input_file.push_str(&ext);
     }
 
-    if openWithRetry(&inputFile, OpenMode::Input, true).is_none() {
-        eprintln!("Cannot open {inputFile}");
-        return TangleStatus::TANGLE_ERR_NO_FILE;
+    if open_with_retry(&input_file, OpenMode::Input, true).is_none() {
+        eprintln!("Cannot open {input_file}");
+        return TangleStatus::TangleErrNoFile;
     }
 
     let mut mesh = Mesh::default();
-    let mut nAttribs = 0;
-    let mut nMarkers = 0;
-    let isFem = matches!(ext.as_str(), ".fem" | ".fee" | ".feh" | ".fec");
-    if isFem {
+    let mut n_attribs = 0;
+    let mut n_markers = 0;
+    let is_fem = matches!(ext.as_str(), ".fem" | ".fee" | ".feh" | ".fec");
+    if is_fem {
         let Mesh {
             vertices,
             segments,
@@ -212,22 +211,31 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
             age_defs,
             ..
         } = &mut mesh;
-        if let Err(error) = readFemFile(
-            &inputFile, vertices, segments, holes, regions, &mut opts, age_defs,
+        if let Err(error) = read_fem_file(
+            &input_file,
+            vertices,
+            segments,
+            holes,
+            regions,
+            &mut opts,
+            age_defs,
         ) {
-            reportError(&error);
+            report_error(&error);
             return error.status();
         }
     } else if opts.pslg || ext == ".poly" {
         opts.pslg = true;
-        if let Err(error) = readPolyFile(&inputFile, &mut mesh, &mut nAttribs) {
-            reportError(&error);
+        if let Err(error) = read_poly_file(&input_file, &mut mesh, &mut n_attribs) {
+            report_error(&error);
             return error.status();
         }
-    } else if let Err(error) =
-        readNodeFile(&inputFile, &mut mesh.vertices, &mut nAttribs, &mut nMarkers)
-    {
-        reportError(&error);
+    } else if let Err(error) = read_node_file(
+        &input_file,
+        &mut mesh.vertices,
+        &mut n_attribs,
+        &mut n_markers,
+    ) {
+        report_error(&error);
         return error.status();
     }
 
@@ -246,14 +254,14 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
     }
 
     if opts.dump_poly {
-        if !isFem {
+        if !is_fem {
             eprintln!(
-                "Error: -g generates a .poly from a FEMM input file (.fem/.fee/.feh/.fec); '{inputFile}' is not one."
+                "Error: -g generates a .poly from a FEMM input file (.fem/.fee/.feh/.fec); '{input_file}' is not one."
             );
-            return TangleStatus::TANGLE_ERR_OPTION;
+            return TangleStatus::TangleErrOption;
         }
         let filename = format!("{base}_pslg.poly");
-        let mut f: Box<dyn Write> = match openWithRetry(&filename, OpenMode::Output, false) {
+        let mut f: Box<dyn Write> = match open_with_retry(&filename, OpenMode::Output, false) {
             Some(file) => Box::new(file),
             None => {
                 eprintln!("Cannot open output file {filename}");
@@ -262,70 +270,70 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
         };
         let off = if opts.zero_indexed { 0 } else { 1 };
         let mut out = String::new();
-        appendInt(&mut out, mesh.vertices.len() as i64);
+        append_int(&mut out, mesh.vertices.len() as i64);
         out.push_str(" 2 0 1\n");
         let _ = f.write_all(out.as_bytes());
         out.clear();
         for i in 0..mesh.vertices.len() {
             let point = &mesh.vertices[i];
-            appendInt(&mut out, i as i64 + i64::from(off));
+            append_int(&mut out, i as i64 + i64::from(off));
             out.push(' ');
-            appendDefaultfloat(&mut out, point.x, 17);
+            append_defaultfloat(&mut out, point.x, 17);
             out.push(' ');
-            appendDefaultfloat(&mut out, point.y, 17);
+            append_defaultfloat(&mut out, point.y, 17);
             out.push(' ');
-            appendInt(&mut out, i64::from(point.marker.as_raw()));
+            append_int(&mut out, i64::from(point.marker.as_raw()));
             out.push('\n');
             let _ = f.write_all(out.as_bytes());
             out.clear();
         }
-        appendInt(&mut out, mesh.segments.len() as i64);
+        append_int(&mut out, mesh.segments.len() as i64);
         out.push_str(" 1\n");
         let _ = f.write_all(out.as_bytes());
         out.clear();
         for i in 0..mesh.segments.len() {
             let segment = &mesh.segments[i];
-            appendInt(&mut out, i as i64 + i64::from(off));
+            append_int(&mut out, i as i64 + i64::from(off));
             out.push(' ');
-            appendInt(&mut out, i64::from(segment.v0 + off));
+            append_int(&mut out, i64::from(segment.v0 + off));
             out.push(' ');
-            appendInt(&mut out, i64::from(segment.v1 + off));
+            append_int(&mut out, i64::from(segment.v1 + off));
             out.push(' ');
-            appendInt(&mut out, i64::from(segment.marker.as_raw()));
+            append_int(&mut out, i64::from(segment.marker.as_raw()));
             out.push('\n');
             let _ = f.write_all(out.as_bytes());
             out.clear();
         }
-        appendInt(&mut out, mesh.holes.len() as i64);
+        append_int(&mut out, mesh.holes.len() as i64);
         out.push('\n');
         let _ = f.write_all(out.as_bytes());
         out.clear();
         for i in 0..mesh.holes.len() {
             let hole = &mesh.holes[i];
-            appendInt(&mut out, i as i64 + i64::from(off));
+            append_int(&mut out, i as i64 + i64::from(off));
             out.push(' ');
-            appendDefaultfloat(&mut out, hole.x, 17);
+            append_defaultfloat(&mut out, hole.x, 17);
             out.push(' ');
-            appendDefaultfloat(&mut out, hole.y, 17);
+            append_defaultfloat(&mut out, hole.y, 17);
             out.push('\n');
             let _ = f.write_all(out.as_bytes());
             out.clear();
         }
-        appendInt(&mut out, mesh.regions.len() as i64);
+        append_int(&mut out, mesh.regions.len() as i64);
         out.push('\n');
         let _ = f.write_all(out.as_bytes());
         out.clear();
         for i in 0..mesh.regions.len() {
             let region = &mesh.regions[i];
-            appendInt(&mut out, i as i64 + i64::from(off));
+            append_int(&mut out, i as i64 + i64::from(off));
             out.push(' ');
-            appendDefaultfloat(&mut out, region.x, 17);
+            append_defaultfloat(&mut out, region.x, 17);
             out.push(' ');
-            appendDefaultfloat(&mut out, region.y, 17);
+            append_defaultfloat(&mut out, region.y, 17);
             out.push(' ');
-            appendDefaultfloat(&mut out, region.attrib, 17);
+            append_defaultfloat(&mut out, region.attrib, 17);
             out.push(' ');
-            appendDefaultfloat(&mut out, region.max_area, 17);
+            append_defaultfloat(&mut out, region.max_area, 17);
             out.push('\n');
             let _ = f.write_all(out.as_bytes());
             out.clear();
@@ -339,128 +347,128 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
                 mesh.regions.len()
             );
         }
-        return TangleStatus::TANGLE_OK;
+        return TangleStatus::TangleOk;
     }
 
     let mut state = PipelineState::default();
-    if let Err(error) = runMeshPipeline(&mut mesh, &opts, &mut state) {
+    if let Err(error) = run_mesh_pipeline(&mut mesh, &opts, &mut state) {
         // The pipeline reports the quality-refinement limit reason at the
         // failure site, in the oracle's console order (before the step's
         // advisory summary); every other reason prints here.
         if !error.reported_at_source() {
-            reportError(&error);
+            report_error(&error);
         }
         return error.status();
     }
 
-    let outBase = format!("{base}{}", if opts.suppress_iter { "" } else { ".1" });
-    writeNodeFile(
-        &format!("{outBase}.node"),
+    let out_base = format!("{base}{}", if opts.suppress_iter { "" } else { ".1" });
+    write_node_file(
+        &format!("{out_base}.node"),
         &mesh.vertices,
-        nAttribs,
-        nMarkers > 0 || opts.pslg,
+        n_attribs,
+        n_markers > 0 || opts.pslg,
         &opts,
     );
-    writeEleFile(&format!("{outBase}.ele"), &mesh, opts.regions, &opts);
+    write_ele_file(&format!("{out_base}.ele"), &mesh, opts.regions, &opts);
     if opts.edges {
-        writeEdgeFile(&format!("{outBase}.edge"), &mesh, &opts);
+        write_edge_file(&format!("{out_base}.edge"), &mesh, &opts);
     }
     if opts.neighbors {
-        writeNeighFile(&format!("{outBase}.neigh"), &mesh, &opts);
+        write_neigh_file(&format!("{out_base}.neigh"), &mesh, &opts);
     }
     if opts.pslg && !opts.no_poly_out {
-        writePolyFile(&format!("{outBase}.poly"), &mesh, &opts);
+        write_poly_file(&format!("{out_base}.poly"), &mesh, &opts);
     }
     if !mesh.pbc_pairs.is_empty() || !mesh.age_defs.is_empty() {
-        writePbcFile(&format!("{outBase}.pbc"), &mesh, &opts);
+        write_pbc_file(&format!("{out_base}.pbc"), &mesh, &opts);
     }
 
     if opts.stamp {
-        let mut segEdges = BTreeSet::new();
+        let mut seg_edges = BTreeSet::new();
         for segment in &mesh.segments {
-            segEdges.insert((segment.v0.min(segment.v1), segment.v0.max(segment.v1)));
+            seg_edges.insert((segment.v0.min(segment.v1), segment.v0.max(segment.v1)));
         }
-        let mut stampEdges = BTreeSet::new();
+        let mut stamp_edges = BTreeSet::new();
         for triangle in &mesh.triangles {
             for j in 0..3 {
                 let a = triangle.v[j];
                 let b = triangle.v[(j + 1) % 3];
                 let edge = (a.min(b), a.max(b));
-                if !segEdges.contains(&edge) {
-                    stampEdges.insert(edge);
+                if !seg_edges.contains(&edge) {
+                    stamp_edges.insert(edge);
                 }
             }
         }
         let nv = mesh.vertices.len() as i32;
-        let stampFile = format!("{base}.tstamp");
-        let mut sf: Box<dyn Write> = match openWithRetry(&stampFile, OpenMode::Output, false) {
+        let stamp_file = format!("{base}.tstamp");
+        let mut sf: Box<dyn Write> = match open_with_retry(&stamp_file, OpenMode::Output, false) {
             Some(file) => Box::new(file),
             None => {
-                eprintln!("Cannot open output file {stampFile}");
+                eprintln!("Cannot open output file {stamp_file}");
                 Box::new(io::sink())
             }
         };
         let mut out = String::new();
-        appendInt(&mut out, i64::from(nv));
+        append_int(&mut out, i64::from(nv));
         out.push(' ');
-        appendInt(&mut out, stampEdges.len() as i64);
+        append_int(&mut out, stamp_edges.len() as i64);
         out.push('\n');
         let _ = sf.write_all(out.as_bytes());
         out.clear();
         for i in 0..mesh.vertices.len() {
-            appendInt(&mut out, i as i64);
+            append_int(&mut out, i as i64);
             out.push(' ');
-            appendDefaultfloat(&mut out, mesh.vertices[i].x, 15);
+            append_defaultfloat(&mut out, mesh.vertices[i].x, 15);
             out.push(' ');
-            appendDefaultfloat(&mut out, mesh.vertices[i].y, 15);
+            append_defaultfloat(&mut out, mesh.vertices[i].y, 15);
             out.push('\n');
             let _ = sf.write_all(out.as_bytes());
             out.clear();
         }
-        for (a, b) in &stampEdges {
-            appendInt(&mut out, i64::from(*a));
+        for (a, b) in &stamp_edges {
+            append_int(&mut out, i64::from(*a));
             out.push(' ');
-            appendInt(&mut out, i64::from(*b));
+            append_int(&mut out, i64::from(*b));
             out.push('\n');
             let _ = sf.write_all(out.as_bytes());
             out.clear();
         }
         if !opts.quiet {
             eprintln!(
-                "Stamp: {nv} nodes, {} non-segment edges -> {stampFile}",
-                stampEdges.len()
+                "Stamp: {nv} nodes, {} non-segment edges -> {stamp_file}",
+                stamp_edges.len()
             );
         }
     }
 
     if !opts.quiet {
-        eprint!("Wrote {outBase}.node, {outBase}.ele");
+        eprint!("Wrote {out_base}.node, {out_base}.ele");
         if opts.edges {
-            eprint!(", {outBase}.edge");
+            eprint!(", {out_base}.edge");
         }
         if opts.neighbors {
-            eprint!(", {outBase}.neigh");
+            eprint!(", {out_base}.neigh");
         }
         if opts.pslg && !opts.no_poly_out {
-            eprint!(", {outBase}.poly");
+            eprint!(", {out_base}.poly");
         }
         if !mesh.pbc_pairs.is_empty() {
-            eprint!(", {outBase}.pbc");
+            eprint!(", {out_base}.pbc");
         }
         if opts.stamp {
             eprint!(", {base}.tstamp");
         }
         eprintln!();
     }
-    TangleStatus::TANGLE_OK
+    TangleStatus::TangleOk
 }
 
-pub fn platformMain() -> i32 {
+pub fn platform_main() -> i32 {
     let args: Vec<String> = std::env::args_os()
         .map(|arg| {
             arg.into_string()
                 .unwrap_or_else(|arg| arg.to_string_lossy().into_owned())
         })
         .collect();
-    tangleMain(&args) as i32
+    tangle_main(&args) as i32
 }

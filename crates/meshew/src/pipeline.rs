@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Mesh pipeline stages 0-12 transliterated from 'tangle.cpp'.
-
-#![allow(non_snake_case)]
 #![allow(unused_assignments)]
 // Stage 0 preserves C++ control flow, index loops, and float comparisons.
 #![allow(
@@ -14,28 +12,28 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use crate::clean::cleanPSLG;
-use crate::constraints::enforceConstraints;
-use crate::cpp_sort::cppSortBy;
-use crate::delaunay::buildDelaunay;
+use crate::clean::clean_pslg;
+use crate::constraints::enforce_constraints;
+use crate::cpp_sort::cpp_sort_by;
+use crate::delaunay::build_delaunay;
 use crate::geometry::PipelineState;
-use crate::insertion::insertPointLawson;
-use crate::pbc::{buildPbcTwinFromCDT, extractEdges};
-use crate::refine::refineQuality;
-use crate::regions::{assignRegions, removeHoles};
-use meshew_io::fem_reader::ageRingProblem;
-use meshew_io::geometry::edgeKey;
+use crate::insertion::insert_point_lawson;
+use crate::pbc::{build_pbc_twin_from_cdt, extract_edges};
+use crate::refine::refine_quality;
+use crate::regions::{assign_regions, remove_holes};
+use meshew_io::fem_reader::age_ring_problem;
+use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{
-    Mesh, Options, PBCNodePair, Point, Segment, TangleError, Triangle, cppMax, cppMin,
+    Mesh, Options, PBCNodePair, Point, Segment, TangleError, Triangle, cpp_max, cpp_min,
 };
 
-fn splitUnenforcedSegments(
+fn split_unenforced_segments(
     mesh: &mut Mesh,
     opts: &Options,
     miss: &mut i32,
     state: &mut PipelineState,
 ) {
-    for _splitRound in 0..10 {
+    for _split_round in 0..10 {
         if *miss <= 0 {
             break;
         }
@@ -49,33 +47,33 @@ fn splitUnenforcedSegments(
                 v2t[t.v[j] as usize].push(i);
             }
         }
-        let mut toSplit = Vec::new();
+        let mut to_split = Vec::new();
         for i in 0..mesh.segments.len() {
-            if mesh.hasEdge(mesh.segments[i].v0, mesh.segments[i].v1, &v2t) {
+            if mesh.has_edge(mesh.segments[i].v0, mesh.segments[i].v1, &v2t) {
                 continue;
             }
-            toSplit.push(i);
+            to_split.push(i);
         }
-        if toSplit.is_empty() {
+        if to_split.is_empty() {
             break;
         }
 
-        let mut segEdges = HashSet::new();
+        let mut seg_edges = HashSet::new();
         for s in &mesh.segments {
-            segEdges.insert(edgeKey(s.v0, s.v1));
+            seg_edges.insert(edge_key(s.v0, s.v1));
         }
-        let mut fullRebuild = false;
-        let mut insAffected = Vec::new();
-        for ii in (0..toSplit.len()).rev() {
-            let si = toSplit[ii];
+        let mut full_rebuild = false;
+        let mut ins_affected = Vec::new();
+        for ii in (0..to_split.len()).rev() {
+            let si = to_split[ii];
             let seg = mesh.segments[si].clone();
             let mx = (mesh.vertices[seg.v0 as usize].x + mesh.vertices[seg.v1 as usize].x) / 2.0;
             let my = (mesh.vertices[seg.v0 as usize].y + mesh.vertices[seg.v1 as usize].y) / 2.0;
             let bm = mesh.vertices[seg.v0 as usize]
                 .marker
                 .max(mesh.vertices[seg.v1 as usize].marker);
-            let mut midIdx = -1;
-            if !fullRebuild {
+            let mut mid_idx = -1;
+            if !full_rebuild {
                 let mid = Point {
                     x: mx,
                     y: my,
@@ -84,25 +82,25 @@ fn splitUnenforcedSegments(
                     attribs: vec![],
                     lfs: -1.0,
                 };
-                insAffected.clear();
-                midIdx = insertPointLawson(
+                ins_affected.clear();
+                mid_idx = insert_point_lawson(
                     mesh,
                     &mid,
                     -1,
-                    &segEdges,
-                    &mut insAffected,
+                    &seg_edges,
+                    &mut ins_affected,
                     None,
                     0.0,
                     state,
                 );
             }
-            if midIdx < 0 {
-                fullRebuild = true;
-                midIdx = mesh.vertices.len() as i32;
+            if mid_idx < 0 {
+                full_rebuild = true;
+                mid_idx = mesh.vertices.len() as i32;
                 mesh.vertices.push(Point {
                     x: mx,
                     y: my,
-                    id: midIdx,
+                    id: mid_idx,
                     marker: bm,
                     attribs: vec![],
                     lfs: -1.0,
@@ -116,7 +114,7 @@ fn splitUnenforcedSegments(
             let sps = seg.pbc_side;
             mesh.segments[si] = Segment {
                 v0,
-                v1: midIdx,
+                v1: mid_idx,
                 marker: mk,
                 lfs: slfs,
                 pbc_type: spt,
@@ -127,7 +125,7 @@ fn splitUnenforcedSegments(
             mesh.segments.insert(
                 si + 1,
                 Segment {
-                    v0: midIdx,
+                    v0: mid_idx,
                     v1,
                     marker: mk,
                     lfs: slfs,
@@ -137,15 +135,15 @@ fn splitUnenforcedSegments(
                     pbc_partner: -1,
                 },
             );
-            segEdges.remove(&edgeKey(v0, v1));
-            segEdges.insert(edgeKey(v0, midIdx));
-            segEdges.insert(edgeKey(midIdx, v1));
+            seg_edges.remove(&edge_key(v0, v1));
+            seg_edges.insert(edge_key(v0, mid_idx));
+            seg_edges.insert(edge_key(mid_idx, v1));
         }
         if !opts.quiet {
             eprintln!(
                 "  Split {} unenforced segments, {}",
-                toSplit.len(),
-                if fullRebuild {
+                to_split.len(),
+                if full_rebuild {
                     "rebuilding..."
                 } else {
                     "re-enforcing..."
@@ -153,16 +151,16 @@ fn splitUnenforcedSegments(
             );
         }
 
-        if fullRebuild {
+        if full_rebuild {
             mesh.triangles.clear();
-            buildDelaunay(mesh, state);
-            mesh.rebuildAdjacency();
+            build_delaunay(mesh, state);
+            mesh.rebuild_adjacency();
         }
-        *miss = enforceConstraints(mesh, opts.quiet, state);
+        *miss = enforce_constraints(mesh, opts.quiet, state);
     }
 }
 
-fn compactTriangles(mesh: &mut Mesh) {
+fn compact_triangles(mesh: &mut Mesh) {
     let mut remap = vec![-1; mesh.triangles.len()];
     let mut live = Vec::with_capacity(mesh.triangles.len());
     for i in 0..mesh.triangles.len() {
@@ -181,7 +179,7 @@ fn compactTriangles(mesh: &mut Mesh) {
     mesh.triangles = live;
 }
 
-fn buildOutputPairs(mesh: &mut Mesh) {
+fn build_output_pairs(mesh: &mut Mesh) {
     let mut seen = BTreeSet::new();
     for si in 0..mesh.segments.len() {
         let s = mesh.segments[si].clone();
@@ -203,7 +201,7 @@ fn buildOutputPairs(mesh: &mut Mesh) {
     }
 }
 
-fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleError> {
+fn jettison_unused(mesh: &mut Mesh) -> Result<(), TangleError> {
     let mut used = vec![false; mesh.vertices.len()];
     for t in &mesh.triangles {
         used[t.v[0] as usize] = true;
@@ -211,14 +209,14 @@ fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleError> {
         used[t.v[2] as usize] = true;
     }
     let mut vremap = vec![-1; mesh.vertices.len()];
-    let mut newPts = Vec::new();
+    let mut new_pts = Vec::new();
     for i in 0..mesh.vertices.len() {
         if used[i] {
-            vremap[i] = newPts.len() as i32;
-            newPts.push(mesh.vertices[i].clone());
+            vremap[i] = new_pts.len() as i32;
+            new_pts.push(mesh.vertices[i].clone());
         }
     }
-    mesh.vertices = newPts;
+    mesh.vertices = new_pts;
     for t in &mut mesh.triangles {
         t.v[0] = vremap[t.v[0] as usize];
         t.v[1] = vremap[t.v[1] as usize];
@@ -230,7 +228,7 @@ fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleError> {
     }
 
     let mut w = 0;
-    let mut segRemap = vec![-1; mesh.segments.len()];
+    let mut seg_remap = vec![-1; mesh.segments.len()];
     for i in 0..mesh.segments.len() {
         let mut s = mesh.segments[i].clone();
         let a = vremap[s.v0 as usize];
@@ -240,14 +238,14 @@ fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleError> {
         }
         s.v0 = a;
         s.v1 = b;
-        segRemap[i] = w as i32;
+        seg_remap[i] = w as i32;
         mesh.segments[w] = s;
         w += 1;
     }
     mesh.segments.truncate(w);
     for s in &mut mesh.segments {
         if s.pbc_partner >= 0 {
-            s.pbc_partner = segRemap[s.pbc_partner as usize];
+            s.pbc_partner = seg_remap[s.pbc_partner as usize];
         }
     }
     w = 0;
@@ -266,7 +264,7 @@ fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleError> {
     mesh.pbc_pairs.truncate(w);
 
     for age in &mut mesh.age_defs {
-        for ring in [&mut age.innerNodes, &mut age.outerNodes] {
+        for ring in [&mut age.inner_nodes, &mut age.outer_nodes] {
             for nd in ring.iter_mut() {
                 *nd = vremap[*nd as usize];
                 if *nd < 0 {
@@ -281,7 +279,7 @@ fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleError> {
     Ok(())
 }
 
-fn reorderRcm(mesh: &mut Mesh, quiet: bool) {
+fn reorder_rcm(mesh: &mut Mesh, quiet: bool) {
     if mesh.vertices.is_empty() || mesh.triangles.is_empty() {
         return;
     }
@@ -289,12 +287,12 @@ fn reorderRcm(mesh: &mut Mesh, quiet: bool) {
     let ne = mesh.triangles.len();
 
     let mut numcon = vec![0_i32; nv as usize];
-    let mut totalEdges = 0_i32;
+    let mut total_edges = 0_i32;
     for t in &mesh.triangles {
         for j in 0..3 {
             numcon[t.v[j] as usize] += 1;
             numcon[t.v[(j + 1) % 3] as usize] += 1;
-            totalEdges += 1;
+            total_edges += 1;
         }
     }
 
@@ -312,11 +310,11 @@ fn reorderRcm(mesh: &mut Mesh, quiet: bool) {
     }
     debug_assert_eq!(
         con.iter().map(Vec::len).sum::<usize>(),
-        2 * totalEdges as usize
+        2 * total_edges as usize
     );
 
     for i in 0..nv as usize {
-        cppSortBy(&mut con[i], |a, b| a < b);
+        cpp_sort_by(&mut con[i], |a, b| a < b);
         let mut k = 0;
         for j in 0..numcon[i] as usize {
             if j == 0 || con[i][j] != con[i][j - 1] {
@@ -331,21 +329,21 @@ fn reorderRcm(mesh: &mut Mesh, quiet: bool) {
 
     for i in 0..nv as usize {
         let mut list = std::mem::take(&mut con[i]);
-        cppSortBy(&mut list, |a, b| numcon[*a as usize] < numcon[*b as usize]);
+        cpp_sort_by(&mut list, |a, b| numcon[*a as usize] < numcon[*b as usize]);
         con[i] = list;
     }
 
-    let mut startNode = 0;
+    let mut start_node = 0;
     for i in 1..nv as usize {
-        if numcon[i] < numcon[startNode] {
-            startNode = i;
+        if numcon[i] < numcon[start_node] {
+            start_node = i;
         }
     }
 
     let mut newnum = vec![-1; nv as usize];
     let mut order = vec![-1; nv as usize];
-    newnum[startNode] = 0;
-    order[0] = startNode as i32;
+    newnum[start_node] = 0;
+    order[0] = start_node as i32;
     let mut n = 1_i32;
     let mut cur = 0_i32;
     while n < nv {
@@ -398,10 +396,10 @@ fn reorderRcm(mesh: &mut Mesh, quiet: bool) {
         p.node_b = newnum[p.node_b as usize];
     }
     for age in &mut mesh.age_defs {
-        for nd in &mut age.innerNodes {
+        for nd in &mut age.inner_nodes {
             *nd = newnum[*nd as usize];
         }
-        for nd in &mut age.outerNodes {
+        for nd in &mut age.outer_nodes {
             *nd = newnum[*nd as usize];
         }
     }
@@ -415,13 +413,13 @@ fn reorderRcm(mesh: &mut Mesh, quiet: bool) {
     }
 
     {
-        let maxScore = if nv > 0 { 3 * (nv - 1) } else { 0 };
-        let mut cnt = vec![0_i32; (maxScore + 2) as usize];
+        let max_score = if nv > 0 { 3 * (nv - 1) } else { 0 };
+        let mut cnt = vec![0_i32; (max_score + 2) as usize];
         for t in &mesh.triangles {
             let score = t.v[0] + t.v[1] + t.v[2];
             cnt[(score + 1) as usize] += 1;
         }
-        for k in 1..=maxScore + 1 {
+        for k in 1..=max_score + 1 {
             cnt[k as usize] += cnt[(k - 1) as usize];
         }
         let mut sorted = vec![Triangle::default(); ne];
@@ -466,7 +464,7 @@ fn reorderRcm(mesh: &mut Mesh, quiet: bool) {
 }
 
 #[doc(hidden)]
-pub fn runMeshPipeline(
+pub fn run_mesh_pipeline(
     mesh: &mut Mesh,
     opts: &Options,
     state: &mut PipelineState,
@@ -478,46 +476,46 @@ pub fn runMeshPipeline(
         )));
     }
 
-    let mut shiftX = 0.0;
-    let mut shiftY = 0.0;
+    let mut shift_x = 0.0;
+    let mut shift_y = 0.0;
     if !mesh.vertices.is_empty() {
-        let mut minX = mesh.vertices[0].x;
-        let mut maxX = minX;
-        let mut minY = mesh.vertices[0].y;
-        let mut maxY = minY;
+        let mut min_x = mesh.vertices[0].x;
+        let mut max_x = min_x;
+        let mut min_y = mesh.vertices[0].y;
+        let mut max_y = min_y;
         for p in &mesh.vertices {
-            minX = cppMin(minX, p.x);
-            maxX = cppMax(maxX, p.x);
-            minY = cppMin(minY, p.y);
-            maxY = cppMax(maxY, p.y);
+            min_x = cpp_min(min_x, p.x);
+            max_x = cpp_max(max_x, p.x);
+            min_y = cpp_min(min_y, p.y);
+            max_y = cpp_max(max_y, p.y);
         }
-        shiftX = (minX + maxX) * 0.5;
-        shiftY = (minY + maxY) * 0.5;
+        shift_x = (min_x + max_x) * 0.5;
+        shift_y = (min_y + max_y) * 0.5;
         for p in &mut mesh.vertices {
-            p.x -= shiftX;
-            p.y -= shiftY;
+            p.x -= shift_x;
+            p.y -= shift_y;
         }
         for h in &mut mesh.holes {
-            h.x -= shiftX;
-            h.y -= shiftY;
+            h.x -= shift_x;
+            h.y -= shift_y;
         }
         for r in &mut mesh.regions {
-            r.x -= shiftX;
-            r.y -= shiftY;
+            r.x -= shift_x;
+            r.y -= shift_y;
         }
     }
 
     if opts.pslg {
-        let mut cleanTol = if opts.clean_pslg {
+        let mut clean_tol = if opts.clean_pslg {
             opts.clean_tol
         } else {
             -2.0
         };
-        cleanPSLG(mesh, &mut cleanTol, opts.quiet);
+        clean_pslg(mesh, &mut clean_tol, opts.quiet);
     }
 
     for age in &mesh.age_defs {
-        let why = ageRingProblem(age);
+        let why = age_ring_problem(age);
         if !why.is_empty() {
             return Err(TangleError::Mesh(format!(
                 "Error: air-gap boundary '{}' cannot form a sliding band after merging near-duplicate nodes: {}.",
@@ -526,15 +524,15 @@ pub fn runMeshPipeline(
         }
     }
 
-    buildDelaunay(mesh, state);
+    build_delaunay(mesh, state);
     if !opts.quiet {
         eprintln!("Initial Delaunay: {} triangles", mesh.triangles.len());
     }
 
-    mesh.rebuildAdjacency();
+    mesh.rebuild_adjacency();
     if opts.pslg {
-        let mut miss = enforceConstraints(mesh, opts.quiet, state);
-        splitUnenforcedSegments(mesh, opts, &mut miss, state);
+        let mut miss = enforce_constraints(mesh, opts.quiet, state);
+        split_unenforced_segments(mesh, opts, &mut miss, state);
         if miss > 0 {
             return Err(TangleError::Mesh(format!(
                 "Error: {} segment(s) could not be enforced after repeated splitting (listed above as UNENFORCED).\nThe mesh would be unusable, so no output is written. Try -C\n(optionally with a larger tolerance) or repair the input\ngeometry near the listed segments.",
@@ -544,30 +542,30 @@ pub fn runMeshPipeline(
     }
 
     if opts.pslg {
-        removeHoles(mesh, opts, state);
+        remove_holes(mesh, opts, state);
     }
 
-    buildPbcTwinFromCDT(mesh);
+    build_pbc_twin_from_cdt(mesh);
 
     {
-        let mut regionAreas = false;
+        let mut region_areas = false;
         if opts.area_limit && !(opts.max_area > 0.0) {
             for r in &mesh.regions {
                 if r.max_area > 0.0 {
-                    regionAreas = true;
+                    region_areas = true;
                     break;
                 }
             }
         }
-        if opts.regions || regionAreas {
-            assignRegions(mesh, opts, state);
+        if opts.regions || region_areas {
+            assign_regions(mesh, opts, state);
         }
     }
 
-    let nInputVerts = mesh.vertices.len() as i32;
+    let n_input_verts = mesh.vertices.len() as i32;
 
     if opts.quality || opts.area_limit {
-        refineQuality(mesh, opts, nInputVerts, state)?;
+        refine_quality(mesh, opts, n_input_verts, state)?;
     }
 
     {
@@ -594,7 +592,7 @@ pub fn runMeshPipeline(
         }
     }
 
-    compactTriangles(mesh);
+    compact_triangles(mesh);
     if mesh.triangles.is_empty() {
         return Err(TangleError::Mesh(
             "Error: no mesh was generated - the input encloses no area.\nCheck for points that are all collinear or coincident, or for\nboundary segments that do not enclose a region.".to_string(),
@@ -602,22 +600,22 @@ pub fn runMeshPipeline(
     }
 
     if opts.edges {
-        extractEdges(mesh);
+        extract_edges(mesh);
     }
 
-    buildOutputPairs(mesh);
+    build_output_pairs(mesh);
 
     if opts.jettison {
-        jettisonUnused(mesh)?;
+        jettison_unused(mesh)?;
     }
 
     if opts.reorder && !mesh.vertices.is_empty() && !mesh.triangles.is_empty() {
-        reorderRcm(mesh, opts.quiet);
+        reorder_rcm(mesh, opts.quiet);
     }
 
     for p in &mut mesh.vertices {
-        p.x += shiftX;
-        p.y += shiftY;
+        p.x += shift_x;
+        p.y += shift_y;
     }
 
     if !opts.quiet {

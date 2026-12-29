@@ -20,8 +20,8 @@ fn run_pipeline(relative: &str, overrides: &[&str]) -> (Mesh, PipelineState, Tan
     let mut options = input.options;
     a4_common::apply_overrides(&mut options, overrides);
     let mut state = PipelineState::default();
-    let status = match meshew::runMeshPipeline(&mut mesh, &options, &mut state) {
-        Ok(()) => TangleStatus::TANGLE_OK,
+    let status = match meshew::run_mesh_pipeline(&mut mesh, &options, &mut state) {
+        Ok(()) => TangleStatus::TangleOk,
         Err(error) => error.status(),
     };
     (mesh, state, status)
@@ -32,23 +32,23 @@ fn clean_and_constraint_units_cover_duplicates_and_crossings() {
     let input = read("crates/meshew/tests/fixtures/a4/clean-duplicates.poly");
     let mut mesh = input.mesh;
     let mut tolerance = 0.000001;
-    let stats = meshew::cleanPSLG(&mut mesh, &mut tolerance, true);
+    let stats = meshew::clean_pslg(&mut mesh, &mut tolerance, true);
     assert!(stats.merged_nodes > 0);
     assert!(stats.removed_segs > 0);
 
     let input = read("crates/meshew/tests/fixtures/a4/clean-crossing.poly");
     let mut mesh = input.mesh;
     let mut state = PipelineState::default();
-    meshew::buildDelaunay(&mut mesh, &mut state);
-    mesh.rebuildAdjacency();
-    assert_eq!(meshew::enforceConstraints(&mut mesh, true, &state), 1);
+    meshew::build_delaunay(&mut mesh, &mut state);
+    mesh.rebuild_adjacency();
+    assert_eq!(meshew::enforce_constraints(&mut mesh, true, &state), 1);
 
     let input = read("crates/meshew/tests/fixtures/a4/square.poly");
     let mut mesh = input.mesh;
     let mut state = PipelineState::default();
-    meshew::buildDelaunay(&mut mesh, &mut state);
-    mesh.rebuildAdjacency();
-    assert_eq!(meshew::enforceConstraints(&mut mesh, true, &state), 0);
+    meshew::build_delaunay(&mut mesh, &mut state);
+    mesh.rebuild_adjacency();
+    assert_eq!(meshew::enforce_constraints(&mut mesh, true, &state), 0);
     assert_eq!(mesh.triangles.len(), 2);
 }
 
@@ -58,12 +58,12 @@ fn region_and_pbc_units_populate_their_output_fields() {
     let mut mesh = input.mesh;
     let options = input.options;
     let mut state = PipelineState::default();
-    meshew::buildDelaunay(&mut mesh, &mut state);
-    mesh.rebuildAdjacency();
-    assert_eq!(meshew::enforceConstraints(&mut mesh, true, &state), 0);
-    meshew::removeHoles(&mut mesh, &options, &state);
-    meshew::buildPbcTwinFromCDT(&mut mesh);
-    meshew::assignRegions(&mut mesh, &options, &state);
+    meshew::build_delaunay(&mut mesh, &mut state);
+    mesh.rebuild_adjacency();
+    assert_eq!(meshew::enforce_constraints(&mut mesh, true, &state), 0);
+    meshew::remove_holes(&mut mesh, &options, &state);
+    meshew::build_pbc_twin_from_cdt(&mut mesh);
+    meshew::assign_regions(&mut mesh, &options, &state);
     assert_eq!(mesh.triangles.len(), 8);
     assert!(mesh.triangles.iter().all(|triangle| {
         triangle.region_attrib.to_bits() == 7.0f64.to_bits()
@@ -73,11 +73,11 @@ fn region_and_pbc_units_populate_their_output_fields() {
     let input = read("crates/meshew/tests/fixtures/a4/pbc-success.poly");
     let mut mesh = input.mesh;
     let mut state = PipelineState::default();
-    meshew::buildDelaunay(&mut mesh, &mut state);
-    mesh.rebuildAdjacency();
-    assert_eq!(meshew::enforceConstraints(&mut mesh, true, &state), 0);
-    meshew::removeHoles(&mut mesh, &input.options, &state);
-    meshew::buildPbcTwinFromCDT(&mut mesh);
+    meshew::build_delaunay(&mut mesh, &mut state);
+    mesh.rebuild_adjacency();
+    assert_eq!(meshew::enforce_constraints(&mut mesh, true, &state), 0);
+    meshew::remove_holes(&mut mesh, &input.options, &state);
+    meshew::build_pbc_twin_from_cdt(&mut mesh);
     assert_eq!(mesh.pbc_twin.len(), 4);
     assert_eq!(mesh.pbc_twin.get(&0), Some(&1));
     assert_eq!(mesh.pbc_twin.get(&1), Some(&0));
@@ -92,19 +92,19 @@ fn lawson_insertion_and_metric_units_cover_accept_and_reject() {
     let input = read("vendor/tangle/grid2.poly");
     let mut mesh = input.mesh;
     let mut state = PipelineState::default();
-    meshew::buildDelaunay(&mut mesh, &mut state);
-    mesh.rebuildAdjacency();
+    meshew::build_delaunay(&mut mesh, &mut state);
+    mesh.rebuild_adjacency();
     let constrained: HashSet<_> = mesh
         .segments
         .iter()
-        .map(|segment| meshew::edgeKey(segment.v0, segment.v1))
+        .map(|segment| meshew::edge_key(segment.v0, segment.v1))
         .collect();
 
     let original_len = mesh.vertices.len();
     let existing = mesh.vertices[0].clone();
     let mut affected = Vec::new();
     assert_eq!(
-        meshew::insertPointLawson(
+        meshew::insert_point_lawson(
             &mut mesh,
             &existing,
             -1,
@@ -125,7 +125,7 @@ fn lawson_insertion_and_metric_units_cover_accept_and_reject() {
         ..Point::default()
     };
     assert_eq!(
-        meshew::insertPointLawson(
+        meshew::insert_point_lawson(
             &mut mesh,
             &outside,
             -1,
@@ -145,7 +145,7 @@ fn lawson_insertion_and_metric_units_cover_accept_and_reject() {
         id: original_len as i32,
         ..Point::default()
     };
-    let inserted = meshew::insertPointLawson(
+    let inserted = meshew::insert_point_lawson(
         &mut mesh,
         &interior,
         0,
@@ -158,9 +158,9 @@ fn lawson_insertion_and_metric_units_cover_accept_and_reject() {
     assert_eq!(inserted, original_len as i32);
     assert_eq!(mesh.vertices.len(), original_len + 1);
     assert!(!affected.is_empty());
-    let metric = meshew::triMetric(&mesh, affected[0], 25.0, 0.01, true, -1.0, &state);
+    let metric = meshew::tri_metric(&mesh, affected[0], 25.0, 0.01, true, -1.0, &state);
     assert!(metric.area > 0.0);
-    assert!(metric.effectiveMaxArea > 0.0);
+    assert!(metric.effective_max_area > 0.0);
     assert!(metric.metric.is_finite());
 }
 
@@ -169,9 +169,9 @@ fn edge_extraction_and_serial_pipeline_units_cover_output_order() {
     let input = read("crates/meshew/tests/fixtures/a4/square.poly");
     let mut mesh = input.mesh;
     let mut state = PipelineState::default();
-    meshew::buildDelaunay(&mut mesh, &mut state);
-    mesh.rebuildAdjacency();
-    meshew::extractEdges(&mut mesh);
+    meshew::build_delaunay(&mut mesh, &mut state);
+    mesh.rebuild_adjacency();
+    meshew::extract_edges(&mut mesh);
     assert_eq!(mesh.edges.len(), 5);
     assert_eq!(mesh.edge_boundary, vec![1, 1, 0, 1, 1]);
 
@@ -185,7 +185,7 @@ fn edge_extraction_and_serial_pipeline_units_cover_output_order() {
         "jettison=1",
     ];
     let (first, first_state, status) = run_pipeline(relative, &overrides);
-    assert_eq!(status, TangleStatus::TANGLE_OK);
+    assert_eq!(status, TangleStatus::TangleOk);
     assert_eq!(first.vertices.len(), 16);
     assert_eq!(first.triangles.len(), 12);
     assert_eq!(first.edges.len(), 26);
@@ -203,27 +203,27 @@ fn pipeline_units_cover_every_refusal_and_the_coordinate_shift() {
         "crates/meshew/tests/fixtures/readers/base-min.poly",
         &["quiet=1"],
     );
-    assert_eq!(status, TangleStatus::TANGLE_ERR_MESH);
+    assert_eq!(status, TangleStatus::TangleErrMesh);
 
     let (collinear, _, status) = run_pipeline(
         "crates/meshew/tests/fixtures/a4/collinear.poly",
         &["quiet=1"],
     );
-    assert_eq!(status, TangleStatus::TANGLE_ERR_MESH);
+    assert_eq!(status, TangleStatus::TangleErrMesh);
     assert!(collinear.triangles.is_empty());
 
     let (pbc, _, status) = run_pipeline(
         "crates/meshew/tests/fixtures/a4/pbc-refusal.poly",
         &["quiet=1"],
     );
-    assert_eq!(status, TangleStatus::TANGLE_ERR_MESH);
+    assert_eq!(status, TangleStatus::TangleErrMesh);
     assert!(pbc.pbc_pairs.is_empty());
 
     let (duplicate, _, status) = run_pipeline(
         "crates/meshew/tests/fixtures/a4/duplicate-refusal.poly",
         &["quiet=1", "clean_pslg=1", "clean_tol=0"],
     );
-    assert_eq!(status, TangleStatus::TANGLE_ERR_MESH);
+    assert_eq!(status, TangleStatus::TangleErrMesh);
     assert_eq!(duplicate.vertices.len(), 1040);
     assert_eq!(duplicate.segments.len(), 1040);
 
@@ -231,7 +231,7 @@ fn pipeline_units_cover_every_refusal_and_the_coordinate_shift() {
         "crates/meshew/tests/fixtures/a4/square.poly",
         &["quiet=1", "quality=1", "min_angle=61"],
     );
-    assert_eq!(status, TangleStatus::TANGLE_ERR_MESH);
+    assert_eq!(status, TangleStatus::TangleErrMesh);
     assert_eq!(steiner.vertices.len(), 10004);
     assert_eq!(steiner.triangles.len(), 19997);
 
@@ -239,7 +239,7 @@ fn pipeline_units_cover_every_refusal_and_the_coordinate_shift() {
         "crates/meshew/tests/fixtures/a4/shift-roundtrip.poly",
         &["quiet=1", "edges=1", "reorder=1", "jettison=1"],
     );
-    assert_eq!(status, TangleStatus::TANGLE_OK);
+    assert_eq!(status, TangleStatus::TangleOk);
     assert!(
         shifted
             .vertices
@@ -259,9 +259,9 @@ fn quality_limit_failure_reports_its_reason_at_the_source() {
     let mut options = input.options;
     a4_common::apply_overrides(&mut options, &["quiet=1", "quality=1", "min_angle=61"]);
     let mut state = PipelineState::default();
-    let error = meshew::runMeshPipeline(&mut mesh, &options, &mut state)
+    let error = meshew::run_mesh_pipeline(&mut mesh, &options, &mut state)
         .expect_err("min_angle=61 must hit the Steiner limit");
-    assert_eq!(error.status(), TangleStatus::TANGLE_ERR_MESH);
+    assert_eq!(error.status(), TangleStatus::TangleErrMesh);
     assert!(error.reported_at_source());
     assert!(
         error
@@ -276,7 +276,7 @@ fn successful_pbc_pipeline_units_build_output_pairs() {
         "crates/meshew/tests/fixtures/a4/pbc-success.poly",
         &["quiet=1", "edges=1", "reorder=1", "jettison=1"],
     );
-    assert_eq!(status, TangleStatus::TANGLE_OK);
+    assert_eq!(status, TangleStatus::TangleOk);
     assert_eq!(mesh.pbc_pairs.len(), 2);
     assert_eq!(mesh.pbc_twin.len(), 4);
     assert_eq!(mesh.pbc_node_type.len(), 4);

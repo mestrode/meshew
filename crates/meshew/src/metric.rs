@@ -2,21 +2,19 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Triangle quality metric transliterated from `tangle.cpp`.
-
-#![allow(non_snake_case)]
 // Keep the C++ literal bit-for-bit rather than shortening its decimal form.
 #![allow(clippy::excessive_precision)]
 
-use crate::geometry::{PipelineState, minAngle};
-use meshew_io::mesh::{Mesh, cppMax, cppMin};
+use crate::geometry::{PipelineState, min_angle};
+use meshew_io::mesh::{Mesh, cpp_max, cpp_min};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TriMetricResult {
     pub metric: f64,
-    pub angViol: bool,
-    pub areaViol: bool,
+    pub ang_viol: bool,
+    pub area_viol: bool,
     pub area: f64,
-    pub effectiveMaxArea: f64,
+    pub effective_max_area: f64,
     pub la2: f64,
     pub lb2: f64,
     pub lc2: f64,
@@ -24,23 +22,23 @@ pub struct TriMetricResult {
 }
 
 #[doc(hidden)]
-pub fn triMetric(
+pub fn tri_metric(
     mesh: &Mesh,
     ti: i32,
-    minAng: f64,
-    globalMaxA: f64,
-    useRegionArea: bool,
-    cosMinAng: f64,
+    min_ang: f64,
+    global_max_a: f64,
+    use_region_area: bool,
+    cos_min_ang: f64,
     state: &PipelineState,
 ) -> TriMetricResult {
     let t = &mesh.triangles[ti as usize];
     if t.v[0] < 0 {
         return TriMetricResult {
             metric: 0.0,
-            angViol: false,
-            areaViol: false,
+            ang_viol: false,
+            area_viol: false,
             area: 0.0,
-            effectiveMaxArea: -1.0,
+            effective_max_area: -1.0,
             la2: 0.0,
             lb2: 0.0,
             lc2: 0.0,
@@ -57,44 +55,44 @@ pub fn triMetric(
     let cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     let area = 0.5 * cross.abs();
 
-    let mut effectiveMaxArea = -1.0;
-    if useRegionArea && t.region_max_area > 0.0 {
-        effectiveMaxArea = t.region_max_area;
+    let mut effective_max_area = -1.0;
+    if use_region_area && t.region_max_area > 0.0 {
+        effective_max_area = t.region_max_area;
     }
-    if globalMaxA > 0.0 {
-        if effectiveMaxArea > 0.0 {
-            effectiveMaxArea = cppMin(effectiveMaxArea, globalMaxA);
+    if global_max_a > 0.0 {
+        if effective_max_area > 0.0 {
+            effective_max_area = cpp_min(effective_max_area, global_max_a);
         } else {
-            effectiveMaxArea = globalMaxA;
+            effective_max_area = global_max_a;
         }
     }
     for j in 0..3 {
         let vl = mesh.vertices[t.v[j] as usize].lfs;
         if vl > 0.0 {
             let sqrt3_4 = 0.43301270189221932;
-            let lfsArea = sqrt3_4 * vl * vl;
-            if effectiveMaxArea > 0.0 {
-                effectiveMaxArea = cppMin(effectiveMaxArea, lfsArea);
+            let lfs_area = sqrt3_4 * vl * vl;
+            if effective_max_area > 0.0 {
+                effective_max_area = cpp_min(effective_max_area, lfs_area);
             } else {
-                effectiveMaxArea = lfsArea;
+                effective_max_area = lfs_area;
             }
         }
     }
-    let areaViol = effectiveMaxArea > 0.0 && area > effectiveMaxArea + state.eps;
+    let area_viol = effective_max_area > 0.0 && area > effective_max_area + state.eps;
 
-    let mut angViol = false;
-    let mut maxCosRatio = 0.0;
-    if minAng > 0.0 && cosMinAng > -0.5 {
-        let cos2t = cosMinAng * cosMinAng;
+    let mut ang_viol = false;
+    let mut max_cos_ratio = 0.0;
+    if min_ang > 0.0 && cos_min_ang > -0.5 {
+        let cos2t = cos_min_ang * cos_min_ang;
         let mut num;
         let mut ratio;
         num = lb2 + lc2 - la2;
         if num > 0.0 {
             ratio = num * num / (cos2t * 4.0 * lb2 * lc2);
             if ratio > 1.0 {
-                angViol = true;
-                if ratio > maxCosRatio {
-                    maxCosRatio = ratio;
+                ang_viol = true;
+                if ratio > max_cos_ratio {
+                    max_cos_ratio = ratio;
                 }
             }
         }
@@ -102,9 +100,9 @@ pub fn triMetric(
         if num > 0.0 {
             ratio = num * num / (cos2t * 4.0 * la2 * lc2);
             if ratio > 1.0 {
-                angViol = true;
-                if ratio > maxCosRatio {
-                    maxCosRatio = ratio;
+                ang_viol = true;
+                if ratio > max_cos_ratio {
+                    max_cos_ratio = ratio;
                 }
             }
         }
@@ -112,27 +110,27 @@ pub fn triMetric(
         if num > 0.0 {
             ratio = num * num / (cos2t * 4.0 * la2 * lb2);
             if ratio > 1.0 {
-                angViol = true;
-                if ratio > maxCosRatio {
-                    maxCosRatio = ratio;
+                ang_viol = true;
+                if ratio > max_cos_ratio {
+                    max_cos_ratio = ratio;
                 }
             }
         }
-    } else if minAng > 0.0 {
-        let ang = minAngle(a, b, c, state);
-        angViol = ang < minAng - state.eps;
-        if angViol {
-            maxCosRatio = (minAng - ang) / minAng + 1.0;
+    } else if min_ang > 0.0 {
+        let ang = min_angle(a, b, c, state);
+        ang_viol = ang < min_ang - state.eps;
+        if ang_viol {
+            max_cos_ratio = (min_ang - ang) / min_ang + 1.0;
         }
     }
 
-    if !areaViol && !angViol {
+    if !area_viol && !ang_viol {
         return TriMetricResult {
             metric: 0.0,
-            angViol: false,
-            areaViol: false,
+            ang_viol: false,
+            area_viol: false,
             area,
-            effectiveMaxArea,
+            effective_max_area,
             la2,
             lb2,
             lc2,
@@ -140,23 +138,23 @@ pub fn triMetric(
         };
     }
     let mut metric = 0.0;
-    if areaViol {
+    if area_viol {
         metric = area
-            / if effectiveMaxArea > 0.0 {
-                effectiveMaxArea
+            / if effective_max_area > 0.0 {
+                effective_max_area
             } else {
                 1.0
             };
     }
-    if angViol {
-        metric = cppMax(metric, maxCosRatio);
+    if ang_viol {
+        metric = cpp_max(metric, max_cos_ratio);
     }
     TriMetricResult {
         metric,
-        angViol,
-        areaViol,
+        ang_viol,
+        area_viol,
         area,
-        effectiveMaxArea,
+        effective_max_area,
         la2,
         lb2,
         lc2,

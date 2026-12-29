@@ -119,7 +119,7 @@ pub fn render_delaunay(case: &str, path: &Path) -> String {
     assert_eq!(input.status, 0, "{case}: Rust reader failed");
     let mut mesh = input.mesh;
     let mut state = meshew::PipelineState::default();
-    meshew::buildDelaunay(&mut mesh, &mut state);
+    meshew::build_delaunay(&mut mesh, &mut state);
     mesh_dump(
         0,
         state.eps,
@@ -177,7 +177,7 @@ pub fn render_pipeline(case: &str, path: &Path, overrides: &[&str]) -> String {
     let mut options = input.options;
     apply_overrides(&mut options, overrides);
     let mut state = meshew::PipelineState::default();
-    let status = match meshew::runMeshPipeline(&mut mesh, &options, &mut state) {
+    let status = match meshew::run_mesh_pipeline(&mut mesh, &options, &mut state) {
         Ok(()) => 0,
         Err(error) => error.status() as i32,
     };
@@ -230,7 +230,7 @@ where
 pub fn render_clean(case: &str, path: &Path, overrides: &[&str]) -> String {
     render_stage(case, path, overrides, |mesh, options, _state| {
         let mut tolerance = options.clean_tol;
-        meshew::cleanPSLG(mesh, &mut tolerance, options.quiet);
+        meshew::clean_pslg(mesh, &mut tolerance, options.quiet);
         0
     })
 }
@@ -243,9 +243,9 @@ pub fn compare_clean(case: &str, path: &Path, overrides: &[&str]) {
 
 pub fn render_constraints(case: &str, path: &Path, overrides: &[&str]) -> String {
     render_stage(case, path, overrides, |mesh, options, state| {
-        meshew::buildDelaunay(mesh, state);
-        mesh.rebuildAdjacency();
-        meshew::enforceConstraints(mesh, options.quiet, state)
+        meshew::build_delaunay(mesh, state);
+        mesh.rebuild_adjacency();
+        meshew::enforce_constraints(mesh, options.quiet, state)
     })
 }
 
@@ -257,14 +257,14 @@ pub fn compare_constraints(case: &str, path: &Path, overrides: &[&str]) {
 
 pub fn render_regions(case: &str, path: &Path, overrides: &[&str]) -> String {
     render_stage(case, path, overrides, |mesh, options, state| {
-        meshew::buildDelaunay(mesh, state);
-        mesh.rebuildAdjacency();
-        meshew::enforceConstraints(mesh, options.quiet, state);
+        meshew::build_delaunay(mesh, state);
+        mesh.rebuild_adjacency();
+        meshew::enforce_constraints(mesh, options.quiet, state);
         if options.pslg {
-            meshew::removeHoles(mesh, options, state);
+            meshew::remove_holes(mesh, options, state);
         }
-        meshew::buildPbcTwinFromCDT(mesh);
-        meshew::assignRegions(mesh, options, state);
+        meshew::build_pbc_twin_from_cdt(mesh);
+        meshew::assign_regions(mesh, options, state);
         0
     })
 }
@@ -277,13 +277,13 @@ pub fn compare_regions(case: &str, path: &Path, overrides: &[&str]) {
 
 pub fn render_pbc(case: &str, path: &Path, overrides: &[&str]) -> String {
     render_stage(case, path, overrides, |mesh, options, state| {
-        meshew::buildDelaunay(mesh, state);
-        mesh.rebuildAdjacency();
+        meshew::build_delaunay(mesh, state);
+        mesh.rebuild_adjacency();
         if options.pslg {
-            meshew::enforceConstraints(mesh, options.quiet, state);
-            meshew::removeHoles(mesh, options, state);
+            meshew::enforce_constraints(mesh, options.quiet, state);
+            meshew::remove_holes(mesh, options, state);
         }
-        meshew::buildPbcTwinFromCDT(mesh);
+        meshew::build_pbc_twin_from_cdt(mesh);
         0
     })
 }
@@ -297,17 +297,17 @@ pub fn compare_pbc(case: &str, path: &Path, overrides: &[&str]) {
 pub fn render_refine(case: &str, path: &Path, overrides: &[&str]) -> String {
     render_stage(case, path, overrides, |mesh, options, state| {
         let n_input = mesh.vertices.len() as i32;
-        meshew::buildDelaunay(mesh, state);
-        mesh.rebuildAdjacency();
+        meshew::build_delaunay(mesh, state);
+        mesh.rebuild_adjacency();
         if options.pslg {
-            meshew::enforceConstraints(mesh, options.quiet, state);
-            meshew::removeHoles(mesh, options, state);
+            meshew::enforce_constraints(mesh, options.quiet, state);
+            meshew::remove_holes(mesh, options, state);
         }
-        meshew::buildPbcTwinFromCDT(mesh);
+        meshew::build_pbc_twin_from_cdt(mesh);
         if options.regions || options.area_limit {
-            meshew::assignRegions(mesh, options, state);
+            meshew::assign_regions(mesh, options, state);
         }
-        match meshew::refineQuality(mesh, options, n_input, state) {
+        match meshew::refine_quality(mesh, options, n_input, state) {
             Ok(()) => 0,
             Err(error) => error.status() as i32,
         }
@@ -322,9 +322,9 @@ pub fn compare_refine(case: &str, path: &Path, overrides: &[&str]) {
 
 pub fn render_edges(case: &str, path: &Path, overrides: &[&str]) -> String {
     render_stage(case, path, overrides, |mesh, _options, state| {
-        meshew::buildDelaunay(mesh, state);
-        mesh.rebuildAdjacency();
-        meshew::extractEdges(mesh);
+        meshew::build_delaunay(mesh, state);
+        mesh.rebuild_adjacency();
+        meshew::extract_edges(mesh);
         0
     })
 }
@@ -352,11 +352,11 @@ pub fn render_insertion(case: &str, path: &Path, overrides: &[&str]) -> String {
         .map(|value| value.parse().unwrap())
         .unwrap_or(-1);
     render_stage(case, path, overrides, |mesh, _options, state| {
-        meshew::buildDelaunay(mesh, state);
-        mesh.rebuildAdjacency();
+        meshew::build_delaunay(mesh, state);
+        mesh.rebuild_adjacency();
         let mut constrained = HashSet::new();
         for segment in &mesh.segments {
-            constrained.insert(meshew::edgeKey(segment.v0, segment.v1));
+            constrained.insert(meshew::edge_key(segment.v0, segment.v1));
         }
         let point = if insert_index >= 0 {
             mesh.vertices[insert_index as usize].clone()
@@ -379,7 +379,7 @@ pub fn render_insertion(case: &str, path: &Path, overrides: &[&str]) -> String {
             }
         };
         let mut affected = Vec::new();
-        meshew::insertPointLawson(
+        meshew::insert_point_lawson(
             mesh,
             &point,
             insert_hint,
@@ -405,9 +405,9 @@ pub fn render_metric(case: &str, path: &Path, overrides: &[&str]) -> String {
     let mut options = input.options;
     apply_overrides(&mut options, overrides);
     let mut state = PipelineState::default();
-    meshew::buildDelaunay(&mut mesh, &mut state);
+    meshew::build_delaunay(&mut mesh, &mut state);
     if options.regions || options.area_limit {
-        meshew::assignRegions(&mut mesh, &options, &state);
+        meshew::assign_regions(&mut mesh, &options, &state);
     }
     let mut actual = mesh_dump(
         0,
@@ -421,7 +421,7 @@ pub fn render_metric(case: &str, path: &Path, overrides: &[&str]) -> String {
         if mesh.triangles[i as usize].v[0] < 0 {
             continue;
         }
-        let metric = meshew::triMetric(
+        let metric = meshew::tri_metric(
             &mesh,
             i,
             options.min_angle,
@@ -434,10 +434,10 @@ pub fn render_metric(case: &str, path: &Path, overrides: &[&str]) -> String {
             actual,
             "metric {i} {:016x} {} {} {:016x} {:016x} {:016x} {:016x} {:016x} {:016x}",
             metric.metric.to_bits(),
-            i32::from(metric.angViol),
-            i32::from(metric.areaViol),
+            i32::from(metric.ang_viol),
+            i32::from(metric.area_viol),
             metric.area.to_bits(),
-            metric.effectiveMaxArea.to_bits(),
+            metric.effective_max_area.to_bits(),
             metric.la2.to_bits(),
             metric.lb2.to_bits(),
             metric.lc2.to_bits(),

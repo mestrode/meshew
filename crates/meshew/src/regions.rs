@@ -2,25 +2,22 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Hole removal and region assignment transliterated from `tangle.cpp`.
-
-#![allow(non_snake_case)]
-
 use std::collections::{HashSet, VecDeque};
 
-use crate::geometry::{PipelineState, locateTriangle};
-use meshew_io::geometry::edgeKey;
+use crate::geometry::{PipelineState, locate_triangle};
+use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Mesh, Options, Triangle};
 
 #[doc(hidden)]
-pub fn removeHoles(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
+pub fn remove_holes(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
     if opts.no_holes {
         return;
     }
-    mesh.rebuildAdjacency();
+    mesh.rebuild_adjacency();
 
-    let mut segEdges = HashSet::new();
+    let mut seg_edges = HashSet::new();
     for s in &mesh.segments {
-        segEdges.insert(edgeKey(s.v0, s.v1));
+        seg_edges.insert(edge_key(s.v0, s.v1));
     }
     let mut remove = vec![false; mesh.triangles.len()];
 
@@ -35,8 +32,8 @@ pub fn removeHoles(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
                 if t.neighbors[j] >= 0 {
                     continue;
                 }
-                let key = edgeKey(t.v[j], t.v[(j + 1) % 3]);
-                if segEdges.contains(&key) {
+                let key = edge_key(t.v[j], t.v[(j + 1) % 3]);
+                if seg_edges.contains(&key) {
                     continue;
                 }
                 if !remove[i as usize] {
@@ -53,8 +50,8 @@ pub fn removeHoles(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
                 if nb < 0 || remove[nb as usize] {
                     continue;
                 }
-                let key = edgeKey(t.v[j], t.v[(j + 1) % 3]);
-                if segEdges.contains(&key) {
+                let key = edge_key(t.v[j], t.v[(j + 1) % 3]);
+                if seg_edges.contains(&key) {
                     continue;
                 }
                 remove[nb as usize] = true;
@@ -64,13 +61,13 @@ pub fn removeHoles(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
     }
 
     for hole in &mesh.holes {
-        let seedTri = locateTriangle(mesh, hole.x, hole.y, 0, state);
-        if seedTri < 0 {
+        let seed_tri = locate_triangle(mesh, hole.x, hole.y, 0, state);
+        if seed_tri < 0 {
             continue;
         }
         let mut q: VecDeque<i32> = VecDeque::new();
-        q.push_back(seedTri);
-        remove[seedTri as usize] = true;
+        q.push_back(seed_tri);
+        remove[seed_tri as usize] = true;
         while let Some(ti) = q.pop_front() {
             let t = &mesh.triangles[ti as usize];
             for j in 0..3 {
@@ -78,8 +75,8 @@ pub fn removeHoles(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
                 if nb < 0 || remove[nb as usize] {
                     continue;
                 }
-                let key = edgeKey(t.v[j], t.v[(j + 1) % 3]);
-                if segEdges.contains(&key) {
+                let key = edge_key(t.v[j], t.v[(j + 1) % 3]);
+                if seg_edges.contains(&key) {
                     continue;
                 }
                 remove[nb as usize] = true;
@@ -109,15 +106,15 @@ pub fn removeHoles(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
 }
 
 #[doc(hidden)]
-pub fn assignRegions(mesh: &mut Mesh, _opts: &Options, state: &PipelineState) {
+pub fn assign_regions(mesh: &mut Mesh, _opts: &Options, state: &PipelineState) {
     if mesh.regions.is_empty() {
         return;
     }
-    mesh.rebuildAdjacency();
+    mesh.rebuild_adjacency();
 
-    let mut segEdges = HashSet::new();
+    let mut seg_edges = HashSet::new();
     for s in &mesh.segments {
-        segEdges.insert(edgeKey(s.v0, s.v1));
+        seg_edges.insert(edge_key(s.v0, s.v1));
     }
     for t in &mut mesh.triangles {
         t.region_attrib = 0.0;
@@ -125,14 +122,14 @@ pub fn assignRegions(mesh: &mut Mesh, _opts: &Options, state: &PipelineState) {
     }
 
     for reg in &mesh.regions {
-        let seedTri = locateTriangle(mesh, reg.x, reg.y, 0, state);
-        if seedTri < 0 {
+        let seed_tri = locate_triangle(mesh, reg.x, reg.y, 0, state);
+        if seed_tri < 0 {
             continue;
         }
         let mut q: VecDeque<i32> = VecDeque::new();
         let mut visited = vec![false; mesh.triangles.len()];
-        q.push_back(seedTri);
-        visited[seedTri as usize] = true;
+        q.push_back(seed_tri);
+        visited[seed_tri as usize] = true;
         while let Some(ti) = q.pop_front() {
             let (neighbors, v) = {
                 let t = &mut mesh.triangles[ti as usize];
@@ -145,8 +142,8 @@ pub fn assignRegions(mesh: &mut Mesh, _opts: &Options, state: &PipelineState) {
                 if nb < 0 || visited[nb as usize] {
                     continue;
                 }
-                let key = edgeKey(v[j], v[(j + 1) % 3]);
-                if segEdges.contains(&key) {
+                let key = edge_key(v[j], v[(j + 1) % 3]);
+                if seg_edges.contains(&key) {
                     continue;
                 }
                 visited[nb as usize] = true;

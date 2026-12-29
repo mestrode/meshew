@@ -113,7 +113,7 @@ pub struct CapturedOutput {
 }
 
 /// Builds argv for the in-process CLI seam: argv[0] plus the given
-/// arguments, exactly like platformMain's process args. tangleMain skips
+/// arguments, exactly like platform_main's process args. tangle_main skips
 /// argv[0].
 pub fn seam_argv(items: &[&str]) -> Vec<String> {
     std::iter::once("meshew")

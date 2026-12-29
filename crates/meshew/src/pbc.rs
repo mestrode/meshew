@@ -2,73 +2,71 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Periodic-boundary pairing and edge extraction from 'tangle.cpp'.
-
-#![allow(non_snake_case)]
 // Stage 0 preserves the C++ nesting and index loops.
 #![allow(clippy::collapsible_if, clippy::needless_range_loop)]
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use meshew_io::geometry::edgeKey;
+use meshew_io::geometry::edge_key;
 use meshew_io::mesh::Mesh;
 
-fn buildDirectedChain(mesh: &Mesh, segIndices: &[i32]) -> Vec<i32> {
-    if segIndices.is_empty() {
+fn build_directed_chain(mesh: &Mesh, seg_indices: &[i32]) -> Vec<i32> {
+    if seg_indices.is_empty() {
         return vec![];
     }
-    let mut fromV0: BTreeMap<i32, Vec<i32>> = BTreeMap::new();
+    let mut from_v0: BTreeMap<i32, Vec<i32>> = BTreeMap::new();
     let mut degree: BTreeMap<i32, i32> = BTreeMap::new();
-    for &si in segIndices {
+    for &si in seg_indices {
         let s = &mesh.segments[si as usize];
-        fromV0.entry(s.v0).or_default().push(si);
+        from_v0.entry(s.v0).or_default().push(si);
         *degree.entry(s.v0).or_default() += 1;
         *degree.entry(s.v1).or_default() += 1;
     }
-    let mut startNode = -1;
-    for &si in segIndices {
+    let mut start_node = -1;
+    for &si in seg_indices {
         let v0 = mesh.segments[si as usize].v0;
         if degree.get(&v0).copied().unwrap_or(0) == 1 {
-            startNode = v0;
+            start_node = v0;
             break;
         }
     }
-    if startNode < 0 {
-        for &si in segIndices {
+    if start_node < 0 {
+        for &si in seg_indices {
             let v1 = mesh.segments[si as usize].v1;
             if degree.get(&v1).copied().unwrap_or(0) == 1 {
-                startNode = v1;
+                start_node = v1;
                 break;
             }
         }
     }
-    if startNode < 0 {
+    if start_node < 0 {
         return vec![];
     }
-    let mut chain = vec![startNode];
+    let mut chain = vec![start_node];
     let mut visited = BTreeSet::new();
-    let mut curNode = startNode;
+    let mut cur_node = start_node;
     loop {
         let mut found = false;
-        let outgoing = fromV0.entry(curNode).or_default().clone();
+        let outgoing = from_v0.entry(cur_node).or_default().clone();
         for si in outgoing {
             if visited.contains(&si) {
                 continue;
             }
             visited.insert(si);
             chain.push(mesh.segments[si as usize].v1);
-            curNode = mesh.segments[si as usize].v1;
+            cur_node = mesh.segments[si as usize].v1;
             found = true;
             break;
         }
         if !found {
-            for &si in segIndices {
+            for &si in seg_indices {
                 if visited.contains(&si) {
                     continue;
                 }
-                if mesh.segments[si as usize].v1 == curNode {
+                if mesh.segments[si as usize].v1 == cur_node {
                     visited.insert(si);
                     chain.push(mesh.segments[si as usize].v0);
-                    curNode = mesh.segments[si as usize].v0;
+                    cur_node = mesh.segments[si as usize].v0;
                     found = true;
                     break;
                 }
@@ -84,20 +82,20 @@ fn buildDirectedChain(mesh: &Mesh, segIndices: &[i32]) -> Vec<i32> {
 struct BdryPair {
     chain1: Vec<i32>,
     chain2: Vec<i32>,
-    pbcType: i32,
+    pbc_type: i32,
     processed: bool,
 }
 
 #[doc(hidden)]
-pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
-    let mut hasPbc = false;
+pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh) {
+    let mut has_pbc = false;
     for s in &mesh.segments {
         if s.pbc_type >= 0 {
-            hasPbc = true;
+            has_pbc = true;
             break;
         }
     }
-    if !hasPbc {
+    if !has_pbc {
         return;
     }
     mesh.pbc_twin.clear();
@@ -118,8 +116,8 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
             continue;
         }
         let (sv0, sv1) = (mesh.segments[si].v0, mesh.segments[si].v1);
-        let mut bestTri = i32::MAX;
-        let mut bestJ = -1;
+        let mut best_tri = i32::MAX;
+        let mut best_j = -1;
         for &ti in &v2t[sv0 as usize] {
             let t = &mesh.triangles[ti as usize];
             if t.v[0] < 0 {
@@ -129,46 +127,46 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
                 if (t.v[j] == sv0 && t.v[(j + 1) % 3] == sv1)
                     || (t.v[j] == sv1 && t.v[(j + 1) % 3] == sv0)
                 {
-                    if ti < bestTri {
-                        bestTri = ti;
-                        bestJ = j as i32;
+                    if ti < best_tri {
+                        best_tri = ti;
+                        best_j = j as i32;
                     }
                 }
             }
         }
-        if bestJ >= 0 {
-            let t = &mesh.triangles[bestTri as usize];
-            if t.v[bestJ as usize] == sv1 && t.v[(bestJ as usize + 1) % 3] == sv0 {
+        if best_j >= 0 {
+            let t = &mesh.triangles[best_tri as usize];
+            if t.v[best_j as usize] == sv1 && t.v[(best_j as usize + 1) % 3] == sv0 {
                 mesh.segments[si].v0 = sv1;
                 mesh.segments[si].v1 = sv0;
             }
         }
     }
 
-    let mut pbcEdgeSeg: BTreeMap<(i32, i32), i32> = BTreeMap::new();
+    let mut pbc_edge_seg: BTreeMap<(i32, i32), i32> = BTreeMap::new();
     for si in 0..mesh.segments.len() as i32 {
         let s = &mesh.segments[si as usize];
         if s.pbc_type >= 0 {
-            pbcEdgeSeg.insert(edgeKey(s.v0, s.v1), si);
+            pbc_edge_seg.insert(edge_key(s.v0, s.v1), si);
         }
     }
-    let mut pbcBoundaries = BTreeSet::new();
+    let mut pbc_boundaries = BTreeSet::new();
     for s in &mesh.segments {
         if s.pbc_type >= 0 {
-            pbcBoundaries.insert((s.marker, s.pbc_type));
+            pbc_boundaries.insert((s.marker, s.pbc_type));
         }
     }
-    let mut bdryPairs: Vec<BdryPair> = vec![];
-    let mut crossMarkers = BTreeSet::new();
+    let mut bdry_pairs: Vec<BdryPair> = vec![];
+    let mut cross_markers = BTreeSet::new();
     for d in &mesh.pbc_defs {
         if d.marker_a != d.marker_b {
-            crossMarkers.insert(d.marker_a);
-            crossMarkers.insert(d.marker_b);
+            cross_markers.insert(d.marker_a);
+            cross_markers.insert(d.marker_b);
         }
     }
 
-    for &(marker, pbcType) in &pbcBoundaries {
-        if crossMarkers.contains(&marker) {
+    for &(marker, pbc_type) in &pbc_boundaries {
+        if cross_markers.contains(&marker) {
             continue;
         }
         let mut sl1 = vec![];
@@ -176,7 +174,7 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
         let mut untagged = 0;
         for si in 0..mesh.segments.len() as i32 {
             let sg = &mesh.segments[si as usize];
-            if sg.marker != marker || sg.pbc_type != pbcType {
+            if sg.marker != marker || sg.pbc_type != pbc_type {
                 continue;
             }
             if sg.pbc_side == 0 {
@@ -201,8 +199,8 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
             );
             continue;
         }
-        let chain1 = buildDirectedChain(mesh, &sl1);
-        let chain2 = buildDirectedChain(mesh, &sl2);
+        let chain1 = build_directed_chain(mesh, &sl1);
+        let chain2 = build_directed_chain(mesh, &sl2);
         if chain1.is_empty() || chain2.is_empty() || chain1.len() != chain2.len() {
             eprintln!(
                 "Warning: PBC boundary (marker {}) sides have {} vs {} nodes; pairing skipped.",
@@ -212,10 +210,10 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
             );
             continue;
         }
-        bdryPairs.push(BdryPair {
+        bdry_pairs.push(BdryPair {
             chain1,
             chain2,
-            pbcType,
+            pbc_type,
             processed: false,
         });
     }
@@ -224,31 +222,31 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
         if d.marker_a == d.marker_b {
             continue;
         }
-        let mut segsA = vec![];
-        let mut segsB = vec![];
+        let mut segs_a = vec![];
+        let mut segs_b = vec![];
         for si in 0..mesh.segments.len() as i32 {
             let s = &mesh.segments[si as usize];
             if s.pbc_type != d.type_ {
                 continue;
             }
             if s.marker == d.marker_a {
-                segsA.push(si);
+                segs_a.push(si);
             } else if s.marker == d.marker_b {
-                segsB.push(si);
+                segs_b.push(si);
             }
         }
-        if segsA.is_empty() || segsB.is_empty() {
+        if segs_a.is_empty() || segs_b.is_empty() {
             continue;
         }
-        let chain1 = buildDirectedChain(mesh, &segsA);
-        let chain2 = buildDirectedChain(mesh, &segsB);
+        let chain1 = build_directed_chain(mesh, &segs_a);
+        let chain2 = build_directed_chain(mesh, &segs_b);
         if chain1.is_empty() || chain2.is_empty() || chain1.len() != chain2.len() {
             continue;
         }
-        bdryPairs.push(BdryPair {
+        bdry_pairs.push(BdryPair {
             chain1,
             chain2,
-            pbcType: d.type_,
+            pbc_type: d.type_,
             processed: false,
         });
     }
@@ -256,16 +254,16 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
     let mut progress = true;
     while progress {
         progress = false;
-        for bp in &mut bdryPairs {
+        for bp in &mut bdry_pairs {
             if bp.processed {
                 continue;
             }
             let c1 = bp.chain1.clone();
             let mut c2 = bp.chain2.clone();
-            let mut needReverse = true;
-            let mut constraintFound = false;
+            let mut need_reverse = true;
+            let mut constraint_found = false;
             for ci in 0..c1.len() {
-                if constraintFound {
+                if constraint_found {
                     break;
                 }
                 let Some(&twin) = mesh.pbc_twin.get(&c1[ci]) else {
@@ -273,15 +271,15 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
                 };
                 for cj in 0..c2.len() {
                     if c2[cj] == twin {
-                        needReverse = cj != ci;
-                        constraintFound = true;
+                        need_reverse = cj != ci;
+                        constraint_found = true;
                         break;
                     }
                 }
             }
-            if !constraintFound {
+            if !constraint_found {
                 for ci in 0..c2.len() {
-                    if constraintFound {
+                    if constraint_found {
                         break;
                     }
                     let Some(&twin) = mesh.pbc_twin.get(&c2[ci]) else {
@@ -289,17 +287,17 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
                     };
                     for cj in 0..c1.len() {
                         if c1[cj] == twin {
-                            needReverse = cj != ci;
-                            constraintFound = true;
+                            need_reverse = cj != ci;
+                            constraint_found = true;
                             break;
                         }
                     }
                 }
             }
-            if !constraintFound {
-                needReverse = true;
+            if !constraint_found {
+                need_reverse = true;
             }
-            if needReverse {
+            if need_reverse {
                 c2.reverse();
             }
             for i in 0..c1.len() {
@@ -307,12 +305,12 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
                 let b = c2[i];
                 mesh.pbc_twin.insert(a, b);
                 mesh.pbc_twin.insert(b, a);
-                mesh.pbc_node_type.insert(a, bp.pbcType);
-                mesh.pbc_node_type.insert(b, bp.pbcType);
+                mesh.pbc_node_type.insert(a, bp.pbc_type);
+                mesh.pbc_node_type.insert(b, bp.pbc_type);
             }
             for i in 0..c1.len().saturating_sub(1) {
-                let ia = pbcEdgeSeg.get(&edgeKey(c1[i], c1[i + 1]));
-                let ib = pbcEdgeSeg.get(&edgeKey(c2[i], c2[i + 1]));
+                let ia = pbc_edge_seg.get(&edge_key(c1[i], c1[i + 1]));
+                let ib = pbc_edge_seg.get(&edge_key(c2[i], c2[i + 1]));
                 let (Some(&sa), Some(&sb)) = (ia, ib) else {
                     eprintln!("Warning: PBC chain edge has no segment; partner not recorded");
                     continue;
@@ -334,7 +332,7 @@ pub fn buildPbcTwinFromCDT(mesh: &mut Mesh) {
 }
 
 #[doc(hidden)]
-pub fn extractEdges(mesh: &mut Mesh) {
+pub fn extract_edges(mesh: &mut Mesh) {
     mesh.edges.clear();
     mesh.edge_boundary.clear();
     let nt = mesh.triangles.len();

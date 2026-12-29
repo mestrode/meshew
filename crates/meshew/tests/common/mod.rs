@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{Marker, Point, float256, inCircle, orient2d, orient2d_xy};
+use meshew::{Float256, Marker, Point, in_circle, orient2d, orient2d_xy};
 
 const EXPECTED_ARITHMETIC_LINES: usize = 1572;
 const EXPECTED_PREDICATE_LINES: usize = 1041;
@@ -15,8 +15,8 @@ fn double_field(fields: &[&str], index: usize, line: usize) -> f64 {
     f64::from_bits(hex_field(fields, index, line))
 }
 
-fn float_field(fields: &[&str], start: usize, line: usize) -> float256 {
-    float256::from_parts(
+fn float_field(fields: &[&str], start: usize, line: usize) -> Float256 {
+    Float256::from_parts(
         double_field(fields, start, line),
         hex_field(fields, start + 1, line),
         hex_field(fields, start + 2, line),
@@ -35,7 +35,7 @@ fn point(x: f64, y: f64) -> Point {
     }
 }
 
-fn check_float(actual: float256, expected: float256, id: &str, op: &str, line: usize) {
+fn check_float(actual: Float256, expected: Float256, id: &str, op: &str, line: usize) {
     assert_eq!(
         actual.hi.to_bits(),
         expected.hi.to_bits(),
@@ -107,7 +107,7 @@ pub fn assert_rust_matches(text: &str) -> (usize, usize) {
 
                 let xy = orient2d_xy(a.x, a.y, b.x, b.y, c.x, c.y);
                 let orientation = orient2d(&a, &b, &c);
-                let circle = inCircle(&a, &b, &c, &d);
+                let circle = in_circle(&a, &b, &c, &d);
                 check_double(
                     xy,
                     double_field(&fields, 10, line_number),

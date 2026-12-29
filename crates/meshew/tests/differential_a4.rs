@@ -387,7 +387,7 @@ fn repeated_serial_runs_are_bit_identical() {
         let mut options = input.options;
         a4_common::apply_overrides(&mut options, &overrides);
         let mut state = meshew::PipelineState::default();
-        let status = match meshew::runMeshPipeline(&mut mesh, &options, &mut state) {
+        let status = match meshew::run_mesh_pipeline(&mut mesh, &options, &mut state) {
             Ok(()) => 0,
             Err(error) => error.status() as i32,
         };
@@ -458,8 +458,8 @@ fn libstdcxx_sort_and_heap_tie_order_match_live_cpp() {
         assert_eq!(expected_ids.len(), n);
         let mut values = make_sort_items(n, pattern);
         match kind {
-            "sort" => meshew::cppSortBy(&mut values, |a, b| a.0 < b.0),
-            "heap" => meshew::cppHeapSortBy(&mut values, |a, b| a.0 < b.0),
+            "sort" => meshew::cpp_sort_by(&mut values, |a, b| a.0 < b.0),
+            "heap" => meshew::cpp_heap_sort_by(&mut values, |a, b| a.0 < b.0),
             other => panic!("unknown sort oracle kind: {other}"),
         }
         let actual_ids: Vec<usize> = values.iter().map(|value| value.1).collect();

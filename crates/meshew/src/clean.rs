@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-//! Mechanical transliteration of 'cleanPSLG' and its local helpers.
-
-#![allow(non_snake_case)]
+//! Mechanical transliteration of the upstream 'cleanPSLG' (`clean_pslg`
+//! here) and its local helpers.
 // Stage 0 preserves the C++ index loops for source-level diffing.
 #![allow(clippy::needless_range_loop)]
 
 use std::collections::BTreeSet;
 
-use crate::cpp_sort::cppSortBy;
+use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::CLOSE_ENOUGH;
-use meshew_io::geometry::edgeKey;
-use meshew_io::mesh::{Marker, Mesh, Point, cppMax, cppMin};
+use meshew_io::geometry::edge_key;
+use meshew_io::mesh::{Marker, Mesh, Point, cpp_max, cpp_min};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CleanStats {
@@ -53,16 +52,16 @@ impl Grid {
         let mut ymn = pts[0].y;
         let mut ymx = pts[0].y;
         for p in pts {
-            xmn = cppMin(xmn, p.x);
-            xmx = cppMax(xmx, p.x);
-            ymn = cppMin(ymn, p.y);
-            ymx = cppMax(ymx, p.y);
+            xmn = cpp_min(xmn, p.x);
+            xmx = cpp_max(xmx, p.x);
+            ymn = cpp_min(ymn, p.y);
+            ymx = cpp_max(ymx, p.y);
         }
         self.gx0 = xmn;
         self.gy0 = ymn;
         let side = 1024.min(1.max((pts.len() as f64).sqrt() as i32));
-        self.gcell = cppMax(
-            cppMax((xmx - xmn) / side as f64, (ymx - ymn) / side as f64),
+        self.gcell = cpp_max(
+            cpp_max((xmx - xmn) / side as f64, (ymx - ymn) / side as f64),
             1e-30,
         );
         self.gnx = ((xmx - xmn) / self.gcell) as i32 + 1;
@@ -153,7 +152,7 @@ impl Grid {
     }
 }
 
-pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
+pub fn clean_pslg(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
     let nv = mesh.vertices.len();
     let mut stats = CleanStats::default();
 
@@ -167,10 +166,10 @@ pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
         let mut min_y = pts[0].y;
         let mut max_y = pts[0].y;
         for p in pts {
-            min_x = cppMin(min_x, p.x);
-            max_x = cppMax(max_x, p.x);
-            min_y = cppMin(min_y, p.y);
-            max_y = cppMax(max_y, p.y);
+            min_x = cpp_min(min_x, p.x);
+            max_x = cpp_max(max_x, p.x);
+            min_y = cpp_min(min_y, p.y);
+            max_y = cpp_max(max_y, p.y);
         }
         let bb_diag =
             ((max_x - min_x) * (max_x - min_x) + (max_y - min_y) * (max_y - min_y)).sqrt();
@@ -182,7 +181,7 @@ pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
     {
         let mut xorder: Vec<usize> = (0..nv).collect();
         let pts = &mesh.vertices;
-        cppSortBy(&mut xorder, |a, b| pts[*a].x < pts[*b].x);
+        cpp_sort_by(&mut xorder, |a, b| pts[*a].x < pts[*b].x);
         for ii in 0..nv {
             let i = xorder[ii];
             if remap[i] != i {
@@ -218,7 +217,7 @@ pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
         let mut seen = BTreeSet::new();
         let mut good = Vec::new();
         for s in &mesh.segments {
-            let k = edgeKey(s.v0, s.v1);
+            let k = edge_key(s.v0, s.v1);
             if seen.insert(k) {
                 good.push(s.clone());
             } else {
@@ -257,10 +256,10 @@ pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
                 if len2 < tol2 {
                     continue;
                 }
-                let sx0 = cppMin(ax, bx) - *tol;
-                let sx1 = cppMax(ax, bx) + *tol;
-                let sy0 = cppMin(ay, by) - *tol;
-                let sy1 = cppMax(ay, by) + *tol;
+                let sx0 = cpp_min(ax, bx) - *tol;
+                let sx1 = cpp_max(ax, bx) + *tol;
+                let sy0 = cpp_min(ay, by) - *tol;
+                let sy1 = cpp_max(ay, by) + *tol;
                 grid.seg_cells(ax, ay, bx, by, &mut cells);
                 let mut best_i: Option<usize> = None;
                 for c in &cells {
@@ -340,10 +339,10 @@ pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
                     let ay = mesh.vertices[mesh.segments[i].v0 as usize].y;
                     let bx = mesh.vertices[mesh.segments[i].v1 as usize].x;
                     let by = mesh.vertices[mesh.segments[i].v1 as usize].y;
-                    let ax0 = cppMin(ax, bx);
-                    let ax1 = cppMax(ax, bx);
-                    let ay0 = cppMin(ay, by);
-                    let ay1 = cppMax(ay, by);
+                    let ax0 = cpp_min(ax, bx);
+                    let ax1 = cpp_max(ax, bx);
+                    let ay0 = cpp_min(ay, by);
+                    let ay1 = cpp_max(ay, by);
                     let d1x = bx - ax;
                     let d1y = by - ay;
                     for b in a + 1..cell.len() {
@@ -360,22 +359,22 @@ pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
                         {
                             continue;
                         }
-                        let bx0 = cppMin(
+                        let bx0 = cpp_min(
                             mesh.vertices[mesh.segments[j].v0 as usize].x,
                             mesh.vertices[mesh.segments[j].v1 as usize].x,
                         );
-                        let bx1 = cppMax(
+                        let bx1 = cpp_max(
                             mesh.vertices[mesh.segments[j].v0 as usize].x,
                             mesh.vertices[mesh.segments[j].v1 as usize].x,
                         );
                         if ax1 < bx0 || ax0 > bx1 {
                             continue;
                         }
-                        let by0 = cppMin(
+                        let by0 = cpp_min(
                             mesh.vertices[mesh.segments[j].v0 as usize].y,
                             mesh.vertices[mesh.segments[j].v1 as usize].y,
                         );
-                        let by1 = cppMax(
+                        let by1 = cpp_max(
                             mesh.vertices[mesh.segments[j].v0 as usize].y,
                             mesh.vertices[mesh.segments[j].v1 as usize].y,
                         );
@@ -472,19 +471,19 @@ pub fn cleanPSLG(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
             s.v1 = new_idx[s.v1 as usize];
         }
         for age in &mut mesh.age_defs {
-            for ring in [&mut age.innerNodes, &mut age.outerNodes] {
+            for ring in [&mut age.inner_nodes, &mut age.outer_nodes] {
                 for nd in ring.iter_mut() {
                     *nd = new_idx[*nd as usize];
                 }
                 ring.dedup();
             }
-            age.n = age.innerNodes.len() as i32;
-            if age.outerNodes.len() != age.innerNodes.len() {
+            age.n = age.inner_nodes.len() as i32;
+            if age.outer_nodes.len() != age.inner_nodes.len() {
                 eprintln!(
                     "Warning: AGE '{}' inner/outer node counts differ after merging near-duplicate nodes ({} vs {})",
                     age.name,
-                    age.innerNodes.len(),
-                    age.outerNodes.len()
+                    age.inner_nodes.len(),
+                    age.outer_nodes.len()
                 );
             }
         }

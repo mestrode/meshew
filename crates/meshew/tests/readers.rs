@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{Mesh, Options, readFemFile, readNodeFile, readPolyFile};
+use meshew::{Mesh, Options, read_fem_file, read_node_file, read_poly_file};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -21,13 +21,13 @@ fn node_reader_loads_attributes_markers_and_optional_lfs() {
     let mut points = Vec::new();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    readNodeFile(
+    read_node_file(
         path.to_str().expect("UTF-8 fixture path"),
         &mut points,
         &mut n_attribs,
         &mut n_markers,
     )
-    .expect("readNodeFile must succeed");
+    .expect("read_node_file must succeed");
 
     assert_eq!(n_attribs, 1);
     assert_eq!(n_markers, 1);
@@ -53,7 +53,7 @@ fn node_reader_reports_a_missing_file() {
     let mut n_attribs = 0;
     let mut n_markers = 0;
     assert!(
-        readNodeFile(
+        read_node_file(
             path.to_str().expect("UTF-8 fixture path"),
             &mut points,
             &mut n_attribs,
@@ -73,12 +73,12 @@ fn poly_reader_loads_a_companion_node_file() {
 
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    readPolyFile(
+    read_poly_file(
         poly.to_str().expect("UTF-8 fixture path"),
         &mut mesh,
         &mut n_attribs,
     )
-    .expect("readPolyFile must succeed");
+    .expect("read_poly_file must succeed");
     assert_eq!(n_attribs, 1);
     assert_eq!(mesh.vertices.len(), 2);
     assert_eq!(mesh.vertices[0].attribs, vec![5.0]);
@@ -103,12 +103,12 @@ fn poly_reader_detects_one_based_indices_and_clamps_arcs() {
     .expect("write arc fixture");
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    readPolyFile(
+    read_poly_file(
         path.to_str().expect("UTF-8 fixture path"),
         &mut mesh,
         &mut n_attribs,
     )
-    .expect("readPolyFile must succeed");
+    .expect("read_poly_file must succeed");
 
     assert_eq!(mesh.segments.len(), 18);
     assert_eq!(mesh.vertices.len(), 21);
@@ -141,7 +141,7 @@ fn poly_reader_refuses_unequal_same_marker_arc_pairs() {
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
     assert!(
-        readPolyFile(
+        read_poly_file(
             path.to_str().expect("UTF-8 fixture path"),
             &mut mesh,
             &mut n_attribs,
@@ -163,7 +163,7 @@ fn read_fem(path: &Path) -> (bool, Mesh, Options) {
         age_defs,
         ..
     } = &mut mesh;
-    let ok = readFemFile(
+    let ok = read_fem_file(
         path.to_str().expect("UTF-8 fixture path"),
         vertices,
         segments,
@@ -254,10 +254,10 @@ fn fem_reader_rounds_age_max_side_and_builds_rings() {
     let age = &mesh.age_defs[0];
     assert_eq!(age.name, "gap");
     assert_eq!(age.format, 0);
-    assert_eq!(age.totalArcLength.to_bits(), 90.0f64.to_bits());
+    assert_eq!(age.total_arc_length.to_bits(), 90.0f64.to_bits());
     assert_eq!(age.n, 14);
-    assert_eq!(age.innerNodes.len(), 14);
-    assert_eq!(age.outerNodes.len(), 14);
+    assert_eq!(age.inner_nodes.len(), 14);
+    assert_eq!(age.outer_nodes.len(), 14);
 
     let _ = fs::remove_file(path);
 }

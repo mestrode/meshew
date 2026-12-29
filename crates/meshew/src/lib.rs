@@ -22,32 +22,35 @@ mod predicates;
 mod refine;
 mod regions;
 
-pub use clean::{CleanStats, cleanPSLG};
-pub use constraints::enforceConstraints;
+pub use clean::{CleanStats, clean_pslg};
+pub use constraints::enforce_constraints;
 #[doc(hidden)]
-pub use cpp_sort::{cppHeapSortBy, cppSortBy};
-pub use delaunay::buildDelaunay;
-pub use float256_impl::float256;
-pub use geometry::{PipelineState, locateTriangle};
-pub use insertion::insertPointLawson;
-pub use metric::{TriMetricResult, triMetric};
-pub use pbc::{buildPbcTwinFromCDT, extractEdges};
-pub use pipeline::runMeshPipeline;
-pub use predicates::{inCircle, orient2d, orient2d_xy};
-pub use refine::refineQuality;
-pub use regions::{assignRegions, removeHoles};
+pub use cpp_sort::{cpp_heap_sort_by, cpp_sort_by};
+pub use delaunay::build_delaunay;
+pub use float256_impl::Float256;
+pub use geometry::{PipelineState, locate_triangle};
+pub use insertion::insert_point_lawson;
+pub use metric::{TriMetricResult, tri_metric};
+pub use pbc::{build_pbc_twin_from_cdt, extract_edges};
+pub use pipeline::run_mesh_pipeline;
+pub use predicates::{in_circle, orient2d, orient2d_xy};
+pub use refine::refine_quality;
+pub use regions::{assign_regions, remove_holes};
 
 // Interchange surface re-exported from meshew-io (ADR 0007).
-pub use meshew_io::fem_reader::{ageRingProblem, iPrefix, parseNums, readFemFile, stripKey};
-pub use meshew_io::file_io::{OpenMode, fileExists, fsPath, openWithRetry};
-pub use meshew_io::geometry::edgeKey;
+pub use meshew_io::fem_reader::{
+    age_ring_problem, parse_nums, read_fem_file, starts_with_ignore_ascii_case, strip_key,
+};
+pub use meshew_io::file_io::{OpenMode, file_exists, fs_path, open_with_retry};
+pub use meshew_io::geometry::edge_key;
 pub use meshew_io::mesh::{
     AGEDef, Hole, Marker, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
     TangleStatus, Triangle,
 };
-pub use meshew_io::number_format::{appendDefaultfloat, appendG17, appendInt, flushIfBig};
-pub use meshew_io::poly_reader::{TokScan, readNodeFile, readPolyFile};
+pub use meshew_io::number_format::{append_defaultfloat, append_g17, append_int, flush_if_big};
+pub use meshew_io::poly_reader::{TokScan, read_node_file, read_poly_file};
 pub use meshew_io::strtod_impl::strtod;
 pub use meshew_io::writers::{
-    writeEdgeFile, writeEleFile, writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
+    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
+    write_poly_file,
 };

@@ -75,3 +75,11 @@ _Avoid_: io layer (too vague), file-io module (it is a crate)
 **Marker**:
 The boundary/conductor label carried by interchange points, segments and PBC defs. On the FEM path it is the FEMM-packed value (conductor in the high 16 bits, boundary marker in the low 16, nodes positive, segments and arcs negated); on .poly/.node paths it is the plain file value. The packed interpretation is accessor-only on the raw-value type; the raw bits cross the future C ABI unchanged.
 _Avoid_: bc flag, boundary flag, attribute
+
+**PSLG cleaning**:
+The pipeline stage behind the -C switch (upstream `cleanPSLG`, Rust `clean_pslg`): merge near-duplicate nodes within the cleaning tolerance (default: bounding-box diagonal * 1e-6), split intersecting segments, remove duplicate segments. The tolerance is the -C value.
+_Avoid_: washing, sanitization, mesh repair
+
+**V2T**:
+The vertex-to-triangle adjacency map (upstream `buildV2T`, Rust `build_v2t`): for each vertex, the incident triangles. The carrier is `Vec<Vec<i32>>` per the R3 container policy (ADR 0008). One domain token in names: `build_v2t`, `v2t_drop`, `v2t_add_current`.
+_Avoid_: vertex map (too general), v2_t
