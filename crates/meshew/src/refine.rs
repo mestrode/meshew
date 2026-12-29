@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::cpp_sort::cppSortBy;
 use crate::geometry::{PipelineState, edgeKey, triArea};
 use crate::insertion::insertPointLawson;
-use crate::mesh::{Mesh, Options, Point, Segment, cppIntCast, cppMax, cppMin};
+use crate::mesh::{Mesh, Options, Point, Segment, TangleError, cppIntCast, cppMax, cppMin};
 use crate::metric::{TriMetricResult, triMetric};
 use crate::predicates::orient2d_xy;
 
@@ -727,7 +727,7 @@ impl<'a> Refiner<'a> {
         item
     }
 
-    fn run(&mut self) -> bool {
+    fn run(&mut self) -> Result<(), TangleError> {
         let nv = self.mesh.vertices.len() as i32;
         let nt = self.mesh.triangles.len() as i32;
         let mut v2t = vec![vec![]; nv as usize];
@@ -1380,7 +1380,7 @@ impl<'a> Refiner<'a> {
             }
         }
 
-        let mut stoppedShort = false;
+        let mut stoppedShort: Option<TangleError> = None;
         if self.steinerCount >= self.maxSteiner && self.nQ > 0 {
             let mut left = 0i64;
             for i in 0..self.mesh.triangles.len() as i32 {
@@ -1401,11 +1401,10 @@ impl<'a> Refiner<'a> {
                 }
             }
             if left > 0 {
-                stoppedShort = true;
-                eprintln!(
+                stoppedShort = Some(TangleError::Mesh(format!(
                     "Error: quality refinement stopped at its limit of {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
                     self.maxSteiner, left
-                );
+                )));
             }
         }
         if !self.opts.quiet {
@@ -1414,7 +1413,10 @@ impl<'a> Refiner<'a> {
                 dbgInsert, dbgEncroach, dbgSkip, dbgFail
             );
         }
-        !stoppedShort
+        match stoppedShort {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
     }
 }
 
@@ -1424,9 +1426,9 @@ pub fn refineQuality(
     opts: &Options,
     nInputVerts: i32,
     state: &PipelineState,
-) -> bool {
+) -> Result<(), TangleError> {
     if !opts.quality && !opts.area_limit {
-        return true;
+        return Ok(());
     }
     Refiner::new(mesh, opts, state, nInputVerts).run()
 }

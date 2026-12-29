@@ -18,7 +18,8 @@
 
 use crate::file_io::{OpenMode, openWithRetry};
 use crate::mesh::{
-    AGEDef, Hole, MINANGLE_MAX_VAL, Options, Point, Region, Segment, cppIntCast, cppMax, cppMin,
+    AGEDef, Hole, MINANGLE_MAX_VAL, Options, Point, Region, Segment, TangleError, cppIntCast,
+    cppMax, cppMin,
 };
 use crate::number_format::appendDefaultfloat;
 use crate::strtod_impl::strtod;
@@ -308,14 +309,13 @@ pub fn readFemFile(
     regions: &mut Vec<Region>,
     opts: &mut Options,
     ageDefs: &mut Vec<AGEDef>,
-) -> bool {
+) -> Result<(), TangleError> {
     let Some(mut file) = openWithRetry(filename, OpenMode::Input, true) else {
-        eprintln!("Cannot open {filename}");
-        return false;
+        return Err(TangleError::Parse(format!("Cannot open {filename}")));
     };
     let mut data = Vec::new();
     if file.read_to_end(&mut data).is_err() {
-        return false;
+        return Err(TangleError::Parse(String::new()));
     }
     let mut lines = LineCursor { data, pos: 0 };
 
@@ -735,22 +735,20 @@ pub fn readFemFile(
     for (i, segment) in femSegs.iter().enumerate() {
         for v in [segment.n0, segment.n1] {
             if v < 0 || v >= pts.len() as i32 {
-                eprintln!(
+                return Err(TangleError::Parse(format!(
                     "Error: segment {i} references point {v} but [NumPoints] = {}",
                     pts.len()
-                );
-                return false;
+                )));
             }
         }
     }
     for (i, arc) in arcs.iter().enumerate() {
         for v in [arc.n0, arc.n1] {
             if v < 0 || v >= pts.len() as i32 {
-                eprintln!(
+                return Err(TangleError::Parse(format!(
                     "Error: arc segment {i} references point {v} but [NumPoints] = {}",
                     pts.len()
-                );
-                return false;
+                )));
             }
         }
     }
@@ -1122,15 +1120,13 @@ pub fn readFemFile(
             }
         }
         if let Some(reason) = why {
-            eprintln!(
-                "Error: air-gap boundary '{}' {}{}{}.",
+            return Err(TangleError::Parse(format!(
+                "Error: air-gap boundary '{}' {}{}{}.\n{detail}",
                 age.name,
                 reason,
                 if ring.is_empty() { "" } else { " " },
                 ring
-            );
-            eprintln!("{detail}");
-            return false;
+            )));
         }
         ageDefs.push(age);
     }
@@ -1168,12 +1164,11 @@ pub fn readFemFile(
 
     for (bdryIdx, indices) in &pbcFemSegs {
         if indices.len() != 2 {
-            eprintln!(
+            return Err(TangleError::Parse(format!(
                 "Error: periodic boundary '{}' is assigned to {} segments; it must be on exactly two, one per side.",
                 bdryProps[*bdryIdx as usize].name,
                 indices.len()
-            );
-            return false;
+            )));
         }
         let type_ = if bdryProps[*bdryIdx as usize].format == FMT_PERIODIC {
             0
@@ -1193,12 +1188,11 @@ pub fn readFemFile(
 
     for (bdryIdx, indices) in &pbcFemArcs {
         if indices.len() != 2 {
-            eprintln!(
+            return Err(TangleError::Parse(format!(
                 "Error: periodic boundary '{}' is assigned to {} arcs; it must be on exactly two, one per side.",
                 bdryProps[*bdryIdx as usize].name,
                 indices.len()
-            );
-            return false;
+            )));
         }
         let type_ = if bdryProps[*bdryIdx as usize].format == FMT_PERIODIC {
             0
@@ -1208,11 +1202,10 @@ pub fn readFemFile(
         let (s0, n0) = femArcRange[indices[0]];
         let (s1, n1) = femArcRange[indices[1]];
         if n0 != n1 {
-            eprintln!(
+            return Err(TangleError::Parse(format!(
                 "Error: the two arcs of periodic boundary '{}' are divided into different numbers of segments ({n0} vs {n1}), so they cannot be paired.",
                 bdryProps[*bdryIdx as usize].name
-            );
-            return false;
+            )));
         }
         for j in 0..n0 {
             segs[(s0 + j) as usize].pbc_type = type_;
@@ -1262,5 +1255,5 @@ pub fn readFemFile(
     opts.no_lfs_output = true;
 
     let _ = (extRo, extRi, extRegionIndices, nBdryProps);
-    true
+    Ok(())
 }

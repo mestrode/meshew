@@ -20,6 +20,53 @@ pub enum TangleStatus {
     TANGLE_ERR_OPTION = 5,
 }
 
+/// Result-based error taxonomy mirroring `TangleStatus` (ADR 0001, rung R1).
+///
+/// Each variant carries the stable reason text of the corresponding failure.
+/// An empty message means the C++ original fails silently. The message is the
+/// programmatic error surface for the compat layer; the CLI boundary prints it
+/// unchanged where the C++ original prints its "Error:" lines.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TangleError {
+    Usage(String),
+    NoFile(String),
+    Parse(String),
+    Mesh(String),
+    Option(String),
+}
+
+impl TangleError {
+    /// The exit-status vocabulary this failure maps to.
+    pub fn status(&self) -> TangleStatus {
+        match self {
+            TangleError::Usage(_) => TangleStatus::TANGLE_ERR_USAGE,
+            TangleError::NoFile(_) => TangleStatus::TANGLE_ERR_NO_FILE,
+            TangleError::Parse(_) => TangleStatus::TANGLE_ERR_PARSE,
+            TangleError::Mesh(_) => TangleStatus::TANGLE_ERR_MESH,
+            TangleError::Option(_) => TangleStatus::TANGLE_ERR_OPTION,
+        }
+    }
+
+    /// The stable reason text ("" when the C++ original fails silently).
+    pub fn message(&self) -> &str {
+        match self {
+            TangleError::Usage(message)
+            | TangleError::NoFile(message)
+            | TangleError::Parse(message)
+            | TangleError::Mesh(message)
+            | TangleError::Option(message) => message,
+        }
+    }
+}
+
+/// Reports the error's reason text on stderr. Silent failures print nothing.
+pub(crate) fn reportError(error: &TangleError) {
+    let message = error.message();
+    if !message.is_empty() {
+        eprintln!("{message}");
+    }
+}
+
 pub(crate) const MINANGLE_MAX_VAL: f64 = 33.8;
 
 pub(crate) fn cppMin(a: f64, b: f64) -> f64 {

@@ -22,7 +22,7 @@ use crate::fem_reader::ageRingProblem;
 use crate::geometry::{PipelineState, edgeKey};
 use crate::insertion::insertPointLawson;
 use crate::mesh::{
-    Mesh, Options, PBCNodePair, Point, Segment, TangleStatus, Triangle, cppMax, cppMin,
+    Mesh, Options, PBCNodePair, Point, Segment, TangleError, Triangle, cppMax, cppMin,
 };
 use crate::pbc::{buildPbcTwinFromCDT, extractEdges};
 use crate::refine::refineQuality;
@@ -202,7 +202,7 @@ fn buildOutputPairs(mesh: &mut Mesh) {
     }
 }
 
-fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleStatus> {
+fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleError> {
     let mut used = vec![false; mesh.vertices.len()];
     for t in &mesh.triangles {
         used[t.v[0] as usize] = true;
@@ -269,11 +269,10 @@ fn jettisonUnused(mesh: &mut Mesh) -> Result<(), TangleStatus> {
             for nd in ring.iter_mut() {
                 *nd = vremap[*nd as usize];
                 if *nd < 0 {
-                    eprintln!(
+                    return Err(TangleError::Mesh(format!(
                         "Error: air-gap boundary '{}' has a node that is on no element: the band must have mesh on both sides.",
                         age.name
-                    );
-                    return Err(TangleStatus::TANGLE_ERR_MESH);
+                    )));
                 }
             }
         }
@@ -466,13 +465,16 @@ fn reorderRcm(mesh: &mut Mesh, quiet: bool) {
 }
 
 #[doc(hidden)]
-pub fn runMeshPipeline(mesh: &mut Mesh, opts: &Options, state: &mut PipelineState) -> TangleStatus {
+pub fn runMeshPipeline(
+    mesh: &mut Mesh,
+    opts: &Options,
+    state: &mut PipelineState,
+) -> Result<(), TangleError> {
     if mesh.vertices.len() < 3 {
-        eprintln!(
+        return Err(TangleError::Mesh(format!(
             "Error: nothing to mesh - the input has {} point(s); at least 3 are needed to form a triangle.",
             mesh.vertices.len()
-        );
-        return TangleStatus::TANGLE_ERR_MESH;
+        )));
     }
 
     let mut shiftX = 0.0;
@@ -516,11 +518,10 @@ pub fn runMeshPipeline(mesh: &mut Mesh, opts: &Options, state: &mut PipelineStat
     for age in &mesh.age_defs {
         let why = ageRingProblem(age);
         if !why.is_empty() {
-            eprintln!(
+            return Err(TangleError::Mesh(format!(
                 "Error: air-gap boundary '{}' cannot form a sliding band after merging near-duplicate nodes: {}.",
                 age.name, why
-            );
-            return TangleStatus::TANGLE_ERR_MESH;
+            )));
         }
     }
 
@@ -534,11 +535,10 @@ pub fn runMeshPipeline(mesh: &mut Mesh, opts: &Options, state: &mut PipelineStat
         let mut miss = enforceConstraints(mesh, opts.quiet, state);
         splitUnenforcedSegments(mesh, opts, &mut miss, state);
         if miss > 0 {
-            eprintln!(
+            return Err(TangleError::Mesh(format!(
                 "Error: {} segment(s) could not be enforced after repeated splitting (listed above as UNENFORCED).\nThe mesh would be unusable, so no output is written. Try -C\n(optionally with a larger tolerance) or repair the input\ngeometry near the listed segments.",
                 miss
-            );
-            return TangleStatus::TANGLE_ERR_MESH;
+            )));
         }
     }
 
@@ -566,9 +566,7 @@ pub fn runMeshPipeline(mesh: &mut Mesh, opts: &Options, state: &mut PipelineStat
     let nInputVerts = mesh.vertices.len() as i32;
 
     if opts.quality || opts.area_limit {
-        if !refineQuality(mesh, opts, nInputVerts, state) {
-            return TangleStatus::TANGLE_ERR_MESH;
-        }
+        refineQuality(mesh, opts, nInputVerts, state)?;
     }
 
     {
@@ -588,20 +586,18 @@ pub fn runMeshPipeline(mesh: &mut Mesh, opts: &Options, state: &mut PipelineStat
             }
         }
         if bad > 0 {
-            eprintln!(
+            return Err(TangleError::Mesh(format!(
                 "Error: {} (anti)periodic boundary segment(s) have no matching partner after refinement: the two sides of a periodic boundary were not meshed identically, so the boundary cannot be paired.",
                 bad
-            );
-            return TangleStatus::TANGLE_ERR_MESH;
+            )));
         }
     }
 
     compactTriangles(mesh);
     if mesh.triangles.is_empty() {
-        eprintln!(
-            "Error: no mesh was generated - the input encloses no area.\nCheck for points that are all collinear or coincident, or for\nboundary segments that do not enclose a region."
-        );
-        return TangleStatus::TANGLE_ERR_MESH;
+        return Err(TangleError::Mesh(
+            "Error: no mesh was generated - the input encloses no area.\nCheck for points that are all collinear or coincident, or for\nboundary segments that do not enclose a region.".to_string(),
+        ));
     }
 
     if opts.edges {
@@ -611,9 +607,7 @@ pub fn runMeshPipeline(mesh: &mut Mesh, opts: &Options, state: &mut PipelineStat
     buildOutputPairs(mesh);
 
     if opts.jettison {
-        if jettisonUnused(mesh).is_err() {
-            return TangleStatus::TANGLE_ERR_MESH;
-        }
+        jettisonUnused(mesh)?;
     }
 
     if opts.reorder && !mesh.vertices.is_empty() && !mesh.triangles.is_empty() {
@@ -632,5 +626,5 @@ pub fn runMeshPipeline(mesh: &mut Mesh, opts: &Options, state: &mut PipelineStat
             mesh.triangles.len()
         );
     }
-    TangleStatus::TANGLE_OK
+    Ok(())
 }

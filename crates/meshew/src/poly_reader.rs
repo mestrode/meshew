@@ -9,7 +9,10 @@
 #![allow(clippy::needless_range_loop, clippy::collapsible_if)]
 
 use crate::file_io::{OpenMode, openWithRetry};
-use crate::mesh::{Hole, Mesh, PBCDef, Point, Region, Segment, cppIntCast, cppMax, cppMin};
+use crate::mesh::{
+    Hole, Mesh, PBCDef, Point, Region, Segment, TangleError, cppIntCast, cppMax, cppMin,
+    reportError,
+};
 use crate::strtod_impl::strtod;
 use std::io::Read;
 
@@ -162,11 +165,10 @@ pub fn readNodeFile(
     pts: &mut Vec<Point>,
     nAttribs: &mut i32,
     nMarkers: &mut i32,
-) -> bool {
+) -> Result<(), TangleError> {
     let mut scanner = TokScan::default();
     if !scanner.load(filename) {
-        eprintln!("Cannot open {filename}");
-        return false;
+        return Err(TangleError::Parse(format!("Cannot open {filename}")));
     }
     scanner.skipComments();
     let mut n = 0;
@@ -205,10 +207,14 @@ pub fn readNodeFile(
             pts[i].lfs = lval;
         }
     }
-    true
+    Ok(())
 }
 
-pub fn readPolyFile(filename: &str, mesh: &mut Mesh, nAttribs: &mut i32) -> bool {
+pub fn readPolyFile(
+    filename: &str,
+    mesh: &mut Mesh,
+    nAttribs: &mut i32,
+) -> Result<(), TangleError> {
     let Mesh {
         vertices: pts,
         segments: segs,
@@ -220,8 +226,7 @@ pub fn readPolyFile(filename: &str, mesh: &mut Mesh, nAttribs: &mut i32) -> bool
 
     let mut scanner = TokScan::default();
     if !scanner.load(filename) {
-        eprintln!("Cannot open {filename}");
-        return false;
+        return Err(TangleError::Parse(format!("Cannot open {filename}")));
     }
     scanner.skipComments();
     let mut nv = 0;
@@ -239,11 +244,11 @@ pub fn readPolyFile(filename: &str, mesh: &mut Mesh, nAttribs: &mut i32) -> bool
             nodeFile = format!("{}.node", &nodeFile[..pos]);
         }
         let mut nm2 = 0;
-        if !readNodeFile(&nodeFile, pts, nAttribs, &mut nm2) {
-            eprintln!(
+        if let Err(error) = readNodeFile(&nodeFile, pts, nAttribs, &mut nm2) {
+            reportError(&error);
+            return Err(TangleError::Parse(format!(
                 "Poly file declares 0 nodes but companion .node ({nodeFile}) could not be read"
-            );
-            return false;
+            )));
         }
         for point in pts.iter() {
             firstVertIdx = firstVertIdx.min(point.id);
@@ -301,12 +306,11 @@ pub fn readPolyFile(filename: &str, mesh: &mut Mesh, nAttribs: &mut i32) -> bool
         segs[i].v1 = v1 - base;
         for v in [segs[i].v0, segs[i].v1] {
             if v < 0 || v >= pts.len() as i32 {
-                eprintln!(
+                return Err(TangleError::Parse(format!(
                     "Error: segment {idx} references vertex {} but the file has {} vertices (numbered from {base})",
                     v + base,
                     pts.len()
-                );
-                return false;
+                )));
             }
         }
         if smark > 0 {
@@ -386,12 +390,11 @@ pub fn readPolyFile(filename: &str, mesh: &mut Mesh, nAttribs: &mut i32) -> bool
             v1 -= base;
             for v in [v0, v1] {
                 if v < 0 || v >= pts.len() as i32 {
-                    eprintln!(
+                    return Err(TangleError::Parse(format!(
                         "Error: arc {idx} references vertex {} but the file has {} vertices (numbered from {base})",
                         v + base,
                         pts.len()
-                    );
-                    return false;
+                    )));
                 }
             }
             let mut marker = 0;
@@ -550,12 +553,11 @@ pub fn readPolyFile(filename: &str, mesh: &mut Mesh, nAttribs: &mut i32) -> bool
                         }
                     }
                 } else {
-                    eprintln!(
+                    return Err(TangleError::Parse(format!(
                         "Error: PBC declaration {idx} (marker {markerA}, type {type_}) must name exactly two segments or two equal-count arcs when both markers are the same; found {} segment(s) and {} arc(s).",
                         plain.len(),
                         arcIdx.len()
-                    );
-                    return false;
+                    )));
                 }
             }
             pbc_defs.push(PBCDef {
@@ -566,5 +568,5 @@ pub fn readPolyFile(filename: &str, mesh: &mut Mesh, nAttribs: &mut i32) -> bool
         }
     }
 
-    true
+    Ok(())
 }

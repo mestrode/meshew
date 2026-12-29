@@ -20,7 +20,10 @@ fn run_pipeline(relative: &str, overrides: &[&str]) -> (Mesh, PipelineState, Tan
     let mut options = input.options;
     a4_common::apply_overrides(&mut options, overrides);
     let mut state = PipelineState::default();
-    let status = meshew::runMeshPipeline(&mut mesh, &options, &mut state);
+    let status = match meshew::runMeshPipeline(&mut mesh, &options, &mut state) {
+        Ok(()) => TangleStatus::TANGLE_OK,
+        Err(error) => error.status(),
+    };
     (mesh, state, status)
 }
 

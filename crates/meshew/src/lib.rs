@@ -41,8 +41,8 @@ pub use float256_impl::float256;
 pub use geometry::{PipelineState, edgeKey};
 pub use insertion::insertPointLawson;
 pub use mesh::{
-    AGEDef, Hole, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleStatus,
-    Triangle,
+    AGEDef, Hole, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
+    TangleStatus, Triangle,
 };
 pub use metric::{TriMetricResult, triMetric};
 pub use number_format::{appendDefaultfloat, appendG17, appendInt, flushIfBig};

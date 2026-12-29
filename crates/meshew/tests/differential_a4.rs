@@ -387,9 +387,12 @@ fn repeated_serial_runs_are_bit_identical() {
         let mut options = input.options;
         a4_common::apply_overrides(&mut options, &overrides);
         let mut state = meshew::PipelineState::default();
-        let status = meshew::runMeshPipeline(&mut mesh, &options, &mut state);
+        let status = match meshew::runMeshPipeline(&mut mesh, &options, &mut state) {
+            Ok(()) => 0,
+            Err(error) => error.status() as i32,
+        };
         let actual = a4_common::mesh_dump(
-            status as i32,
+            status,
             state.eps,
             &mesh,
             &options,

@@ -279,11 +279,11 @@ pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
     let mut n_markers = 0;
     let ok = match kind {
         ReaderKind::Node => {
-            readNodeFile(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers)
+            readNodeFile(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers).is_ok()
         }
         ReaderKind::Poly => {
             options.pslg = true;
-            readPolyFile(filename, &mut mesh, &mut n_attribs)
+            readPolyFile(filename, &mut mesh, &mut n_attribs).is_ok()
         }
         ReaderKind::Fem => {
             let Mesh {
@@ -303,6 +303,7 @@ pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
                 &mut options,
                 age_defs,
             )
+            .is_ok()
         }
     };
     finished(if ok { 0 } else { 3 }, mesh, options, n_attribs, n_markers)
@@ -335,11 +336,11 @@ pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
     let mut n_markers = 0;
     let ok = match kind {
         ReaderKind::Node => {
-            readNodeFile(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers)
+            readNodeFile(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers).is_ok()
         }
         ReaderKind::Poly => {
             options.pslg = true;
-            readPolyFile(filename, &mut mesh, &mut n_attribs)
+            readPolyFile(filename, &mut mesh, &mut n_attribs).is_ok()
         }
         ReaderKind::Fem => {
             let Mesh {
@@ -359,6 +360,7 @@ pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
                 &mut options,
                 age_defs,
             )
+            .is_ok()
         }
     };
     MeshInput {
