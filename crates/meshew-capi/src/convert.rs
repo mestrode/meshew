@@ -13,7 +13,7 @@ use crate::abi::TANGLE_ERR_PARSE;
 use crate::abi::TANGLE_ERR_USAGE;
 use crate::abi::c_int;
 use meshew_io::geometry::edge_key;
-use meshew_io::mesh::{Marker, Mesh, Options};
+use meshew_io::mesh::{Marker, Mesh, Options, TangleError};
 use std::collections::BTreeMap;
 use std::ffi::CString;
 
@@ -35,6 +35,14 @@ impl ApiError {
 
     pub fn internal(text: impl Into<String>) -> Self {
         Self::new(TANGLE_ERR_INTERNAL, text)
+    }
+}
+
+impl From<TangleError> for ApiError {
+    /// The single meshing-error mapping at the seam: the TangleStatus
+    /// discriminant as the C return code, the reason line as the message.
+    fn from(error: TangleError) -> Self {
+        Self::new(error.status() as c_int, reason_line(error.message()))
     }
 }
 

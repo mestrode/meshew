@@ -47,14 +47,12 @@ use crate::convert::ResultArrays;
 use crate::convert::build_mesh;
 use crate::convert::export_femm_arrays;
 use crate::convert::export_mesh;
-use crate::convert::reason_line;
 use crate::switches::check_switches;
 use meshew::{PipelineState, parse_options, run_mesh_pipeline};
 use meshew_io::fem_reader::read_fem_file;
 use meshew_io::fem_reader::resolve_fem_input;
 use meshew_io::mesh::Mesh;
 use meshew_io::mesh::Options;
-use meshew_io::mesh::TangleError;
 use std::ffi::CStr;
 use std::ffi::CString;
 use std::ffi::c_char;
@@ -167,6 +165,24 @@ fn internal_outcome<T>(text: &str) -> CallOutcome<T> {
         code: TANGLE_ERR_INTERNAL,
         message: text.to_string(),
         arrays: None,
+    }
+}
+
+/// The one CallOutcome construction at the seam: the inner functions report
+/// failures as ApiError, and only the extern wrappers assemble the outcome
+/// shape.
+fn outcome_of<T>(result: Result<T, ApiError>) -> CallOutcome<T> {
+    match result {
+        Ok(arrays) => CallOutcome {
+            code: TANGLE_OK,
+            message: String::new(),
+            arrays: Some(arrays),
+        },
+        Err(error) => CallOutcome {
+            code: error.code,
+            message: error.text,
+            arrays: None,
+        },
     }
 }
 
@@ -384,23 +400,26 @@ fn fill_femm_result(result: &mut TangleFemmResult, arrays: FemmArrays) {
 }
 
 /// The tangle_triangulate call body, mirroring the try block of
-/// tangle_triangulate in vendor/tangle/tangle_c.cpp.
+/// tangle_triangulate in vendor/tangle/tangle_c.cpp. Failures are reported
+/// as ApiError; the extern wrapper assembles the CallOutcome once.
 fn triangulate_inner(
     input: *const TangleInput,
     options: *const c_char,
-) -> CallOutcome<ResultArrays> {
+) -> Result<ResultArrays, ApiError> {
     let input = match unsafe { input.as_ref() } {
         Some(input) => input,
         None => {
-            return CallOutcome {
-                code: TANGLE_ERR_USAGE,
-                message: "Error: the input struct is NULL.\n".to_string(),
-                arrays: None,
-            };
+            return Err(ApiError::new(
+                TANGLE_ERR_USAGE,
+                "Error: the input struct is NULL.\n",
+            ));
         }
     };
     if input.struct_size < size_of::<TangleInput>() {
-        return CallOutcome { code: TANGLE_ERR_USAGE, message: "Error: the input struct was not set up with tangle_input_init() (struct_size is too small).\n".to_string(), arrays: None };
+        return Err(ApiError::new(
+            TANGLE_ERR_USAGE,
+            "Error: the input struct was not set up with tangle_input_init() (struct_size is too small).\n",
+        ));
     }
     let options_bytes: &[u8] = if options.is_null() {
         b""
@@ -408,86 +427,41 @@ fn triangulate_inner(
         // SAFETY: options is a caller-owned NUL-terminated C string.
         unsafe { CStr::from_ptr(options) }.to_bytes()
     };
-    let filtered = match check_switches(options_bytes) {
-        Ok(filtered) => filtered,
-        Err(error) => {
-            return CallOutcome {
-                code: error.code,
-                message: error.text,
-                arrays: None,
-            };
-        }
-    };
+    let filtered = check_switches(options_bytes)?;
     let mut opts = match parse_options(&filtered) {
         Ok(opts) => opts,
         // std::stod throws out_of_range/invalid_argument; the C++ call site
         // catches std::exception and reports the internal error.
-        Err(_) => return internal_outcome("Error: internal error: stod\n"),
+        Err(_) => return Err(ApiError::internal("Error: internal error: stod\n")),
     };
     opts.quiet = true;
     let clean = input.clean_tolerance;
     if clean.is_nan() {
-        return CallOutcome {
-            code: TANGLE_ERR_USAGE,
-            message: "Error: clean_tolerance is not a number.\n".to_string(),
-            arrays: None,
-        };
+        return Err(ApiError::new(
+            TANGLE_ERR_USAGE,
+            "Error: clean_tolerance is not a number.\n",
+        ));
     }
     if clean != 0.0 {
         opts.clean_pslg = true;
         opts.clean_tol = if clean > 0.0 { clean } else { -1.0 };
     }
-    let data = match unsafe { input_data(input) } {
-        Ok(data) => data,
-        Err(error) => {
-            return CallOutcome {
-                code: error.code,
-                message: error.text,
-                arrays: None,
-            };
-        }
-    };
-    let mut mesh = match build_mesh(&data, &opts) {
-        Ok(mesh) => mesh,
-        Err(error) => {
-            return CallOutcome {
-                code: error.code,
-                message: error.text,
-                arrays: None,
-            };
-        }
-    };
+    let data = unsafe { input_data(input) }?;
+    let mut mesh = build_mesh(&data, &opts)?;
     let mut state = PipelineState::default();
-    if let Err(error) = run_mesh_pipeline(&mut mesh, &opts, &mut state) {
-        return CallOutcome {
-            code: status_code(&error),
-            message: reason_line(error.message()),
-            arrays: None,
-        };
-    }
-    match export_mesh(&mesh, &opts, data.npointattributes) {
-        Ok(arrays) => CallOutcome {
-            code: TANGLE_OK,
-            message: String::new(),
-            arrays: Some(arrays),
-        },
-        Err(error) => CallOutcome {
-            code: error.code,
-            message: error.text,
-            arrays: None,
-        },
-    }
+    run_mesh_pipeline(&mut mesh, &opts, &mut state)?;
+    export_mesh(&mesh, &opts, data.npointattributes)
 }
 
 /// The tangle_femm_mesh call body, mirroring tangle_mesh_fem in
-/// vendor/tangle/tangle.cpp over the shared core reader path.
-fn femm_inner(filename: *const c_char) -> CallOutcome<FemmArrays> {
+/// vendor/tangle/tangle.cpp over the shared core reader path. Failures are
+/// reported as ApiError; the extern wrapper assembles the CallOutcome once.
+fn femm_inner(filename: *const c_char) -> Result<FemmArrays, ApiError> {
     let filename = if filename.is_null() {
-        return CallOutcome {
-            code: TANGLE_ERR_USAGE,
-            message: "Error: the filename is NULL.\n".to_string(),
-            arrays: None,
-        };
+        return Err(ApiError::new(
+            TANGLE_ERR_USAGE,
+            "Error: the filename is NULL.\n",
+        ));
     } else {
         // SAFETY: filename is a caller-owned NUL-terminated C string.
         String::from_utf8_lossy(unsafe { CStr::from_ptr(filename) }.to_bytes()).into_owned()
@@ -497,16 +471,15 @@ fn femm_inner(filename: *const c_char) -> CallOutcome<FemmArrays> {
     let input_file = match resolve_fem_input(&filename) {
         Some(input_file) => input_file,
         None => {
-            return CallOutcome {
-                code: TANGLE_ERR_NO_FILE,
-                message: format!("Could not find .fem file for: {filename}\n"),
-                arrays: None,
-            };
+            return Err(ApiError::new(
+                TANGLE_ERR_NO_FILE,
+                format!("Could not find .fem file for: {filename}\n"),
+            ));
         }
     };
     let mut mesh = Mesh::default();
     let mut opts = Options::default();
-    if let Err(error) = read_fem_file(
+    read_fem_file(
         &input_file,
         &mut mesh.vertices,
         &mut mesh.segments,
@@ -514,39 +487,11 @@ fn femm_inner(filename: *const c_char) -> CallOutcome<FemmArrays> {
         &mut mesh.regions,
         &mut opts,
         &mut mesh.age_defs,
-    ) {
-        return CallOutcome {
-            code: status_code(&error),
-            message: reason_line(error.message()),
-            arrays: None,
-        };
-    }
+    )?;
     opts.quiet = true; // suppress meshing diagnostics when called as library
     let mut state = PipelineState::default();
-    if let Err(error) = run_mesh_pipeline(&mut mesh, &opts, &mut state) {
-        return CallOutcome {
-            code: status_code(&error),
-            message: reason_line(error.message()),
-            arrays: None,
-        };
-    }
-    match export_femm_arrays(&mesh) {
-        Ok(arrays) => CallOutcome {
-            code: TANGLE_OK,
-            message: String::new(),
-            arrays: Some(arrays),
-        },
-        Err(error) => CallOutcome {
-            code: error.code,
-            message: error.text,
-            arrays: None,
-        },
-    }
-}
-
-/// The TangleStatus discriminant of a failure as the C return code.
-fn status_code(error: &TangleError) -> c_int {
-    error.status() as c_int
+    run_mesh_pipeline(&mut mesh, &opts, &mut state)?;
+    export_femm_arrays(&mesh)
 }
 
 /// Writes the local result struct back into the caller's struct, prefix of
@@ -592,7 +537,7 @@ pub unsafe extern "C" fn tangle_triangulate(
     }
     let _lock = lock_call();
     let outcome = match catch_unwind(AssertUnwindSafe(|| triangulate_inner(input, options))) {
-        Ok(outcome) => outcome,
+        Ok(result) => outcome_of(result),
         Err(_) => internal_outcome("Error: internal error.\n"),
     };
     let mut local = TangleResult {
@@ -660,7 +605,7 @@ pub unsafe extern "C" fn tangle_femm_mesh(
     }
     let _lock = lock_call();
     let outcome = match catch_unwind(AssertUnwindSafe(|| femm_inner(filename))) {
-        Ok(outcome) => outcome,
+        Ok(result) => outcome_of(result),
         Err(_) => internal_outcome("Error: internal error.\n"),
     };
     let mut local = TangleFemmResult {
