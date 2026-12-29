@@ -33,13 +33,14 @@ pub(crate) fn dead_triangle() -> Triangle {
 }
 
 #[doc(hidden)]
-pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
+pub fn build_delaunay(mesh: &mut Mesh) -> PipelineState {
     let n = mesh.vertices.len() as i32;
     if n == 0 {
         mesh.triangles.clear();
-        return;
+        return PipelineState::default();
     }
 
+    let eps;
     {
         let pts = &mut mesh.vertices;
         let mut min_x = pts[0].x;
@@ -56,7 +57,7 @@ pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
         let dy = max_y - min_y;
         let d = cpp_max(dx, dy) * 10.0;
         let bbox_diag = (dx * dx + dy * dy).sqrt();
-        state.eps = bbox_diag * EPS_SCALE;
+        eps = bbox_diag * EPS_SCALE;
         pts.push(Point {
             x: min_x - d,
             y: min_y - 3.0 * d,
@@ -125,7 +126,7 @@ pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                     let o0 = orient2d(&pts[t.v[0] as usize], &pts[t.v[1] as usize], p);
                     let o1 = orient2d(&pts[t.v[1] as usize], &pts[t.v[2] as usize], p);
                     let o2 = orient2d(&pts[t.v[2] as usize], &pts[t.v[0] as usize], p);
-                    if o0 >= -state.eps && o1 >= -state.eps && o2 >= -state.eps {
+                    if o0 >= -eps && o1 >= -eps && o2 >= -eps {
                         start_tri = cur;
                         break;
                     }
@@ -155,11 +156,9 @@ pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                         if t.v[0] < 0 {
                             continue;
                         }
-                        if orient2d(&pts[t.v[0] as usize], &pts[t.v[1] as usize], p) >= -state.eps
-                            && orient2d(&pts[t.v[1] as usize], &pts[t.v[2] as usize], p)
-                                >= -state.eps
-                            && orient2d(&pts[t.v[2] as usize], &pts[t.v[0] as usize], p)
-                                >= -state.eps
+                        if orient2d(&pts[t.v[0] as usize], &pts[t.v[1] as usize], p) >= -eps
+                            && orient2d(&pts[t.v[1] as usize], &pts[t.v[2] as usize], p) >= -eps
+                            && orient2d(&pts[t.v[2] as usize], &pts[t.v[0] as usize], p) >= -eps
                         {
                             start_tri = i;
                             break;
@@ -395,7 +394,7 @@ pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 let p = &mesh.vertices[pidx as usize];
                 (p.x, p.y)
             };
-            let contain_tri = locate_triangle(mesh, px, py, 0, state);
+            let contain_tri = locate_triangle(mesh, px, py, 0, &PipelineState { eps });
             if contain_tri < 0 {
                 continue;
             }
@@ -406,7 +405,7 @@ pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
             for j in 0..3 {
                 let dx2 = pts[tris[contain_tri as usize].v[j] as usize].x - p.x;
                 let dy2 = pts[tris[contain_tri as usize].v[j] as usize].y - p.y;
-                if dx2 * dx2 + dy2 * dy2 < state.eps * state.eps {
+                if dx2 * dx2 + dy2 * dy2 < eps * eps {
                     too_close = true;
                     break;
                 }
@@ -550,6 +549,7 @@ pub fn build_delaunay(mesh: &mut Mesh, state: &mut PipelineState) {
             }
         }
     }
+    PipelineState { eps }
 }
 
 #[cfg(test)]
@@ -569,8 +569,7 @@ mod tests {
     #[test]
     fn empty_input_clears_triangles() {
         let mut mesh = Mesh::default();
-        let mut state = PipelineState::default();
-        build_delaunay(&mut mesh, &mut state);
+        build_delaunay(&mut mesh);
         assert!(mesh.triangles.is_empty());
     }
 
@@ -585,8 +584,7 @@ mod tests {
             ],
             ..Mesh::default()
         };
-        let mut state = PipelineState::default();
-        build_delaunay(&mut mesh, &mut state);
+        let state = build_delaunay(&mut mesh);
         assert_eq!(mesh.vertices.len(), 4);
         assert_eq!(mesh.triangles.len(), 2);
         assert_eq!(state.eps, (2.0f64.sqrt()) * EPS_SCALE);
@@ -619,8 +617,7 @@ mod tests {
             ],
             ..Mesh::default()
         };
-        let mut state = PipelineState::default();
-        build_delaunay(&mut mesh, &mut state);
+        build_delaunay(&mut mesh);
         assert_eq!(mesh.vertices.len(), 4);
         assert!(!mesh.triangles.iter().any(|t| t.v.contains(&3)));
     }

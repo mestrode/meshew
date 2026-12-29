@@ -6,7 +6,7 @@
 //! tangle_main driver, transliterated from `tangle.cpp`.
 #![allow(clippy::needless_range_loop)]
 
-use meshew::{OptionsNumberError, PipelineState, run_mesh_pipeline};
+use meshew::{OptionsNumberError, run_mesh_pipeline};
 use meshew_io::fem_reader::{probe_fem_input, read_fem_file};
 use meshew_io::file_io::{OpenMode, file_exists, open_with_retry};
 use meshew_io::mesh::{Mesh, Options, TangleStatus, report_error};
@@ -191,8 +191,7 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
         return TangleStatus::TangleOk;
     }
 
-    let mut state = PipelineState::default();
-    if let Err(error) = run_mesh_pipeline(&mut mesh, &opts, &mut state) {
+    if let Err(error) = run_mesh_pipeline(&mut mesh, &opts) {
         // The pipeline reports the quality-refinement limit reason at the
         // failure site, in the oracle's console order (before the step's
         // advisory summary); every other reason prints here.

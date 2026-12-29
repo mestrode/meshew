@@ -386,19 +386,12 @@ fn repeated_serial_runs_are_bit_identical() {
         let mut mesh = input.mesh;
         let mut options = input.options;
         a4_common::apply_overrides(&mut options, &overrides);
-        let mut state = meshew::PipelineState::default();
-        let status = match meshew::run_mesh_pipeline(&mut mesh, &options, &mut state) {
+        let status = match meshew::run_mesh_pipeline(&mut mesh, &options) {
             Ok(()) => 0,
             Err(error) => error.status() as i32,
         };
-        let actual = a4_common::mesh_dump(
-            status,
-            state.eps,
-            &mesh,
-            &options,
-            input.n_attribs,
-            input.n_markers,
-        );
+        let actual =
+            a4_common::mesh_dump_no_eps(status, &mesh, &options, input.n_attribs, input.n_markers);
         a4_common::assert_dump("live C++ repeated serial run", &expected, &actual);
         if let Some(reference) = &first {
             a4_common::assert_dump("Rust repeated serial run", reference, &actual);

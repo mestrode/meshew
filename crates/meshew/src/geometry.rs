@@ -10,7 +10,10 @@ use meshew_io::mesh::{Mesh, Point, cpp_min};
 pub(crate) const EPS_SCALE: f64 = 1e-10;
 pub(crate) const CLOSE_ENOUGH: f64 = 1e-6;
 
-/// Explicit replacement for the upstream mutable global EPS (R6).
+/// Explicit replacement for the upstream mutable global EPS (R6). Born
+/// in build_delaunay, where the Delaunay stage fixes the precision scale
+/// from the bounding box; run_mesh_pipeline owns it and threads it
+/// immutably through the stages.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[doc(hidden)]
 pub struct PipelineState {
