@@ -259,6 +259,10 @@ def validate_manifest(manifest):
         license_file = fixture["provenance"].get("license_file") if fixture.get("provenance") else None
         if license_file and not fixture["provenance"].get("license_sha256"):
             errors.append(f"{fixture.get('id')}: license hash missing")
+    default_repeat = manifest.get("default_repeat", 1)
+    if not isinstance(default_repeat, int) or isinstance(default_repeat, bool) or default_repeat < 1:
+        errors.append(f"invalid default_repeat: {default_repeat!r}")
+        default_repeat = 1
     for case in cases:
         fixture = case.get("fixture")
         if fixture is not None:
@@ -270,7 +274,7 @@ def validate_manifest(manifest):
                 errors.append(f"{case.get('id')}: unknown companion {companion.get('fixture')}")
             used.add(companion.get("fixture"))
         covered.update(case.get("covering_switches", []))
-        if case.get("repeat", 1) < 1 or case.get("timeout", 60) <= 0:
+        if case.get("repeat", default_repeat) < 1 or case.get("timeout", 60) <= 0:
             errors.append(f"{case.get('id')}: invalid repeat or timeout")
     unused = known - used
     if unused:
@@ -295,7 +299,7 @@ def validate_manifest(manifest):
             if case_id not in case_by_id:
                 errors.append(f"{relation_id}: unknown case {case_id}")
         if all(case_id in case_by_id for case_id in linked):
-            repeats = {case_by_id[case_id].get("repeat", 1) for case_id in linked}
+            repeats = {case_by_id[case_id].get("repeat", default_repeat) for case_id in linked}
             if len(repeats) != 1:
                 errors.append(f"{relation_id}: related cases must have equal repeat counts")
     return errors
@@ -340,6 +344,7 @@ def main():
         "container_digest": os.environ.get("PARITY_CONTAINER_DIGEST", "not supplied"),
         "container_image": os.environ.get("PARITY_CONTAINER_IMAGE", "not supplied"),
         "work_dir": str(work_dir),
+        "default_repeat": manifest.get("default_repeat", 1),
     }
     errors = validate_manifest(manifest)
     required_python = tuple(int(part) for part in manifest["toolchain"]["python"].split("."))
@@ -475,6 +480,7 @@ def main():
     case_runs = {}
     total_start = time.monotonic()
     invocation_count = 0
+    default_repeat = manifest.get("default_repeat", 1)
     for case_index, case in enumerate(selected, 1):
         case_start = time.monotonic()
         case_failures = []
@@ -488,7 +494,7 @@ def main():
         case_dir.mkdir(parents=True)
         reference = None
         repetitions = []
-        for repetition in range(1, case.get("repeat", 1) + 1):
+        for repetition in range(1, case.get("repeat", default_repeat) + 1):
             rep_dir = case_dir / f"rep{repetition}"
             oracle_dir = rep_dir / "oracle"
             candidate_dir = rep_dir / "candidate"

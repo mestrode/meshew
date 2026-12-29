@@ -54,6 +54,16 @@ or randomness reaches any output; `std::env::args_os` is the only environment
 input and only carries CLI arguments. `VecDeque` queues are FIFO and
 deterministic. No `BinaryHeap` or `LinkedList` exists in the sources.
 
+## Mechanical enforcement
+
+Since issue #59 (ADR 0015) the reopen condition above is machine-checked:
+tests/parity/check_unordered_containers.py fails on any iterating use of a
+HashMap/HashSet identifier and on wall-clock or randomness sources in the
+production sources, and the parity corpus runs every active case twice
+(`default_repeat` in tests/parity/manifest.json). Reopen R5 by extending the
+gate deliberately, never by introducing an iterated unordered container
+silently.
+
 ## Oracle correspondence
 
 The port preserves the oracle's determinism contract site by site: the vendor
