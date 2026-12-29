@@ -21,12 +21,13 @@ fn node_reader_loads_attributes_markers_and_optional_lfs() {
     let mut points = Vec::new();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    assert!(readNodeFile(
+    readNodeFile(
         path.to_str().expect("UTF-8 fixture path"),
         &mut points,
         &mut n_attribs,
         &mut n_markers,
-    ));
+    )
+    .expect("readNodeFile must succeed");
 
     assert_eq!(n_attribs, 1);
     assert_eq!(n_markers, 1);
@@ -51,12 +52,15 @@ fn node_reader_reports_a_missing_file() {
     let mut points = Vec::new();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    assert!(!readNodeFile(
-        path.to_str().expect("UTF-8 fixture path"),
-        &mut points,
-        &mut n_attribs,
-        &mut n_markers,
-    ));
+    assert!(
+        readNodeFile(
+            path.to_str().expect("UTF-8 fixture path"),
+            &mut points,
+            &mut n_attribs,
+            &mut n_markers,
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -69,11 +73,12 @@ fn poly_reader_loads_a_companion_node_file() {
 
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    assert!(readPolyFile(
+    readPolyFile(
         poly.to_str().expect("UTF-8 fixture path"),
         &mut mesh,
         &mut n_attribs,
-    ));
+    )
+    .expect("readPolyFile must succeed");
     assert_eq!(n_attribs, 1);
     assert_eq!(mesh.vertices.len(), 2);
     assert_eq!(mesh.vertices[0].attribs, vec![5.0]);
@@ -98,11 +103,12 @@ fn poly_reader_detects_one_based_indices_and_clamps_arcs() {
     .expect("write arc fixture");
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    assert!(readPolyFile(
+    readPolyFile(
         path.to_str().expect("UTF-8 fixture path"),
         &mut mesh,
         &mut n_attribs,
-    ));
+    )
+    .expect("readPolyFile must succeed");
 
     assert_eq!(mesh.segments.len(), 18);
     assert_eq!(mesh.vertices.len(), 21);
@@ -130,11 +136,14 @@ fn poly_reader_refuses_unequal_same_marker_arc_pairs() {
     .expect("write PBC fixture");
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    assert!(!readPolyFile(
-        path.to_str().expect("UTF-8 fixture path"),
-        &mut mesh,
-        &mut n_attribs,
-    ));
+    assert!(
+        readPolyFile(
+            path.to_str().expect("UTF-8 fixture path"),
+            &mut mesh,
+            &mut n_attribs,
+        )
+        .is_err()
+    );
 
     let _ = fs::remove_file(path);
 }
@@ -158,7 +167,8 @@ fn read_fem(path: &Path) -> (bool, Mesh, Options) {
         regions,
         &mut options,
         age_defs,
-    );
+    )
+    .is_ok();
     (ok, mesh, options)
 }
 

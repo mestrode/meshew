@@ -193,20 +193,15 @@ fn meshed_upstream_my_example() -> (Mesh, Options, i32) {
     let fixture = repo_root().join("vendor/tangle/myExample.poly");
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    assert!(
-        readPolyFile(
-            fixture.to_string_lossy().as_ref(),
-            &mut mesh,
-            &mut n_attribs
-        ),
-        "readPolyFile must accept the upstream baseline fixture"
-    );
+    readPolyFile(
+        fixture.to_string_lossy().as_ref(),
+        &mut mesh,
+        &mut n_attribs,
+    )
+    .expect("readPolyFile must accept the upstream baseline fixture");
     let opts = parseOptions("pq30enQ");
     let mut state = PipelineState::default();
-    assert_eq!(
-        runMeshPipeline(&mut mesh, &opts, &mut state),
-        TangleStatus::TANGLE_OK
-    );
+    runMeshPipeline(&mut mesh, &opts, &mut state).expect("runMeshPipeline must succeed");
     (mesh, opts, n_attribs)
 }
 
@@ -333,23 +328,18 @@ fn seam_pin_writer_pbc_file() {
         age_defs,
         ..
     } = &mut mesh;
-    assert!(
-        readFemFile(
-            fixture.to_string_lossy().as_ref(),
-            vertices,
-            segments,
-            holes,
-            regions,
-            &mut opts,
-            age_defs
-        ),
-        "readFemFile must accept the femm-qt baseline fixture"
-    );
+    readFemFile(
+        fixture.to_string_lossy().as_ref(),
+        vertices,
+        segments,
+        holes,
+        regions,
+        &mut opts,
+        age_defs,
+    )
+    .expect("readFemFile must accept the femm-qt baseline fixture");
     let mut state = PipelineState::default();
-    assert_eq!(
-        runMeshPipeline(&mut mesh, &opts, &mut state),
-        TangleStatus::TANGLE_OK
-    );
+    runMeshPipeline(&mut mesh, &opts, &mut state).expect("runMeshPipeline must succeed");
     let dir = ScratchDir::new("seam-pin-writer-pbc");
     writePbcFile(&dir.join("out.pbc"), &mesh, &opts);
     assert_matches_manifest_entry(
@@ -397,14 +387,12 @@ fn seam_pin_read_poly_file() {
     let fixture = repo_root().join("vendor/tangle/myExample.poly");
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
-    assert!(
-        readPolyFile(
-            fixture.to_string_lossy().as_ref(),
-            &mut mesh,
-            &mut n_attribs
-        ),
-        "readPolyFile must accept the upstream baseline fixture"
-    );
+    readPolyFile(
+        fixture.to_string_lossy().as_ref(),
+        &mut mesh,
+        &mut n_attribs,
+    )
+    .expect("readPolyFile must accept the upstream baseline fixture");
     assert_eq!(mesh.vertices.len(), 24);
     assert_eq!(mesh.segments.len(), 24);
     assert_eq!(n_attribs, 0);
@@ -420,15 +408,13 @@ fn seam_pin_read_node_file() {
     let mut points = Vec::new();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    assert!(
-        readNodeFile(
-            fixture.to_string_lossy().as_ref(),
-            &mut points,
-            &mut n_attribs,
-            &mut n_markers
-        ),
-        "readNodeFile must accept the active-manifest companion fixture"
-    );
+    readNodeFile(
+        fixture.to_string_lossy().as_ref(),
+        &mut points,
+        &mut n_attribs,
+        &mut n_markers,
+    )
+    .expect("readNodeFile must accept the active-manifest companion fixture");
     assert_eq!(n_attribs, 1);
     assert_eq!(n_markers, 1);
     assert_eq!(points.len(), 2);
@@ -464,18 +450,16 @@ fn seam_pin_read_fem_file() {
         age_defs,
         ..
     } = &mut mesh;
-    assert!(
-        readFemFile(
-            fixture.to_string_lossy().as_ref(),
-            vertices,
-            segments,
-            holes,
-            regions,
-            &mut opts,
-            age_defs
-        ),
-        "readFemFile must accept the femm-qt baseline fixture"
-    );
+    readFemFile(
+        fixture.to_string_lossy().as_ref(),
+        vertices,
+        segments,
+        holes,
+        regions,
+        &mut opts,
+        age_defs,
+    )
+    .expect("readFemFile must accept the femm-qt baseline fixture");
     assert_eq!(vertices.len(), 364);
     assert_eq!(segments.len(), 364);
     assert!(holes.is_empty());

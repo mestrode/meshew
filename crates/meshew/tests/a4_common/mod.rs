@@ -177,9 +177,12 @@ pub fn render_pipeline(case: &str, path: &Path, overrides: &[&str]) -> String {
     let mut options = input.options;
     apply_overrides(&mut options, overrides);
     let mut state = meshew::PipelineState::default();
-    let status = meshew::runMeshPipeline(&mut mesh, &options, &mut state);
+    let status = match meshew::runMeshPipeline(&mut mesh, &options, &mut state) {
+        Ok(()) => 0,
+        Err(error) => error.status() as i32,
+    };
     mesh_dump(
-        status as i32,
+        status,
         state.eps,
         &mesh,
         &options,
@@ -304,10 +307,9 @@ pub fn render_refine(case: &str, path: &Path, overrides: &[&str]) -> String {
         if options.regions || options.area_limit {
             meshew::assignRegions(mesh, options, state);
         }
-        if meshew::refineQuality(mesh, options, n_input, state) {
-            0
-        } else {
-            4
+        match meshew::refineQuality(mesh, options, n_input, state) {
+            Ok(()) => 0,
+            Err(error) => error.status() as i32,
         }
     })
 }

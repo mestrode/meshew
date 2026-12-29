@@ -18,7 +18,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::cpp_sort::cppSortBy;
 use crate::geometry::{PipelineState, edgeKey, triArea};
 use crate::insertion::insertPointLawson;
-use crate::mesh::{Mesh, Options, Point, Segment, cppIntCast, cppMax, cppMin};
+use crate::mesh::{
+    Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cppIntCast, cppMax,
+    cppMin, reportError,
+};
 use crate::metric::{TriMetricResult, triMetric};
 use crate::predicates::orient2d_xy;
 
@@ -727,7 +730,7 @@ impl<'a> Refiner<'a> {
         item
     }
 
-    fn run(&mut self) -> bool {
+    fn run(&mut self) -> Result<(), TangleError> {
         let nv = self.mesh.vertices.len() as i32;
         let nt = self.mesh.triangles.len() as i32;
         let mut v2t = vec![vec![]; nv as usize];
@@ -1380,7 +1383,7 @@ impl<'a> Refiner<'a> {
             }
         }
 
-        let mut stoppedShort = false;
+        let mut stoppedShort: Option<TangleError> = None;
         if self.steinerCount >= self.maxSteiner && self.nQ > 0 {
             let mut left = 0i64;
             for i in 0..self.mesh.triangles.len() as i32 {
@@ -1401,11 +1404,18 @@ impl<'a> Refiner<'a> {
                 }
             }
             if left > 0 {
-                stoppedShort = true;
-                eprintln!(
-                    "Error: quality refinement stopped at its limit of {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
+                let error = TangleError::Mesh(format!(
+                    "{QUALITY_LIMIT_REASON_PREFIX} {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
                     self.maxSteiner, left
-                );
+                ));
+                // The C++ original prints this reason inside the refinement
+                // step, before the advisory summary below (refineQuality in
+                // vendor/tangle/tangle.cpp). Report it at the failure site so
+                // the console order matches the oracle; the CLI boundary
+                // recognizes the pre-reported reason
+                // (TangleError::reported_at_source) and does not print it twice.
+                reportError(&error);
+                stoppedShort = Some(error);
             }
         }
         if !self.opts.quiet {
@@ -1414,7 +1424,10 @@ impl<'a> Refiner<'a> {
                 dbgInsert, dbgEncroach, dbgSkip, dbgFail
             );
         }
-        !stoppedShort
+        match stoppedShort {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
     }
 }
 
@@ -1424,9 +1437,9 @@ pub fn refineQuality(
     opts: &Options,
     nInputVerts: i32,
     state: &PipelineState,
-) -> bool {
+) -> Result<(), TangleError> {
     if !opts.quality && !opts.area_limit {
-        return true;
+        return Ok(());
     }
     Refiner::new(mesh, opts, state, nInputVerts).run()
 }

@@ -13,7 +13,7 @@ use std::io::{self, Write};
 use crate::fem_reader::readFemFile;
 use crate::file_io::{OpenMode, fileExists, openWithRetry};
 use crate::geometry::PipelineState;
-use crate::mesh::{MINANGLE_MAX_VAL, Mesh, Options, TangleStatus};
+use crate::mesh::{MINANGLE_MAX_VAL, Mesh, Options, TangleStatus, reportError};
 use crate::number_format::{appendDefaultfloat, appendInt};
 use crate::pipeline::runMeshPipeline;
 use crate::poly_reader::{readNodeFile, readPolyFile};
@@ -212,18 +212,23 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
             age_defs,
             ..
         } = &mut mesh;
-        if !readFemFile(
+        if let Err(error) = readFemFile(
             &inputFile, vertices, segments, holes, regions, &mut opts, age_defs,
         ) {
-            return TangleStatus::TANGLE_ERR_PARSE;
+            reportError(&error);
+            return error.status();
         }
     } else if opts.pslg || ext == ".poly" {
         opts.pslg = true;
-        if !readPolyFile(&inputFile, &mut mesh, &mut nAttribs) {
-            return TangleStatus::TANGLE_ERR_PARSE;
+        if let Err(error) = readPolyFile(&inputFile, &mut mesh, &mut nAttribs) {
+            reportError(&error);
+            return error.status();
         }
-    } else if !readNodeFile(&inputFile, &mut mesh.vertices, &mut nAttribs, &mut nMarkers) {
-        return TangleStatus::TANGLE_ERR_PARSE;
+    } else if let Err(error) =
+        readNodeFile(&inputFile, &mut mesh.vertices, &mut nAttribs, &mut nMarkers)
+    {
+        reportError(&error);
+        return error.status();
     }
 
     if !opts.quiet {
@@ -338,9 +343,14 @@ pub fn tangleMain(args: &[String]) -> TangleStatus {
     }
 
     let mut state = PipelineState::default();
-    let status = runMeshPipeline(&mut mesh, &opts, &mut state);
-    if status != TangleStatus::TANGLE_OK {
-        return status;
+    if let Err(error) = runMeshPipeline(&mut mesh, &opts, &mut state) {
+        // The pipeline reports the quality-refinement limit reason at the
+        // failure site, in the oracle's console order (before the step's
+        // advisory summary); every other reason prints here.
+        if !error.reported_at_source() {
+            reportError(&error);
+        }
+        return error.status();
     }
 
     let outBase = format!("{base}{}", if opts.suppress_iter { "" } else { ".1" });

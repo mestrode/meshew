@@ -20,7 +20,10 @@ fn run_pipeline(relative: &str, overrides: &[&str]) -> (Mesh, PipelineState, Tan
     let mut options = input.options;
     a4_common::apply_overrides(&mut options, overrides);
     let mut state = PipelineState::default();
-    let status = meshew::runMeshPipeline(&mut mesh, &options, &mut state);
+    let status = match meshew::runMeshPipeline(&mut mesh, &options, &mut state) {
+        Ok(()) => TangleStatus::TANGLE_OK,
+        Err(error) => error.status(),
+    };
     (mesh, state, status)
 }
 
@@ -242,6 +245,28 @@ fn pipeline_units_cover_every_refusal_and_the_coordinate_shift() {
             .vertices
             .iter()
             .all(|point| { point.x.is_finite() && point.y.is_finite() && point.x.abs() > 1e15 })
+    );
+}
+
+#[test]
+fn quality_limit_failure_reports_its_reason_at_the_source() {
+    // The oracle prints the quality-refinement limit error inside the
+    // refinement step, before the advisory summary. The port reports that
+    // reason at the failure site; the boundary recognizes it and never
+    // prints it twice (issue #33).
+    let input = read("crates/meshew/tests/fixtures/a4/square.poly");
+    let mut mesh = input.mesh;
+    let mut options = input.options;
+    a4_common::apply_overrides(&mut options, &["quiet=1", "quality=1", "min_angle=61"]);
+    let mut state = PipelineState::default();
+    let error = meshew::runMeshPipeline(&mut mesh, &options, &mut state)
+        .expect_err("min_angle=61 must hit the Steiner limit");
+    assert_eq!(error.status(), TangleStatus::TANGLE_ERR_MESH);
+    assert!(error.reported_at_source());
+    assert!(
+        error
+            .message()
+            .starts_with("Error: quality refinement stopped at its limit of")
     );
 }
 
