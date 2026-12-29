@@ -330,439 +330,327 @@ struct AGEInfo {
     arc_indices: Vec<usize>,
 }
 
+/// The accumulated per-file parse state shared by the section parsers:
+/// the format flags derived from the file extension, the scalar header
+/// values, and the collections the keyword sections fill. The output
+/// vectors (pts/segs/holes/regions/age_defs) stay read_fem_file
+/// parameters; this struct carries only what the sections pass between
+/// each other.
+struct FemState {
+    has_conductors: bool,
+    is_magnetics: bool,
+    is_heat: bool,
+    fmt_periodic: i32,
+    fmt_antiperiodic: i32,
+    fmt_periodic_age: i32,
+    fmt_antiperiod_age: i32,
+    min_angle: f64,
+    do_smart_mesh: i32,
+    n_bdry_props: i32,
+    ext_ro: f64,
+    ext_ri: f64,
+    ext_region_indices: Vec<i32>,
+    bdry_props: Vec<BdryProp>,
+    arcs: Vec<FemArc>,
+    fem_segs: Vec<FemSeg>,
+}
+
+/// Parses the [bdryprops] section into `state.bdry_props`.
+fn parse_bdry_props(lines: &mut LineCursor, state: &mut FemState, trimmed: &str) {
+    state.n_bdry_props = parse_int(&strip_key(trimmed)).unwrap_or(state.n_bdry_props);
+    state
+        .bdry_props
+        .resize_with(state.n_bdry_props as usize, BdryProp::default);
+    let mut seen = 0;
+    while seen < state.n_bdry_props {
+        let Some(next) = lines.getline() else {
+            break;
+        };
+        let line = next;
+        if line.contains("<BdryName>") || line.contains("<bdryname>") {
+            if let Some(equal) = line.find('=') {
+                let value = line[equal + 1..]
+                    .trim_matches(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n' | '"'));
+                if !value.is_empty() {
+                    state.bdry_props[seen as usize].name = value.to_string();
+                }
+            }
+        }
+        if line.contains("<BdryType>") || line.contains("<bdrytype>") {
+            if let Some(equal) = line.find('=') {
+                if let Some(value) = parse_int(&line[equal + 1..]) {
+                    state.bdry_props[seen as usize].format = value;
+                }
+            }
+        }
+        if line.contains("<innerangle>") || line.contains("<InnerAngle>") {
+            if let Some(equal) = line.find('=') {
+                if let Some(value) = parse_double(&line[equal + 1..]) {
+                    state.bdry_props[seen as usize].inner_angle = value;
+                }
+            }
+        }
+        if line.contains("<outerangle>") || line.contains("<OuterAngle>") {
+            if let Some(equal) = line.find('=') {
+                if let Some(value) = parse_double(&line[equal + 1..]) {
+                    state.bdry_props[seen as usize].outer_angle = value;
+                }
+            }
+        }
+        if line.contains("<EndBdry>") || line.contains("<endbdry>") {
+            seen += 1;
+        }
+    }
+}
+
+/// Skips a counted property section ([pointprops], [blockprops],
+/// [circuitprops], [conductorprops]): `n` records, each closed by
+/// either end tag.
+fn skip_prop_section(lines: &mut LineCursor, n: i32, end_tags: (&str, &str)) {
+    let mut seen = 0;
+    while seen < n {
+        let Some(next) = lines.getline() else {
+            break;
+        };
+        let line = next;
+        if line.contains(end_tags.0) || line.contains(end_tags.1) {
+            seen += 1;
+        }
+    }
+}
+
+/// Parses the [numpoints] section into `pts`.
 #[allow(unused_variables, unused_assignments)]
-pub fn read_fem_file(
-    filename: &str,
-    pts: &mut Vec<Point>,
-    segs: &mut Vec<Segment>,
-    holes: &mut Vec<Hole>,
+fn parse_points(lines: &mut LineCursor, state: &FemState, pts: &mut Vec<Point>, trimmed: &str) {
+    let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
+    pts.resize(n as usize, Point::default());
+    for i in 0..n as usize {
+        let Some(next) = lines.getline() else {
+            break;
+        };
+        let line = next;
+        let mut values = [0.0; 6];
+        let got = parse_nums(&line, &mut values, 6);
+        let mut bmark = 0;
+        let mut group = 0;
+        let mut conductor = 0;
+        let mut pt_lfs = -1.0;
+        if got > 0 {
+            pts[i].x = values[0];
+        }
+        if got > 1 {
+            pts[i].y = values[1];
+        }
+        if got > 2 {
+            bmark = cpp_int_cast(values[2]);
+        }
+        if got > 3 {
+            group = cpp_int_cast(values[3]);
+        }
+        if state.has_conductors {
+            if got > 4 {
+                conductor = cpp_int_cast(values[4]);
+            }
+            if got > 5 {
+                pt_lfs = values[5];
+            }
+        } else if got > 4 {
+            pt_lfs = values[4];
+        }
+        pts[i].id = i as i32;
+        pts[i].marker = Marker::from_parts(bmark, conductor);
+        if pt_lfs > 0.0 {
+            pts[i].lfs = pt_lfs;
+        }
+    }
+}
+
+/// Parses the [numsegments] section into `state.fem_segs`.
+#[allow(unused_variables, unused_assignments)]
+fn parse_segments(lines: &mut LineCursor, state: &mut FemState, trimmed: &str) {
+    let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
+    state.fem_segs.resize_with(n as usize, FemSeg::default);
+    for i in 0..n as usize {
+        let Some(next) = lines.getline() else {
+            break;
+        };
+        let line = next;
+        let mut values = [0.0; 7];
+        let got = parse_nums(&line, &mut values, 7);
+        let mut bmark = 0;
+        let mut hidden = 0;
+        let mut group = 0;
+        let mut conductor = 0;
+        state.fem_segs[i].n0 = 0;
+        state.fem_segs[i].n1 = 0;
+        state.fem_segs[i].max_side_length = 0.0;
+        if got > 0 {
+            state.fem_segs[i].n0 = cpp_int_cast(values[0]);
+        }
+        if got > 1 {
+            state.fem_segs[i].n1 = cpp_int_cast(values[1]);
+        }
+        if got > 2 {
+            state.fem_segs[i].max_side_length = values[2];
+        }
+        if got > 3 {
+            bmark = cpp_int_cast(values[3]);
+        }
+        if got > 4 {
+            hidden = cpp_int_cast(values[4]);
+        }
+        if got > 5 {
+            group = cpp_int_cast(values[5]);
+        }
+        if state.has_conductors && got > 6 {
+            conductor = cpp_int_cast(values[6]);
+        }
+        state.fem_segs[i].marker = Marker::from_parts_negated(bmark, conductor);
+    }
+}
+
+/// Parses the [numarcsegments] section into `state.arcs`.
+#[allow(unused_variables, unused_assignments)]
+fn parse_arcs(lines: &mut LineCursor, state: &mut FemState, trimmed: &str) {
+    let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
+    state.arcs.resize_with(n as usize, FemArc::default);
+    for i in 0..n as usize {
+        let Some(next) = lines.getline() else {
+            break;
+        };
+        let line = next;
+        let mut values = [0.0; 9];
+        let got = parse_nums(&line, &mut values, 9);
+        let mut bmark = 0;
+        let mut hidden = 0;
+        let mut group = 0;
+        let mut conductor = 0;
+        state.arcs[i].n0 = 0;
+        state.arcs[i].n1 = 0;
+        state.arcs[i].arc_length = 0.0;
+        state.arcs[i].max_side_length = 0.0;
+        if got > 0 {
+            state.arcs[i].n0 = cpp_int_cast(values[0]);
+        }
+        if got > 1 {
+            state.arcs[i].n1 = cpp_int_cast(values[1]);
+        }
+        if got > 2 {
+            state.arcs[i].arc_length = values[2];
+        }
+        if got > 3 {
+            state.arcs[i].max_side_length = values[3];
+        }
+        if got > 4 {
+            bmark = cpp_int_cast(values[4]);
+        }
+        if got > 5 {
+            hidden = cpp_int_cast(values[5]);
+        }
+        if got > 6 {
+            group = cpp_int_cast(values[6]);
+        }
+        if state.has_conductors && got > 7 {
+            conductor = cpp_int_cast(values[7]);
+        }
+        state.arcs[i].marker = Marker::from_parts_negated(bmark, conductor);
+    }
+}
+
+/// Parses the [numholes] section into `holes`.
+fn parse_holes(lines: &mut LineCursor, holes: &mut Vec<Hole>, trimmed: &str) {
+    let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
+    for _ in 0..n {
+        let Some(next) = lines.getline() else {
+            break;
+        };
+        let line = next;
+        let mut values = [0.0; 2];
+        let got = parse_nums(&line, &mut values, 2);
+        let mut hole = Hole::default();
+        if got > 0 {
+            hole.x = values[0];
+        }
+        if got > 1 {
+            hole.y = values[1];
+        }
+        holes.push(hole);
+    }
+}
+
+/// Parses the [numblocklabels] section into `regions`.
+#[allow(unused_variables, unused_assignments)]
+fn parse_block_labels(
+    lines: &mut LineCursor,
+    state: &mut FemState,
     regions: &mut Vec<Region>,
-    opts: &mut Options,
-    age_defs: &mut Vec<AGEDef>,
-) -> Result<(), TangleError> {
-    let Some(mut file) = open_with_retry(filename, OpenMode::Input, true) else {
-        return Err(TangleError::Parse(format!("Cannot open {filename}")));
-    };
-    let mut data = Vec::new();
-    if file.read_to_end(&mut data).is_err() {
-        return Err(TangleError::Parse(String::new()));
+    trimmed: &str,
+) {
+    let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
+    let mut k = 0;
+    for _ in 0..n {
+        let Some(next) = lines.getline() else {
+            break;
+        };
+        let line = next;
+        let mut values = [0.0; 9];
+        let got = parse_nums(&line, &mut values, 9);
+        let mut x = 0.0;
+        let mut y = 0.0;
+        let mut diam = -1.0;
+        let mut mag_dir = 0.0;
+        let mut block_type = 0;
+        let mut circ_idx = 0;
+        let mut group = 0;
+        let mut turns = 1;
+        let mut is_ext = 0;
+        if got > 0 {
+            x = values[0];
+        }
+        if got > 1 {
+            y = values[1];
+        }
+        if got > 2 {
+            block_type = cpp_int_cast(values[2]);
+        }
+        if got > 3 {
+            diam = values[3];
+        }
+        if got > 4 {
+            circ_idx = cpp_int_cast(values[4]);
+        }
+        if got > 5 {
+            mag_dir = values[5];
+        }
+        if got > 6 {
+            group = cpp_int_cast(values[6]);
+        }
+        if got > 7 {
+            turns = cpp_int_cast(values[7]);
+        }
+        if got > 8 {
+            is_ext = cpp_int_cast(values[8]);
+        }
+        let mut region = Region {
+            x,
+            y,
+            attrib: (k + 1) as f64,
+            max_area: -1.0,
+        };
+        if diam > 0.0 {
+            region.max_area = std::f64::consts::PI * diam * diam / 4.0;
+        }
+        regions.push(region);
+        if is_ext != 0 {
+            state.ext_region_indices.push(regions.len() as i32 - 1);
+        }
+        k += 1;
     }
-    let mut lines = LineCursor { data, pos: 0 };
+}
 
-    let mut has_conductors = false;
-    let mut is_magnetics = true;
-    let mut is_heat = false;
-    if let Some(dot) = filename.rfind('.') {
-        let ext = &filename[dot..];
-        if ext == ".fee" || ext == ".feh" || ext == ".fec" {
-            has_conductors = true;
-            is_magnetics = false;
-        }
-        if ext == ".feh" {
-            is_heat = true;
-        }
-    }
-    let fmt_periodic = if is_magnetics {
-        4
-    } else if is_heat {
-        4
-    } else {
-        3
-    };
-    let fmt_antiperiodic = if is_magnetics {
-        5
-    } else if is_heat {
-        5
-    } else {
-        4
-    };
-    let fmt_periodic_age = if is_magnetics { 6 } else { -1 };
-    let fmt_antiperiod_age = if is_magnetics { 7 } else { -1 };
-
-    const LINEFRACTION: f64 = 100.0;
-    const BBOXFRACTION: f64 = 100.0;
-
-    let mut min_angle = 20.0;
-    let mut do_smart_mesh = 0;
-    let mut n_bdry_props = 0;
-    let mut ext_ro = 0.0;
-    let mut ext_ri = 0.0;
-    let mut ext_region_indices = Vec::new();
-    let mut bdry_props: Vec<BdryProp> = Vec::new();
-    let mut arcs: Vec<FemArc> = Vec::new();
-    let mut fem_segs: Vec<FemSeg> = Vec::new();
-
-    while let Some(mut line) = lines.getline() {
-        let trimmed = line.trim_start_matches(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n'));
-        if trimmed.is_empty() {
-            continue;
-        }
-
-        if starts_with_ignore_ascii_case(trimmed, "[format]")
-            || starts_with_ignore_ascii_case(trimmed, "[frequency]")
-            || starts_with_ignore_ascii_case(trimmed, "[precision]")
-            || starts_with_ignore_ascii_case(trimmed, "[depth]")
-            || starts_with_ignore_ascii_case(trimmed, "[lengthunits]")
-            || starts_with_ignore_ascii_case(trimmed, "[problemtype]")
-            || starts_with_ignore_ascii_case(trimmed, "[coordinates]")
-            || starts_with_ignore_ascii_case(trimmed, "[acsolver]")
-            || starts_with_ignore_ascii_case(trimmed, "[prevtype]")
-            || starts_with_ignore_ascii_case(trimmed, "[prevsoln]")
-            || starts_with_ignore_ascii_case(trimmed, "[comment]")
-            || starts_with_ignore_ascii_case(trimmed, "[extzo]")
-        {
-            continue;
-        }
-        if starts_with_ignore_ascii_case(trimmed, "[extro]") {
-            if let Some(value) = parse_double(&strip_key(trimmed)) {
-                ext_ro = value;
-            }
-            continue;
-        }
-        if starts_with_ignore_ascii_case(trimmed, "[extri]") {
-            if let Some(value) = parse_double(&strip_key(trimmed)) {
-                ext_ri = value;
-            }
-            continue;
-        }
-        if starts_with_ignore_ascii_case(trimmed, "[minangle]") {
-            if let Some(value) = parse_double(&strip_key(trimmed)) {
-                min_angle = value;
-            }
-            continue;
-        }
-        if starts_with_ignore_ascii_case(trimmed, "[dosmartmesh]") {
-            if let Some(value) = parse_int(&strip_key(trimmed)) {
-                do_smart_mesh = value;
-            }
-            continue;
-        }
-
-        if starts_with_ignore_ascii_case(trimmed, "[bdryprops]") {
-            n_bdry_props = parse_int(&strip_key(trimmed)).unwrap_or(n_bdry_props);
-            bdry_props.resize_with(n_bdry_props as usize, BdryProp::default);
-            let mut seen = 0;
-            while seen < n_bdry_props {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                if line.contains("<BdryName>") || line.contains("<bdryname>") {
-                    if let Some(equal) = line.find('=') {
-                        let value = line[equal + 1..]
-                            .trim_matches(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n' | '"'));
-                        if !value.is_empty() {
-                            bdry_props[seen as usize].name = value.to_string();
-                        }
-                    }
-                }
-                if line.contains("<BdryType>") || line.contains("<bdrytype>") {
-                    if let Some(equal) = line.find('=') {
-                        if let Some(value) = parse_int(&line[equal + 1..]) {
-                            bdry_props[seen as usize].format = value;
-                        }
-                    }
-                }
-                if line.contains("<innerangle>") || line.contains("<InnerAngle>") {
-                    if let Some(equal) = line.find('=') {
-                        if let Some(value) = parse_double(&line[equal + 1..]) {
-                            bdry_props[seen as usize].inner_angle = value;
-                        }
-                    }
-                }
-                if line.contains("<outerangle>") || line.contains("<OuterAngle>") {
-                    if let Some(equal) = line.find('=') {
-                        if let Some(value) = parse_double(&line[equal + 1..]) {
-                            bdry_props[seen as usize].outer_angle = value;
-                        }
-                    }
-                }
-                if line.contains("<EndBdry>") || line.contains("<endbdry>") {
-                    seen += 1;
-                }
-            }
-            continue;
-        }
-
-        if starts_with_ignore_ascii_case(trimmed, "[pointprops]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            let mut seen = 0;
-            while seen < n {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                if line.contains("<EndPoint>") || line.contains("<endpoint>") {
-                    seen += 1;
-                }
-            }
-            continue;
-        }
-        if starts_with_ignore_ascii_case(trimmed, "[blockprops]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            let mut seen = 0;
-            while seen < n {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                if line.contains("<EndBlock>") || line.contains("<endblock>") {
-                    seen += 1;
-                }
-            }
-            continue;
-        }
-        if starts_with_ignore_ascii_case(trimmed, "[circuitprops]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            let mut seen = 0;
-            while seen < n {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                if line.contains("<EndCircuit>") || line.contains("<endcircuit>") {
-                    seen += 1;
-                }
-            }
-            continue;
-        }
-        if starts_with_ignore_ascii_case(trimmed, "[conductorprops]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            let mut seen = 0;
-            while seen < n {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                if line.contains("<EndConductor>") || line.contains("<endconductor>") {
-                    seen += 1;
-                }
-            }
-            continue;
-        }
-
-        if starts_with_ignore_ascii_case(trimmed, "[numpoints]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            pts.resize(n as usize, Point::default());
-            for i in 0..n as usize {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                let mut values = [0.0; 6];
-                let got = parse_nums(&line, &mut values, 6);
-                let mut bmark = 0;
-                let mut group = 0;
-                let mut conductor = 0;
-                let mut pt_lfs = -1.0;
-                if got > 0 {
-                    pts[i].x = values[0];
-                }
-                if got > 1 {
-                    pts[i].y = values[1];
-                }
-                if got > 2 {
-                    bmark = cpp_int_cast(values[2]);
-                }
-                if got > 3 {
-                    group = cpp_int_cast(values[3]);
-                }
-                if has_conductors {
-                    if got > 4 {
-                        conductor = cpp_int_cast(values[4]);
-                    }
-                    if got > 5 {
-                        pt_lfs = values[5];
-                    }
-                } else if got > 4 {
-                    pt_lfs = values[4];
-                }
-                pts[i].id = i as i32;
-                pts[i].marker = Marker::from_parts(bmark, conductor);
-                if pt_lfs > 0.0 {
-                    pts[i].lfs = pt_lfs;
-                }
-            }
-            continue;
-        }
-
-        if starts_with_ignore_ascii_case(trimmed, "[numsegments]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            fem_segs.resize_with(n as usize, FemSeg::default);
-            for i in 0..n as usize {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                let mut values = [0.0; 7];
-                let got = parse_nums(&line, &mut values, 7);
-                let mut bmark = 0;
-                let mut hidden = 0;
-                let mut group = 0;
-                let mut conductor = 0;
-                fem_segs[i].n0 = 0;
-                fem_segs[i].n1 = 0;
-                fem_segs[i].max_side_length = 0.0;
-                if got > 0 {
-                    fem_segs[i].n0 = cpp_int_cast(values[0]);
-                }
-                if got > 1 {
-                    fem_segs[i].n1 = cpp_int_cast(values[1]);
-                }
-                if got > 2 {
-                    fem_segs[i].max_side_length = values[2];
-                }
-                if got > 3 {
-                    bmark = cpp_int_cast(values[3]);
-                }
-                if got > 4 {
-                    hidden = cpp_int_cast(values[4]);
-                }
-                if got > 5 {
-                    group = cpp_int_cast(values[5]);
-                }
-                if has_conductors && got > 6 {
-                    conductor = cpp_int_cast(values[6]);
-                }
-                fem_segs[i].marker = Marker::from_parts_negated(bmark, conductor);
-            }
-            continue;
-        }
-
-        if starts_with_ignore_ascii_case(trimmed, "[numarcsegments]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            arcs.resize_with(n as usize, FemArc::default);
-            for i in 0..n as usize {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                let mut values = [0.0; 9];
-                let got = parse_nums(&line, &mut values, 9);
-                let mut bmark = 0;
-                let mut hidden = 0;
-                let mut group = 0;
-                let mut conductor = 0;
-                arcs[i].n0 = 0;
-                arcs[i].n1 = 0;
-                arcs[i].arc_length = 0.0;
-                arcs[i].max_side_length = 0.0;
-                if got > 0 {
-                    arcs[i].n0 = cpp_int_cast(values[0]);
-                }
-                if got > 1 {
-                    arcs[i].n1 = cpp_int_cast(values[1]);
-                }
-                if got > 2 {
-                    arcs[i].arc_length = values[2];
-                }
-                if got > 3 {
-                    arcs[i].max_side_length = values[3];
-                }
-                if got > 4 {
-                    bmark = cpp_int_cast(values[4]);
-                }
-                if got > 5 {
-                    hidden = cpp_int_cast(values[5]);
-                }
-                if got > 6 {
-                    group = cpp_int_cast(values[6]);
-                }
-                if has_conductors && got > 7 {
-                    conductor = cpp_int_cast(values[7]);
-                }
-                arcs[i].marker = Marker::from_parts_negated(bmark, conductor);
-            }
-            continue;
-        }
-
-        if starts_with_ignore_ascii_case(trimmed, "[numholes]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            for _ in 0..n {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                let mut values = [0.0; 2];
-                let got = parse_nums(&line, &mut values, 2);
-                let mut hole = Hole::default();
-                if got > 0 {
-                    hole.x = values[0];
-                }
-                if got > 1 {
-                    hole.y = values[1];
-                }
-                holes.push(hole);
-            }
-            continue;
-        }
-
-        if starts_with_ignore_ascii_case(trimmed, "[numblocklabels]") {
-            let n = parse_int(&strip_key(trimmed)).unwrap_or(0);
-            let mut k = 0;
-            for _ in 0..n {
-                let Some(next) = lines.getline() else {
-                    break;
-                };
-                line = next;
-                let mut values = [0.0; 9];
-                let got = parse_nums(&line, &mut values, 9);
-                let mut x = 0.0;
-                let mut y = 0.0;
-                let mut diam = -1.0;
-                let mut mag_dir = 0.0;
-                let mut block_type = 0;
-                let mut circ_idx = 0;
-                let mut group = 0;
-                let mut turns = 1;
-                let mut is_ext = 0;
-                if got > 0 {
-                    x = values[0];
-                }
-                if got > 1 {
-                    y = values[1];
-                }
-                if got > 2 {
-                    block_type = cpp_int_cast(values[2]);
-                }
-                if got > 3 {
-                    diam = values[3];
-                }
-                if got > 4 {
-                    circ_idx = cpp_int_cast(values[4]);
-                }
-                if got > 5 {
-                    mag_dir = values[5];
-                }
-                if got > 6 {
-                    group = cpp_int_cast(values[6]);
-                }
-                if got > 7 {
-                    turns = cpp_int_cast(values[7]);
-                }
-                if got > 8 {
-                    is_ext = cpp_int_cast(values[8]);
-                }
-                let mut region = Region {
-                    x,
-                    y,
-                    attrib: (k + 1) as f64,
-                    max_area: -1.0,
-                };
-                if diam > 0.0 {
-                    region.max_area = std::f64::consts::PI * diam * diam / 4.0;
-                }
-                regions.push(region);
-                if is_ext != 0 {
-                    ext_region_indices.push(regions.len() as i32 - 1);
-                }
-                k += 1;
-            }
-            continue;
-        }
-    }
-
-    for (i, segment) in fem_segs.iter().enumerate() {
+/// Validates that every segment and arc endpoint references a parsed point.
+fn validate_point_refs(state: &FemState, pts: &[Point]) -> Result<(), TangleError> {
+    for (i, segment) in state.fem_segs.iter().enumerate() {
         for v in [segment.n0, segment.n1] {
             if v < 0 || v >= pts.len() as i32 {
                 return Err(TangleError::Parse(format!(
@@ -772,7 +660,7 @@ pub fn read_fem_file(
             }
         }
     }
-    for (i, arc) in arcs.iter().enumerate() {
+    for (i, arc) in state.arcs.iter().enumerate() {
         for v in [arc.n0, arc.n1] {
             if v < 0 || v >= pts.len() as i32 {
                 return Err(TangleError::Parse(format!(
@@ -782,30 +670,38 @@ pub fn read_fem_file(
             }
         }
     }
+    Ok(())
+}
 
-    if do_smart_mesh != 0 && !fem_segs.is_empty() {
+/// Applies the smart-mesh and max_side_length segment LFS passes to `pts`.
+fn apply_segment_lfs(state: &FemState, pts: &mut [Point]) {
+    const LINEFRACTION: f64 = 100.0;
+    if state.do_smart_mesh != 0 && !state.fem_segs.is_empty() {
         let mut total_len = 0.0;
-        for segment in &fem_segs {
+        for segment in &state.fem_segs {
             let dx = pts[segment.n0 as usize].x - pts[segment.n1 as usize].x;
             let dy = pts[segment.n0 as usize].y - pts[segment.n1 as usize].y;
             total_len += (dx * dx + dy * dy).sqrt();
         }
-        let d_l = (total_len / fem_segs.len() as f64) / LINEFRACTION;
-        for segment in &fem_segs {
+        let d_l = (total_len / state.fem_segs.len() as f64) / LINEFRACTION;
+        for segment in &state.fem_segs {
             set_lfs(&mut pts[segment.n0 as usize], d_l);
             set_lfs(&mut pts[segment.n1 as usize], d_l);
         }
     }
 
-    for segment in &fem_segs {
+    for segment in &state.fem_segs {
         if segment.max_side_length > 0.0 {
             set_lfs(&mut pts[segment.n0 as usize], segment.max_side_length);
             set_lfs(&mut pts[segment.n1 as usize], segment.max_side_length);
         }
     }
+}
 
-    let mut fem_seg_range = vec![(0_i32, 0_i32); fem_segs.len()];
-    for (i, segment) in fem_segs.iter().enumerate() {
+/// Emits the FEM segments into `segs`, returning their (first, count) ranges.
+fn emit_fem_segments(state: &FemState, segs: &mut Vec<Segment>) -> Vec<(i32, i32)> {
+    let mut fem_seg_range = vec![(0_i32, 0_i32); state.fem_segs.len()];
+    for (i, segment) in state.fem_segs.iter().enumerate() {
         let seg_lfs = if segment.max_side_length > 0.0 {
             segment.max_side_length
         } else {
@@ -820,19 +716,23 @@ pub fn read_fem_file(
             ..Segment::default()
         });
     }
+    fem_seg_range
+}
 
+/// Collects the air-gap-equation (AGE) arc info per periodic boundary property.
+fn build_age_info(state: &FemState, pts: &[Point]) -> BTreeMap<i32, AGEInfo> {
     let mut age_info_map: BTreeMap<i32, AGEInfo> = BTreeMap::new();
-    for (i, arc) in arcs.iter().enumerate() {
+    for (i, arc) in state.arcs.iter().enumerate() {
         let bmark = arc.marker;
         if bmark.as_raw() >= 0 {
             continue;
         }
         let bdry_idx = bmark.boundary_index();
-        if bdry_idx < 0 || bdry_idx >= bdry_props.len() as i32 {
+        if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
             continue;
         }
-        let format = bdry_props[bdry_idx as usize].format;
-        if format != fmt_periodic_age && format != fmt_antiperiod_age {
+        let format = state.bdry_props[bdry_idx as usize].format;
+        if format != state.fmt_periodic_age && format != state.fmt_antiperiod_age {
             continue;
         }
         let info = age_info_map.entry(bdry_idx).or_default();
@@ -868,14 +768,22 @@ pub fn read_fem_file(
             }
         }
     }
+    age_info_map
+}
 
+/// Collects the arc indices belonging to any AGE boundary property.
+fn collect_age_arc_indices(age_info_map: &BTreeMap<i32, AGEInfo>) -> BTreeSet<usize> {
     let mut age_arc_indices = BTreeSet::new();
     for info in age_info_map.values() {
         for &ai in &info.arc_indices {
             age_arc_indices.insert(ai);
         }
     }
+    age_arc_indices
+}
 
+/// Retunes the max_side_length of the arcs of each AGE property.
+fn tune_age_arcs(state: &mut FemState, age_info_map: &mut BTreeMap<i32, AGEInfo>) {
     for info in age_info_map.values_mut() {
         if info.total_arc_length <= 0.0 || info.arc_indices.len() < 2 {
             continue;
@@ -889,23 +797,26 @@ pub fn read_fem_file(
         }
         my_max_side_length = percent1e_round_trip(my_max_side_length);
         for &ai in &info.arc_indices {
-            arcs[ai].max_side_length = my_max_side_length;
+            state.arcs[ai].max_side_length = my_max_side_length;
         }
     }
+}
 
-    let mut arc_chord_override = vec![0_i32; arcs.len()];
+/// Computes the chord-count overrides for paired periodic arc boundaries.
+fn build_arc_chord_overrides(state: &FemState) -> Vec<i32> {
+    let mut arc_chord_override = vec![0_i32; state.arcs.len()];
     let mut per_arcs: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
-    for (i, arc) in arcs.iter().enumerate() {
+    for (i, arc) in state.arcs.iter().enumerate() {
         let bmark = arc.marker;
         if bmark.as_raw() >= 0 {
             continue;
         }
         let bdry_idx = bmark.boundary_index();
-        if bdry_idx < 0 || bdry_idx >= bdry_props.len() as i32 {
+        if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
             continue;
         }
-        let format = bdry_props[bdry_idx as usize].format;
-        if format == fmt_periodic || format == fmt_antiperiodic {
+        let format = state.bdry_props[bdry_idx as usize].format;
+        if format == state.fmt_periodic || format == state.fmt_antiperiodic {
             per_arcs.entry(bdry_idx).or_default().push(i);
         }
     }
@@ -913,17 +824,27 @@ pub fn read_fem_file(
         if indices.len() != 2 {
             continue;
         }
-        let first = &arcs[indices[0]];
+        let first = &state.arcs[indices[0]];
         let mut k = cpp_int_cast((first.arc_length / first.max_side_length).ceil());
         if k < 1 {
             k = 1;
         }
         arc_chord_override[indices[1]] = k;
     }
+    arc_chord_override
+}
 
-    let mut fem_arc_range = vec![(0_i32, 0_i32); arcs.len()];
-    for ai in 0..arcs.len() {
-        let arc = &arcs[ai];
+/// Discretizes the arcs into `pts`/`segs`, returning their (first, count) ranges.
+fn discretize_arcs(
+    state: &FemState,
+    pts: &mut Vec<Point>,
+    segs: &mut Vec<Segment>,
+    age_arc_indices: &BTreeSet<usize>,
+    arc_chord_override: &[i32],
+) -> Vec<(i32, i32)> {
+    let mut fem_arc_range = vec![(0_i32, 0_i32); state.arcs.len()];
+    for ai in 0..state.arcs.len() {
+        let arc = &state.arcs[ai];
         let first_seg = segs.len() as i32;
         let is_age = age_arc_indices.contains(&ai);
         let ax = pts[arc.n0 as usize].x;
@@ -1025,21 +946,33 @@ pub fn read_fem_file(
         }
         fem_arc_range[ai] = (first_seg, segs.len() as i32 - first_seg);
     }
+    fem_arc_range
+}
 
-    for (bdry_idx, info) in &age_info_map {
+/// Builds the AGE definitions into `age_defs`, validating concentricity,
+/// radii and angle spans.
+fn build_age_defs(
+    state: &FemState,
+    age_info_map: &BTreeMap<i32, AGEInfo>,
+    fem_arc_range: &[(i32, i32)],
+    pts: &[Point],
+    segs: &[Segment],
+    age_defs: &mut Vec<AGEDef>,
+) -> Result<(), TangleError> {
+    for (bdry_idx, info) in age_info_map {
         if info.total_arc_length <= 0.0 || info.arc_indices.len() < 2 {
             continue;
         }
         let mid_r = (info.ri + info.ro) / 2.0;
         let mut age = AGEDef {
-            name: bdry_props[*bdry_idx as usize].name.clone(),
-            format: if bdry_props[*bdry_idx as usize].format == fmt_periodic_age {
+            name: state.bdry_props[*bdry_idx as usize].name.clone(),
+            format: if state.bdry_props[*bdry_idx as usize].format == state.fmt_periodic_age {
                 0
             } else {
                 1
             },
-            inner_angle: bdry_props[*bdry_idx as usize].inner_angle,
-            outer_angle: bdry_props[*bdry_idx as usize].outer_angle,
+            inner_angle: state.bdry_props[*bdry_idx as usize].inner_angle,
+            outer_angle: state.bdry_props[*bdry_idx as usize].outer_angle,
             ri: info.ri,
             ro: info.ro,
             total_arc_length: info.total_arc_length,
@@ -1052,8 +985,8 @@ pub fn read_fem_file(
 
         for &ai in &info.arc_indices {
             let (first_seg, n_chords) = fem_arc_range[ai];
-            let ax = pts[arcs[ai].n0 as usize].x;
-            let ay = pts[arcs[ai].n0 as usize].y;
+            let ax = pts[state.arcs[ai].n0 as usize].x;
+            let ay = pts[state.arcs[ai].n0 as usize].y;
             let radius = ((ax - info.cx) * (ax - info.cx) + (ay - info.cy) * (ay - info.cy)).sqrt();
             let is_outer = radius > mid_r;
             let ring = ring_mut(&mut age, is_outer);
@@ -1069,8 +1002,8 @@ pub fn read_fem_file(
         age.outer_nodes.clear();
         for &ai in &info.arc_indices {
             let (first_seg, n_chords) = fem_arc_range[ai];
-            let ax = pts[arcs[ai].n0 as usize].x;
-            let ay = pts[arcs[ai].n0 as usize].y;
+            let ax = pts[state.arcs[ai].n0 as usize].x;
+            let ay = pts[state.arcs[ai].n0 as usize].y;
             let radius = ((ax - info.cx) * (ax - info.cx) + (ay - info.cy) * (ay - info.cy)).sqrt();
             let is_outer = radius > mid_r;
             let ring = ring_mut(&mut age, is_outer);
@@ -1092,15 +1025,15 @@ pub fn read_fem_file(
         let mut inner_span = 0.0;
         let mut outer_span = 0.0;
         for &ai in &info.arc_indices {
-            let ax = pts[arcs[ai].n0 as usize].x;
-            let ay = pts[arcs[ai].n0 as usize].y;
-            let bx = pts[arcs[ai].n1 as usize].x;
-            let by = pts[arcs[ai].n1 as usize].y;
+            let ax = pts[state.arcs[ai].n0 as usize].x;
+            let ay = pts[state.arcs[ai].n0 as usize].y;
+            let bx = pts[state.arcs[ai].n1 as usize].x;
+            let by = pts[state.arcs[ai].n1 as usize].y;
             let d = ((bx - ax) * (bx - ax) + (by - ay) * (by - ay)).sqrt();
             if d < 1e-30 {
                 continue;
             }
-            let tta = arcs[ai].arc_length * std::f64::consts::PI / 180.0;
+            let tta = state.arcs[ai].arc_length * std::f64::consts::PI / 180.0;
             let radius = d / (2.0 * (tta / 2.0).sin());
             let tx = (bx - ax) / d;
             let ty = (by - ay) / d;
@@ -1129,9 +1062,9 @@ pub fn read_fem_file(
                 break;
             }
             if radius > mid_r {
-                outer_span += arcs[ai].arc_length;
+                outer_span += state.arcs[ai].arc_length;
             } else {
-                inner_span += arcs[ai].arc_length;
+                inner_span += state.arcs[ai].arc_length;
             }
         }
         if why.is_none() && (inner_span - outer_span).abs() > 1e-6 * cpp_max(inner_span, outer_span)
@@ -1161,34 +1094,44 @@ pub fn read_fem_file(
         }
         age_defs.push(age);
     }
+    Ok(())
+}
 
+/// Pairs the segments and arcs of periodic boundary properties, setting
+/// the PBC fields on the emitted segments.
+fn pair_periodic_boundaries(
+    state: &FemState,
+    fem_seg_range: &[(i32, i32)],
+    fem_arc_range: &[(i32, i32)],
+    segs: &mut [Segment],
+) -> Result<(), TangleError> {
     let mut pbc_fem_segs: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
     let mut pbc_fem_arcs: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
-    for (i, segment) in fem_segs.iter().enumerate() {
+    for (i, segment) in state.fem_segs.iter().enumerate() {
         let bmark = segment.marker;
         if bmark.as_raw() >= 0 {
             continue;
         }
         let bdry_idx = bmark.boundary_index();
-        if bdry_idx < 0 || bdry_idx >= bdry_props.len() as i32 {
+        if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
             continue;
         }
-        let format = bdry_props[bdry_idx as usize].format;
-        if format == fmt_periodic || format == fmt_antiperiodic {
+        let format = state.bdry_props[bdry_idx as usize].format;
+        if format == state.fmt_periodic || format == state.fmt_antiperiodic {
             pbc_fem_segs.entry(bdry_idx).or_default().push(i);
         }
     }
-    for (i, arc) in arcs.iter().enumerate() {
+    for (i, arc) in state.arcs.iter().enumerate() {
         let bmark = arc.marker;
         if bmark.as_raw() >= 0 {
             continue;
         }
         let bdry_idx = bmark.boundary_index();
-        if bdry_idx < 0 || bdry_idx >= bdry_props.len() as i32 {
+        if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
             continue;
         }
-        let format = bdry_props[bdry_idx as usize].format;
-        if format == fmt_periodic || format == fmt_antiperiodic {
+        let format = state.bdry_props[bdry_idx as usize].format;
+        if format == state.fmt_periodic || format == state.fmt_antiperiodic {
             pbc_fem_arcs.entry(bdry_idx).or_default().push(i);
         }
     }
@@ -1197,11 +1140,11 @@ pub fn read_fem_file(
         if indices.len() != 2 {
             return Err(TangleError::Parse(format!(
                 "Error: periodic boundary '{}' is assigned to {} segments; it must be on exactly two, one per side.",
-                bdry_props[*bdry_idx as usize].name,
+                state.bdry_props[*bdry_idx as usize].name,
                 indices.len()
             )));
         }
-        let type_ = if bdry_props[*bdry_idx as usize].format == fmt_periodic {
+        let type_ = if state.bdry_props[*bdry_idx as usize].format == state.fmt_periodic {
             0
         } else {
             1
@@ -1221,11 +1164,11 @@ pub fn read_fem_file(
         if indices.len() != 2 {
             return Err(TangleError::Parse(format!(
                 "Error: periodic boundary '{}' is assigned to {} arcs; it must be on exactly two, one per side.",
-                bdry_props[*bdry_idx as usize].name,
+                state.bdry_props[*bdry_idx as usize].name,
                 indices.len()
             )));
         }
-        let type_ = if bdry_props[*bdry_idx as usize].format == fmt_periodic {
+        let type_ = if state.bdry_props[*bdry_idx as usize].format == state.fmt_periodic {
             0
         } else {
             1
@@ -1235,7 +1178,7 @@ pub fn read_fem_file(
         if n0 != n1 {
             return Err(TangleError::Parse(format!(
                 "Error: the two arcs of periodic boundary '{}' are divided into different numbers of segments ({n0} vs {n1}), so they cannot be paired.",
-                bdry_props[*bdry_idx as usize].name
+                state.bdry_props[*bdry_idx as usize].name
             )));
         }
         for j in 0..n0 {
@@ -1245,7 +1188,12 @@ pub fn read_fem_file(
             segs[(s1 + j) as usize].pbc_side = 1;
         }
     }
+    Ok(())
+}
 
+/// Applies the bounding-box default max_area to `regions`.
+fn apply_default_region_area(state: &FemState, regions: &mut [Region], pts: &[Point]) {
+    const BBOXFRACTION: f64 = 100.0;
     if !pts.is_empty() {
         let mut min_x = pts[0].x;
         let mut max_x = min_x;
@@ -1259,7 +1207,7 @@ pub fn read_fem_file(
         }
         let diag_len =
             ((max_x - min_x) * (max_x - min_x) + (max_y - min_y) * (max_y - min_y)).sqrt();
-        let default_area = if do_smart_mesh != 0 {
+        let default_area = if state.do_smart_mesh != 0 {
             (diag_len / BBOXFRACTION).powf(2.0)
         } else {
             diag_len * diag_len
@@ -1270,12 +1218,202 @@ pub fn read_fem_file(
             }
         }
     }
+}
+
+pub fn read_fem_file(
+    filename: &str,
+    pts: &mut Vec<Point>,
+    segs: &mut Vec<Segment>,
+    holes: &mut Vec<Hole>,
+    regions: &mut Vec<Region>,
+    opts: &mut Options,
+    age_defs: &mut Vec<AGEDef>,
+) -> Result<(), TangleError> {
+    let Some(mut file) = open_with_retry(filename, OpenMode::Input, true) else {
+        return Err(TangleError::Parse(format!("Cannot open {filename}")));
+    };
+    let mut data = Vec::new();
+    if file.read_to_end(&mut data).is_err() {
+        return Err(TangleError::Parse(String::new()));
+    }
+    let mut lines = LineCursor { data, pos: 0 };
+
+    let mut has_conductors = false;
+    let mut is_magnetics = true;
+    let mut is_heat = false;
+    if let Some(dot) = filename.rfind('.') {
+        let ext = &filename[dot..];
+        if ext == ".fee" || ext == ".feh" || ext == ".fec" {
+            has_conductors = true;
+            is_magnetics = false;
+        }
+        if ext == ".feh" {
+            is_heat = true;
+        }
+    }
+    let fmt_periodic = if is_magnetics {
+        4
+    } else if is_heat {
+        4
+    } else {
+        3
+    };
+    let fmt_antiperiodic = if is_magnetics {
+        5
+    } else if is_heat {
+        5
+    } else {
+        4
+    };
+    let fmt_periodic_age = if is_magnetics { 6 } else { -1 };
+    let fmt_antiperiod_age = if is_magnetics { 7 } else { -1 };
+
+    let mut state = FemState {
+        has_conductors,
+        is_magnetics,
+        is_heat,
+        fmt_periodic,
+        fmt_antiperiodic,
+        fmt_periodic_age,
+        fmt_antiperiod_age,
+        min_angle: 20.0,
+        do_smart_mesh: 0,
+        n_bdry_props: 0,
+        ext_ro: 0.0,
+        ext_ri: 0.0,
+        ext_region_indices: Vec::new(),
+        bdry_props: Vec::new(),
+        arcs: Vec::new(),
+        fem_segs: Vec::new(),
+    };
+
+    while let Some(line) = lines.getline() {
+        let trimmed = line.trim_start_matches(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n'));
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        if starts_with_ignore_ascii_case(trimmed, "[format]")
+            || starts_with_ignore_ascii_case(trimmed, "[frequency]")
+            || starts_with_ignore_ascii_case(trimmed, "[precision]")
+            || starts_with_ignore_ascii_case(trimmed, "[depth]")
+            || starts_with_ignore_ascii_case(trimmed, "[lengthunits]")
+            || starts_with_ignore_ascii_case(trimmed, "[problemtype]")
+            || starts_with_ignore_ascii_case(trimmed, "[coordinates]")
+            || starts_with_ignore_ascii_case(trimmed, "[acsolver]")
+            || starts_with_ignore_ascii_case(trimmed, "[prevtype]")
+            || starts_with_ignore_ascii_case(trimmed, "[prevsoln]")
+            || starts_with_ignore_ascii_case(trimmed, "[comment]")
+            || starts_with_ignore_ascii_case(trimmed, "[extzo]")
+        {
+            continue;
+        }
+        if starts_with_ignore_ascii_case(trimmed, "[extro]") {
+            if let Some(value) = parse_double(&strip_key(trimmed)) {
+                state.ext_ro = value;
+            }
+            continue;
+        }
+        if starts_with_ignore_ascii_case(trimmed, "[extri]") {
+            if let Some(value) = parse_double(&strip_key(trimmed)) {
+                state.ext_ri = value;
+            }
+            continue;
+        }
+        if starts_with_ignore_ascii_case(trimmed, "[minangle]") {
+            if let Some(value) = parse_double(&strip_key(trimmed)) {
+                state.min_angle = value;
+            }
+            continue;
+        }
+        if starts_with_ignore_ascii_case(trimmed, "[dosmartmesh]") {
+            if let Some(value) = parse_int(&strip_key(trimmed)) {
+                state.do_smart_mesh = value;
+            }
+            continue;
+        }
+
+        if starts_with_ignore_ascii_case(trimmed, "[bdryprops]") {
+            parse_bdry_props(&mut lines, &mut state, trimmed);
+            continue;
+        }
+
+        if starts_with_ignore_ascii_case(trimmed, "[pointprops]") {
+            skip_prop_section(
+                &mut lines,
+                parse_int(&strip_key(trimmed)).unwrap_or(0),
+                ("<EndPoint>", "<endpoint>"),
+            );
+            continue;
+        }
+        if starts_with_ignore_ascii_case(trimmed, "[blockprops]") {
+            skip_prop_section(
+                &mut lines,
+                parse_int(&strip_key(trimmed)).unwrap_or(0),
+                ("<EndBlock>", "<endblock>"),
+            );
+            continue;
+        }
+        if starts_with_ignore_ascii_case(trimmed, "[circuitprops]") {
+            skip_prop_section(
+                &mut lines,
+                parse_int(&strip_key(trimmed)).unwrap_or(0),
+                ("<EndCircuit>", "<endcircuit>"),
+            );
+            continue;
+        }
+        if starts_with_ignore_ascii_case(trimmed, "[conductorprops]") {
+            skip_prop_section(
+                &mut lines,
+                parse_int(&strip_key(trimmed)).unwrap_or(0),
+                ("<EndConductor>", "<endconductor>"),
+            );
+            continue;
+        }
+
+        if starts_with_ignore_ascii_case(trimmed, "[numpoints]") {
+            parse_points(&mut lines, &state, pts, trimmed);
+            continue;
+        }
+
+        if starts_with_ignore_ascii_case(trimmed, "[numsegments]") {
+            parse_segments(&mut lines, &mut state, trimmed);
+            continue;
+        }
+
+        if starts_with_ignore_ascii_case(trimmed, "[numarcsegments]") {
+            parse_arcs(&mut lines, &mut state, trimmed);
+            continue;
+        }
+
+        if starts_with_ignore_ascii_case(trimmed, "[numholes]") {
+            parse_holes(&mut lines, holes, trimmed);
+            continue;
+        }
+
+        if starts_with_ignore_ascii_case(trimmed, "[numblocklabels]") {
+            parse_block_labels(&mut lines, &mut state, regions, trimmed);
+            continue;
+        }
+    }
+
+    validate_point_refs(&state, pts)?;
+    apply_segment_lfs(&state, pts);
+    let fem_seg_range = emit_fem_segments(&state, segs);
+    let mut age_info_map = build_age_info(&state, pts);
+    let age_arc_indices = collect_age_arc_indices(&age_info_map);
+    tune_age_arcs(&mut state, &mut age_info_map);
+    let arc_chord_override = build_arc_chord_overrides(&state);
+    let fem_arc_range = discretize_arcs(&state, pts, segs, &age_arc_indices, &arc_chord_override);
+    build_age_defs(&state, &age_info_map, &fem_arc_range, pts, segs, age_defs)?;
+    pair_periodic_boundaries(&state, &fem_seg_range, &fem_arc_range, segs)?;
+    apply_default_region_area(&state, regions, pts);
 
     opts.pslg = true;
     opts.clean_pslg = true;
     opts.reorder = true;
     opts.quality = true;
-    opts.min_angle = cpp_min(min_angle, MINANGLE_MAX_VAL);
+    opts.min_angle = cpp_min(state.min_angle, MINANGLE_MAX_VAL);
     opts.edges = true;
     opts.regions = true;
     opts.area_limit = true;
@@ -1285,6 +1423,13 @@ pub fn read_fem_file(
     opts.no_poly_out = true;
     opts.no_lfs_output = true;
 
-    let _ = (ext_ro, ext_ri, ext_region_indices, n_bdry_props);
+    let _ = (
+        &state.is_magnetics,
+        &state.is_heat,
+        &state.ext_ro,
+        &state.ext_ri,
+        &state.ext_region_indices,
+        state.n_bdry_props,
+    );
     Ok(())
 }
