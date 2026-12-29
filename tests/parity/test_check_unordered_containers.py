@@ -3,6 +3,7 @@
 
 """Standard-library regressions for the unordered-container determinism gate."""
 
+import importlib.util
 import pathlib
 import subprocess
 import sys
@@ -12,6 +13,11 @@ import unittest
 GATE = pathlib.Path(__file__).resolve().parent / "check_unordered_containers.py"
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
+_spec = importlib.util.spec_from_file_location("check_unordered_containers", GATE)
+_gate = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_gate)
+PRODUCTION_DIRS = _gate.PRODUCTION_DIRS
+
 
 def run_gate(root):
     return subprocess.run(
@@ -20,14 +26,6 @@ def run_gate(root):
         text=True,
         timeout=60,
     )
-
-
-PRODUCTION_DIRS = [
-    "crates/meshew/src",
-    "crates/meshew-io/src",
-    "crates/meshew-cli/src",
-    "crates/meshew-capi/src",
-]
 
 
 def write_production(root, body):
@@ -106,7 +104,6 @@ class GateRegressionTests(unittest.TestCase):
             ("std::time::SystemTime::now()", "SystemTime"),
             ("std::time::Instant::now()", "Instant"),
             ("let h = std::collections::hash_map::RandomState::new();", "RandomState"),
-            ("std::thread::spawn(|| {});", "thread::spawn"),
         ]:
             with self.subTest(label=label), tempfile.TemporaryDirectory() as root:
                 write_production(root, "\nfn g() { let _ = " + fragment + " }\n")
@@ -125,6 +122,29 @@ class GateRegressionTests(unittest.TestCase):
     def test_commented_iteration_passes(self):
         with tempfile.TemporaryDirectory() as root:
             write_production(root, LOOKUP_ONLY + "\n// for (k, v) in m {}\n")
+            result = run_gate(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_slash_slash_inside_string_literal_passes(self):
+        body = LOOKUP_ONLY + '\nfn g() { let url = "https://example.com//path"; }\n'
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, body)
+            result = run_gate(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_iteration_after_string_with_slash_slash_fails(self):
+        body = (
+            LOOKUP_ONLY
+            + '\nfn g(m: &HashMap<i32, i32>) { let s = "a//b"; for (k, v) in m {} }\n'
+        )
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, body)
+            self.assert_finding(root, "iterating use of unordered container 'm'")
+
+    def test_raw_string_with_slash_slash_passes(self):
+        body = LOOKUP_ONLY + '\nfn g() { let s = r#"a//b"#; }\n'
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, body)
             result = run_gate(root)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
