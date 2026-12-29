@@ -7,8 +7,9 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use crate::geometry::{PipelineState, edgeKey};
-use crate::mesh::{Mesh, Options, Triangle};
+use crate::geometry::{PipelineState, locateTriangle};
+use meshew_io::geometry::edgeKey;
+use meshew_io::mesh::{Mesh, Options, Triangle};
 
 #[doc(hidden)]
 pub fn removeHoles(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
@@ -63,7 +64,7 @@ pub fn removeHoles(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
     }
 
     for hole in &mesh.holes {
-        let seedTri = mesh.locateTriangle(hole.x, hole.y, 0, state);
+        let seedTri = locateTriangle(mesh, hole.x, hole.y, 0, state);
         if seedTri < 0 {
             continue;
         }
@@ -124,7 +125,7 @@ pub fn assignRegions(mesh: &mut Mesh, _opts: &Options, state: &PipelineState) {
     }
 
     for reg in &mesh.regions {
-        let seedTri = mesh.locateTriangle(reg.x, reg.y, 0, state);
+        let seedTri = locateTriangle(mesh, reg.x, reg.y, 0, state);
         if seedTri < 0 {
             continue;
         }

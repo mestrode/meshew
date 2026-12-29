@@ -4,5 +4,5 @@
 #![forbid(unsafe_code)]
 
 fn main() {
-    std::process::exit(meshew::platformMain());
+    std::process::exit(meshew_cli::platformMain());
 }

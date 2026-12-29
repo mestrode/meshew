@@ -8,7 +8,7 @@
 #![allow(clippy::excessive_precision)]
 
 use crate::geometry::{PipelineState, minAngle};
-use crate::mesh::{Mesh, cppMax, cppMin};
+use meshew_io::mesh::{Mesh, cppMax, cppMin};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TriMetricResult {

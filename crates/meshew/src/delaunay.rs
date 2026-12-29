@@ -11,9 +11,9 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::cpp_sort::cppSortBy;
-use crate::geometry::{EPS_SCALE, PipelineState};
-use crate::mesh::{Mesh, Point, Triangle, cppMax, cppMin};
+use crate::geometry::{EPS_SCALE, PipelineState, locateTriangle};
 use crate::predicates::{inCircle, orient2d};
+use meshew_io::mesh::{Mesh, Point, Triangle, cppMax, cppMin};
 
 #[derive(Clone, Copy)]
 struct BndEdge {
@@ -397,7 +397,7 @@ pub fn buildDelaunay(mesh: &mut Mesh, state: &mut PipelineState) {
                 let p = &mesh.vertices[pidx as usize];
                 (p.x, p.y)
             };
-            let containTri = mesh.locateTriangle(px, py, 0, state);
+            let containTri = locateTriangle(mesh, px, py, 0, state);
             if containTri < 0 {
                 continue;
             }

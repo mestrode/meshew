@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 David Meeker
 // SPDX-FileCopyrightText: 2026 mestrode
 
-//! Command-line option parsing transliterated from `tangle.cpp`.
+//! CLI entry of the meshew binary (ADR 0007): option parsing and the
+//! tangleMain driver, transliterated from `tangle.cpp`.
 
 #![allow(non_snake_case)]
 #![allow(clippy::needless_range_loop)]
@@ -10,15 +11,14 @@
 use std::collections::BTreeSet;
 use std::io::{self, Write};
 
-use crate::fem_reader::readFemFile;
-use crate::file_io::{OpenMode, fileExists, openWithRetry};
-use crate::geometry::PipelineState;
-use crate::mesh::{MINANGLE_MAX_VAL, Mesh, Options, TangleStatus, reportError};
-use crate::number_format::{appendDefaultfloat, appendInt};
-use crate::pipeline::runMeshPipeline;
-use crate::poly_reader::{readNodeFile, readPolyFile};
-use crate::strtod_impl::strtod;
-use crate::writers::{
+use meshew::{PipelineState, runMeshPipeline};
+use meshew_io::fem_reader::readFemFile;
+use meshew_io::file_io::{OpenMode, fileExists, openWithRetry};
+use meshew_io::mesh::{MINANGLE_MAX_VAL, Mesh, Options, TangleStatus, reportError};
+use meshew_io::number_format::{appendDefaultfloat, appendInt};
+use meshew_io::poly_reader::{readNodeFile, readPolyFile};
+use meshew_io::strtod_impl::strtod;
+use meshew_io::writers::{
     writeEdgeFile, writeEleFile, writeNeighFile, writeNodeFile, writePbcFile, writePolyFile,
 };
 

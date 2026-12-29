@@ -10,8 +10,9 @@
 use std::collections::BTreeSet;
 
 use crate::cpp_sort::cppSortBy;
-use crate::geometry::{CLOSE_ENOUGH, edgeKey};
-use crate::mesh::{Mesh, Point, cppMax, cppMin};
+use crate::geometry::CLOSE_ENOUGH;
+use meshew_io::geometry::edgeKey;
+use meshew_io::mesh::{Mesh, Point, cppMax, cppMin};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CleanStats {

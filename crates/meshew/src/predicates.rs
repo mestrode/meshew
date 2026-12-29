@@ -8,7 +8,7 @@
 #![allow(non_snake_case)]
 
 use crate::float256_impl::float256;
-use crate::mesh::Point;
+use meshew_io::mesh::Point;
 
 // Match std::max(initializer_list), including its NaN comparison behavior.
 fn max_abs(values: &[f64]) -> f64 {
