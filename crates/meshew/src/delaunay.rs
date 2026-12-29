@@ -41,6 +41,7 @@ pub fn build_delaunay(mesh: &mut Mesh) -> PipelineState {
     }
 
     let eps;
+    let state;
     {
         let pts = &mut mesh.vertices;
         let mut min_x = pts[0].x;
@@ -58,6 +59,7 @@ pub fn build_delaunay(mesh: &mut Mesh) -> PipelineState {
         let d = cpp_max(dx, dy) * 10.0;
         let bbox_diag = (dx * dx + dy * dy).sqrt();
         eps = bbox_diag * EPS_SCALE;
+        state = PipelineState { eps };
         pts.push(Point {
             x: min_x - d,
             y: min_y - 3.0 * d,
@@ -394,7 +396,7 @@ pub fn build_delaunay(mesh: &mut Mesh) -> PipelineState {
                 let p = &mesh.vertices[pidx as usize];
                 (p.x, p.y)
             };
-            let contain_tri = locate_triangle(mesh, px, py, 0, &PipelineState { eps });
+            let contain_tri = locate_triangle(mesh, px, py, 0, &state);
             if contain_tri < 0 {
                 continue;
             }
@@ -549,7 +551,7 @@ pub fn build_delaunay(mesh: &mut Mesh) -> PipelineState {
             }
         }
     }
-    PipelineState { eps }
+    state
 }
 
 #[cfg(test)]

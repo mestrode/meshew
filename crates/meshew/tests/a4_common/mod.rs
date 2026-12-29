@@ -74,6 +74,18 @@ pub fn run_oracle(stage: &str, path: &Path, overrides: &[&str]) -> String {
     String::from_utf8(output.stdout).expect("UTF-8 C++ A4 oracle dump")
 }
 
+fn dump_with_header(
+    header: String,
+    mesh: &Mesh,
+    options: &Options,
+    n_attribs: i32,
+    n_markers: i32,
+) -> String {
+    let mut text = header;
+    crate::a3_common::dump_mesh(&mut text, mesh, options, n_attribs, n_markers);
+    text
+}
+
 pub fn mesh_dump(
     status: i32,
     eps: f64,
@@ -82,9 +94,13 @@ pub fn mesh_dump(
     n_attribs: i32,
     n_markers: i32,
 ) -> String {
-    let mut text = format!("status {status}\neps {:016x}\n", eps.to_bits());
-    crate::a3_common::dump_mesh(&mut text, mesh, options, n_attribs, n_markers);
-    text
+    dump_with_header(
+        format!("status {status}\neps {:016x}\n", eps.to_bits()),
+        mesh,
+        options,
+        n_attribs,
+        n_markers,
+    )
 }
 
 /// The composed-pipeline dump: no eps line (ADR 0012). The stage dumps
@@ -96,9 +112,13 @@ pub fn mesh_dump_no_eps(
     n_attribs: i32,
     n_markers: i32,
 ) -> String {
-    let mut text = format!("status {status}\n");
-    crate::a3_common::dump_mesh(&mut text, mesh, options, n_attribs, n_markers);
-    text
+    dump_with_header(
+        format!("status {status}\n"),
+        mesh,
+        options,
+        n_attribs,
+        n_markers,
+    )
 }
 
 pub fn assert_dump(case: &str, expected: &str, actual: &str) {
