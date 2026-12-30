@@ -13,6 +13,7 @@
 //! behave (terminate in main, caught in tangle_triangulate).
 
 use meshew_io::mesh::{MINANGLE_MAX_VAL, Options};
+use meshew_io::number_format::defaultfloat6;
 use meshew_io::strtod_impl::strtod;
 
 /// The std::stod failure kinds the option parser can hit (libstdc++ throws
@@ -68,8 +69,10 @@ pub fn parse_options(switch_str: &str) -> Result<Options, OptionsNumberError> {
                     }
                     let mut req = parse_switch_number(&switch_str[start..i])?;
                     if req > MINANGLE_MAX_VAL {
+                        let limit = defaultfloat6(MINANGLE_MAX_VAL);
                         eprintln!(
-                            "Warning: requested minimum angle {req} exceeds the {MINANGLE_MAX_VAL} deg termination limit; clamping to {MINANGLE_MAX_VAL}."
+                            "Warning: requested minimum angle {} exceeds the {limit} deg termination limit; clamping to {limit}.",
+                            defaultfloat6(req)
                         );
                         req = MINANGLE_MAX_VAL;
                     }

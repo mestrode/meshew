@@ -18,6 +18,7 @@ use crate::predicates::orient2d;
 use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Mesh, Segment, cpp_max, cpp_min};
+use meshew_io::number_format::defaultfloat6;
 
 fn ear_clip(mesh: &Mesh, poly: &[i32]) -> Vec<[i32; 3]> {
     let mut result = vec![];
@@ -767,19 +768,20 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
         if !v2t.has_edge(mesh, s.v0, s.v1) {
             miss += 1;
             if !quiet {
+                let v0p = &mesh.vertices[s.v0 as usize];
+                let v1p = &mesh.vertices[s.v1 as usize];
                 eprintln!(
                     "  UNENFORCED: v{} ({},{})->v{} ({},{}) len={}",
                     s.v0,
-                    mesh.vertices[s.v0 as usize].x,
-                    mesh.vertices[s.v0 as usize].y,
+                    defaultfloat6(v0p.x),
+                    defaultfloat6(v0p.y),
                     s.v1,
-                    mesh.vertices[s.v1 as usize].x,
-                    mesh.vertices[s.v1 as usize].y,
-                    ((mesh.vertices[s.v1 as usize].x - mesh.vertices[s.v0 as usize].x)
-                        * (mesh.vertices[s.v1 as usize].x - mesh.vertices[s.v0 as usize].x)
-                        + (mesh.vertices[s.v1 as usize].y - mesh.vertices[s.v0 as usize].y)
-                            * (mesh.vertices[s.v1 as usize].y - mesh.vertices[s.v0 as usize].y))
-                        .sqrt()
+                    defaultfloat6(v1p.x),
+                    defaultfloat6(v1p.y),
+                    defaultfloat6(
+                        ((v1p.x - v0p.x) * (v1p.x - v0p.x) + (v1p.y - v0p.y) * (v1p.y - v0p.y))
+                            .sqrt(),
+                    )
                 );
             }
         }

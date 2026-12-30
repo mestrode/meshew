@@ -215,19 +215,19 @@ mod live_oracle {
         }
     }
 
-    /// Console-line pin: a successful, non-quiet run must reproduce the
-    /// oracle's Wrote/Stamp summary lines byte-for-byte, and the same
-    /// output file name set. The corpus parity never compares stderr, so
-    /// this is the only pin of the console lines the outputs module owns
-    /// (ADR 0020). Two deliberate exclusions: the pipeline's advisory
-    /// lines have a known pre-existing divergence (issue #74), and the
-    /// output file BYTES stay unpinned here because a live-built oracle
-    /// is compiler-environment-sensitive (the quality runner's gcc
-    /// differs from the pinned corpus toolchain and shifted a .node
-    /// coordinate by two bytes); byte identity is gated by the parity
-    /// job with the pinned toolchain.
+    /// Console pin: a successful, non-quiet run must reproduce the
+    /// oracle's stderr byte-for-byte, and the same output file name set.
+    /// The corpus parity never compares stderr, so this is the only pin
+    /// of the console lines (ADR 0020); the advisory floats went
+    /// through the ostream defaultfloat family in issue #74, closing
+    /// the last known divergence. One deliberate exclusion: the output
+    /// file BYTES stay unpinned here because a live-built oracle is
+    /// compiler-environment-sensitive (the quality runner's gcc differs
+    /// from the pinned corpus toolchain and shifted a .node coordinate
+    /// by two bytes); byte identity is gated by the parity job with the
+    /// pinned toolchain.
     #[test]
-    fn successful_run_console_lines_match_the_live_cpp_oracle() {
+    fn successful_run_stderr_matches_the_live_cpp_oracle() {
         let root = repo_root();
         let fixture = root.join("vendor/tangle/myExample.poly");
         let base = std::env::temp_dir().join(format!("meshew-cli-console-{}", std::process::id()));
@@ -249,25 +249,7 @@ mod live_oracle {
             "exit code differs"
         );
         assert_eq!(oracle.stdout, candidate.stdout, "stdout differs");
-        fn summary_lines(stderr: &[u8]) -> Vec<&[u8]> {
-            stderr
-                .split(|byte| *byte == b'\n')
-                .filter(|line| line.starts_with(b"Wrote ") || line.starts_with(b"Stamp: "))
-                .collect()
-        }
-        let oracle_summary = summary_lines(&oracle.stderr);
-        let candidate_summary = summary_lines(&candidate.stderr);
-        assert_eq!(
-            oracle_summary.len(),
-            1,
-            "the oracle must report one Wrote line"
-        );
-        assert_eq!(
-            candidate_summary.len(),
-            1,
-            "the candidate must report one Wrote line"
-        );
-        assert_eq!(oracle_summary, candidate_summary, "console lines differ");
+        assert_eq!(oracle.stderr, candidate.stderr, "stderr differs");
         fn entry_names(entries: &[(String, Vec<u8>)]) -> Vec<&str> {
             entries.iter().map(|(name, _)| name.as_str()).collect()
         }
