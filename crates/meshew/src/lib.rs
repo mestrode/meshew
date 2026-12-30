@@ -50,7 +50,9 @@ pub use meshew_io::mesh::{
     AGEDef, Hole, Marker, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
     TangleStatus, Triangle,
 };
-pub use meshew_io::number_format::{append_defaultfloat, append_g17, append_int, flush_if_big};
+pub use meshew_io::number_format::{
+    append_defaultfloat, append_g17, append_int, defaultfloat6, flush_if_big,
+};
 pub use meshew_io::outputs::{OutputSet, write_outputs, write_pslg_dump};
 pub use meshew_io::poly_reader::{TokScan, read_node_file, read_poly_file};
 pub use meshew_io::strtod_impl::strtod;

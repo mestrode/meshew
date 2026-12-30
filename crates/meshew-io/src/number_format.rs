@@ -531,6 +531,16 @@ pub fn append_defaultfloat(s: &mut String, v: f64, precision: usize) {
     }
 }
 
+/// Formats one f64 the way std::cerr << prints it by default
+/// (defaultfloat, 6 significant digits). Every console float of the port
+/// goes through here so the advisory and warning lines stay byte-identical
+/// to the vendor (issue #74).
+pub fn defaultfloat6(v: f64) -> String {
+    let mut out = String::new();
+    append_defaultfloat(&mut out, v, 6);
+    out
+}
+
 /// Flushes a row buffer at the same 1 MiB threshold as the C++ helper.
 pub fn flush_if_big<W: Write>(f: &mut W, s: &mut String) -> io::Result<()> {
     if s.len() >= (1 << 20) {

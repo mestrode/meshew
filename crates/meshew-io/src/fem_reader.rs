@@ -19,7 +19,7 @@ use crate::mesh::{
     AGEDef, Hole, MINANGLE_MAX_VAL, Marker, Mesh, Options, Point, Region, Segment, TangleError,
     cpp_int_cast, cpp_max, cpp_min,
 };
-use crate::number_format::append_defaultfloat;
+use crate::number_format::defaultfloat6;
 use crate::strtod_impl::strtod;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -198,12 +198,6 @@ fn cpp_lround(value: f64) -> i64 {
     } else {
         rounded as i64
     }
-}
-
-fn defaultfloat6(value: f64) -> String {
-    let mut out = String::new();
-    append_defaultfloat(&mut out, value, 6);
-    out
 }
 
 pub fn age_ring_problem(age: &AGEDef) -> String {

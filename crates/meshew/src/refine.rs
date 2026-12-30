@@ -25,6 +25,7 @@ use meshew_io::mesh::{
     Marker, Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cpp_int_cast,
     cpp_max, cpp_min, report_error,
 };
+use meshew_io::number_format::defaultfloat6;
 
 const NBUCK: i32 = 2048;
 const BUCKETS_PER_OCTAVE: f64 = 16.0;
@@ -995,9 +996,15 @@ impl<'a> Refiner<'a> {
             cpp_max(10000.0, (est_total_tris + est_gaps) * 5.0),
         ));
         if !self.opts.quiet {
+            // The vendor prints totalArea through std::cerr's default
+            // formatting (6 significant digits); Rust f64 Display would
+            // emit the shortest round-trip repr instead (issue #74).
             eprintln!(
                 "  CDT: {} tris ({} bad), area={}, seeds: {}",
-                n_cdt, n_bad_cdt, total_area, n_seeds
+                n_cdt,
+                n_bad_cdt,
+                defaultfloat6(total_area),
+                n_seeds
             );
             eprint!("  Est triangles: {}", cpp_int_cast(est_total_tris));
             if est_gaps > 0.0 {
