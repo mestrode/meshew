@@ -28,8 +28,9 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use meshew::{
-    Mesh, Options, TangleStatus, read_fem_file, read_poly_file, run_mesh_pipeline, write_edge_file,
-    write_ele_file, write_neigh_file, write_node_file, write_pbc_file, write_poly_file,
+    AGEDef, Mesh, Options, TangleStatus, read_fem_file, read_poly_file, run_mesh_pipeline,
+    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_outputs,
+    write_pbc_file, write_poly_file,
 };
 use meshew_cli::{parse_options, tangle_main};
 use seam_common::OutputManifest;
@@ -230,8 +231,10 @@ fn assert_matches_manifest_entry(
 fn seam_pin_writer_node_file() {
     let (mesh, opts, n_attribs) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-node");
-    // tangle_main passes "n_markers > 0 || opts.pslg"; the .poly path leaves
-    // n_markers at 0, so has_markers is opts.pslg here.
+    // The outputs module passes "n_markers > 0 || opts.pslg"; the .poly
+    // path leaves n_markers at 0, so has_markers is opts.pslg here. This
+    // pin re-derives the flag deliberately: a divergence between the
+    // module and the pin must fail the tests, not follow silently.
     write_node_file(
         &dir.join("out.node"),
         &mesh.vertices,
@@ -327,6 +330,106 @@ fn seam_pin_writer_pbc_file() {
         "femm-qt-baseline-age_sector",
         "age_sector.pbc",
     );
+}
+
+/// Module pin: write_outputs must produce the oracle's complete output
+/// file set for the upstream baseline options, with every file
+/// byte-identical to the manifest. The per-writer pins above stay
+/// deliberately independent of the module's derivations; this pin holds
+/// the module's own policy (ADR 0020).
+#[test]
+fn seam_pin_outputs_module_upstream_my_example() {
+    let (mesh, opts, n_attribs) = meshed_upstream_my_example();
+    let dir = ScratchDir::new("seam-pin-outputs-module");
+    let base = dir.join("myExample");
+    // The .poly path leaves n_markers at 0; has_markers is opts.pslg.
+    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0);
+
+    assert_eq!(outputs.node, format!("{base}.1.node"));
+    assert_eq!(outputs.ele, format!("{base}.1.ele"));
+    assert_eq!(outputs.edge, Some(format!("{base}.1.edge")));
+    assert_eq!(outputs.neigh, Some(format!("{base}.1.neigh")));
+    assert_eq!(outputs.poly, Some(format!("{base}.1.poly")));
+    assert_eq!(outputs.pbc, None);
+    assert_eq!(outputs.tstamp, None);
+
+    for name in [
+        "myExample.1.node",
+        "myExample.1.ele",
+        "myExample.1.edge",
+        "myExample.1.neigh",
+        "myExample.1.poly",
+    ] {
+        assert_matches_manifest_entry(&dir, name, "writers-upstream-myExample", name);
+    }
+}
+
+/// Characterization of the output-set policy (no oracle file
+/// counterpart; the corpus gates the CLI behavior byte-identically): the
+/// naming rules and the option gates of write_outputs, mirroring
+/// seam_pin_parse_options_fields for the option parser.
+#[test]
+fn seam_pin_outputs_module_option_matrix() {
+    let (mesh, _, n_attribs) = meshed_upstream_my_example();
+    let dir = ScratchDir::new("seam-pin-outputs-matrix");
+
+    // Quiet defaults: only the mandatory .node and .ele outputs exist,
+    // named with the .1 iteration suffix.
+    let opts = parse_options("Q");
+    let base = dir.join("plain");
+    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0);
+    assert_eq!(outputs.node, format!("{base}.1.node"));
+    assert_eq!(outputs.ele, format!("{base}.1.ele"));
+    assert_eq!(outputs.edge, None);
+    assert_eq!(outputs.neigh, None);
+    assert_eq!(outputs.poly, None);
+    assert_eq!(outputs.pbc, None);
+    assert_eq!(outputs.tstamp, None);
+
+    // suppress_iter drops the .1 suffix; -P suppresses the .poly output
+    // even with the pslg switch.
+    let opts = parse_options("pIPQ");
+    let base = dir.join("noiter");
+    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0);
+    assert_eq!(outputs.node, format!("{base}.node"));
+    assert_eq!(outputs.ele, format!("{base}.ele"));
+    assert_eq!(outputs.poly, None);
+
+    // The stamp output is named from the bare base, not out_base.
+    let opts = parse_options("xQ");
+    let base = dir.join("stamp");
+    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0);
+    assert_eq!(outputs.tstamp, Some(format!("{base}.tstamp")));
+
+    // A mesh with PBC pairs produces the .pbc output; the FEMM option
+    // matrix forces suppress_iter, so the bare base names it.
+    let fixture = repo_root().join("tests/parity/fixtures/femm-qt/testing/age_sector.fem");
+    let mut femm_mesh = Mesh::default();
+    let mut femm_opts = parse_options("Q");
+    read_fem_file(
+        fixture.to_string_lossy().as_ref(),
+        &mut femm_mesh,
+        &mut femm_opts,
+    )
+    .expect("read_fem_file must accept the femm-qt baseline fixture");
+    run_mesh_pipeline(&mut femm_mesh, &femm_opts).expect("run_mesh_pipeline must succeed");
+    let base = dir.join("femm");
+    let outputs = write_outputs(&base, &femm_mesh, &femm_opts, 0, 0);
+    assert_eq!(outputs.pbc, Some(format!("{base}.pbc")));
+
+    // The write side of the transliterated asymmetry: an AGE-only mesh
+    // (age_defs non-empty, no PBC pairs) still gets the .pbc file, while
+    // the console line omits it (pinned at process level in
+    // cli_process.rs, unreachable in-process).
+    let mut age_mesh = Mesh::default();
+    age_mesh.age_defs.push(AGEDef {
+        name: "age-only".to_string(),
+        ..AGEDef::default()
+    });
+    let opts = parse_options("Q");
+    let base = dir.join("ageonly");
+    let outputs = write_outputs(&base, &age_mesh, &opts, 0, 0);
+    assert_eq!(outputs.pbc, Some(format!("{base}.1.pbc")));
 }
 
 /// Characterization of the ported option parser (no oracle file

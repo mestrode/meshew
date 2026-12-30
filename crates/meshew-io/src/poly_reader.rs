@@ -11,6 +11,7 @@ use crate::mesh::{
     Hole, Marker, Mesh, PBCDef, Point, Region, Segment, TangleError, cpp_int_cast, cpp_max,
     cpp_min, report_error,
 };
+use crate::number_format::defaultfloat6;
 use crate::strtod_impl::strtod;
 use std::io::Read;
 
@@ -420,7 +421,10 @@ pub fn read_poly_file(
 
             angle = angle.abs();
             if angle < 1.0 || angle > 180.0 {
-                eprintln!("Warning: arc {idx} angle {angle} deg clamped to [1,180]");
+                eprintln!(
+                    "Warning: arc {idx} angle {} deg clamped to [1,180]",
+                    defaultfloat6(angle)
+                );
                 angle = cpp_max(1.0, cpp_min(180.0, angle));
             }
             if max_seg_angle > 10.0 || max_seg_angle <= 0.01 {

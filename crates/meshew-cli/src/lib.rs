@@ -9,10 +9,7 @@
 use meshew::{OptionsNumberError, run_mesh_pipeline};
 use meshew_io::intake::{InputFormat, read_input, resolve_input};
 use meshew_io::mesh::{Mesh, Options, TangleStatus, report_error};
-use meshew_io::writers::{
-    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
-    write_poly_file, write_pslg_dump_file, write_stamp_file,
-};
+use meshew_io::outputs::{write_outputs, write_pslg_dump};
 
 /// The CLI boundary of the shared option parser (issue #42): the mapping
 /// itself lives in the meshew core, shared with the compat layer; this
@@ -129,17 +126,7 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
             );
             return TangleStatus::TangleErrOption;
         }
-        let filename = format!("{base}_pslg.poly");
-        write_pslg_dump_file(&filename, &mesh, &opts);
-        if !opts.quiet {
-            eprintln!(
-                "Wrote PSLG to {filename} ({} verts, {} segs, {} holes, {} regions)",
-                mesh.vertices.len(),
-                mesh.segments.len(),
-                mesh.holes.len(),
-                mesh.regions.len()
-            );
-        }
+        write_pslg_dump(&base, &mesh, &opts);
         return TangleStatus::TangleOk;
     }
 
@@ -153,56 +140,7 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
         return error.status();
     }
 
-    let out_base = format!("{base}{}", if opts.suppress_iter { "" } else { ".1" });
-    write_node_file(
-        &format!("{out_base}.node"),
-        &mesh.vertices,
-        n_attribs,
-        n_markers > 0 || opts.pslg,
-        &opts,
-    );
-    write_ele_file(&format!("{out_base}.ele"), &mesh, opts.regions, &opts);
-    if opts.edges {
-        write_edge_file(&format!("{out_base}.edge"), &mesh, &opts);
-    }
-    if opts.neighbors {
-        write_neigh_file(&format!("{out_base}.neigh"), &mesh, &opts);
-    }
-    if opts.pslg && !opts.no_poly_out {
-        write_poly_file(&format!("{out_base}.poly"), &mesh, &opts);
-    }
-    if !mesh.pbc_pairs.is_empty() || !mesh.age_defs.is_empty() {
-        write_pbc_file(&format!("{out_base}.pbc"), &mesh, &opts);
-    }
-
-    if opts.stamp {
-        let stamp_file = format!("{base}.tstamp");
-        let stamp_edges = write_stamp_file(&stamp_file, &mesh);
-        if !opts.quiet {
-            let nv = mesh.vertices.len() as i32;
-            eprintln!("Stamp: {nv} nodes, {stamp_edges} non-segment edges -> {stamp_file}");
-        }
-    }
-
-    if !opts.quiet {
-        eprint!("Wrote {out_base}.node, {out_base}.ele");
-        if opts.edges {
-            eprint!(", {out_base}.edge");
-        }
-        if opts.neighbors {
-            eprint!(", {out_base}.neigh");
-        }
-        if opts.pslg && !opts.no_poly_out {
-            eprint!(", {out_base}.poly");
-        }
-        if !mesh.pbc_pairs.is_empty() {
-            eprint!(", {out_base}.pbc");
-        }
-        if opts.stamp {
-            eprint!(", {base}.tstamp");
-        }
-        eprintln!();
-    }
+    write_outputs(&base, &mesh, &opts, n_attribs, n_markers);
     TangleStatus::TangleOk
 }
 

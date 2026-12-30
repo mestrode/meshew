@@ -151,11 +151,10 @@ mod live_oracle {
         entries: Vec<(String, Vec<u8>)>,
     }
 
-    fn run_in(dir: &Path, binary: &Path, switch: &str) -> RunOutcome {
+    fn run_in(dir: &Path, binary: &Path, args: &[&str]) -> RunOutcome {
         fs::create_dir_all(dir).expect("create run directory");
         let output = Command::new(binary)
-            .arg(switch)
-            .arg("definitely-missing")
+            .args(args)
             .current_dir(dir)
             .env("LC_ALL", "C")
             .env("LANG", "C")
@@ -186,11 +185,15 @@ mod live_oracle {
             let case_dir = base.join(format!("case-{case_index}"));
             let oracle_dir = case_dir.join("oracle");
             let candidate_dir = case_dir.join("candidate");
-            let oracle = run_in(&oracle_dir, oracle_binary(), switch);
+            let oracle = run_in(
+                &oracle_dir,
+                oracle_binary(),
+                &[switch.as_str(), "definitely-missing"],
+            );
             let candidate = run_in(
                 &candidate_dir,
                 Path::new(env!("CARGO_BIN_EXE_meshew")),
-                switch,
+                &[switch.as_str(), "definitely-missing"],
             );
             assert_eq!(
                 oracle.status.code(),
@@ -210,5 +213,51 @@ mod live_oracle {
             );
             fs::remove_dir_all(&case_dir).expect("clean case directory");
         }
+    }
+
+    /// Console pin: a successful, non-quiet run must reproduce the
+    /// oracle's stderr byte-for-byte, and the same output file name set.
+    /// The corpus parity never compares stderr, so this is the only pin
+    /// of the console lines (ADR 0020); the advisory floats went
+    /// through the ostream defaultfloat family in issue #74, closing
+    /// the last known divergence. One deliberate exclusion: the output
+    /// file BYTES stay unpinned here because a live-built oracle is
+    /// compiler-environment-sensitive (the quality runner's gcc differs
+    /// from the pinned corpus toolchain and shifted a .node coordinate
+    /// by two bytes); byte identity is gated by the parity job with the
+    /// pinned toolchain.
+    #[test]
+    fn successful_run_stderr_matches_the_live_cpp_oracle() {
+        let root = repo_root();
+        let fixture = root.join("vendor/tangle/myExample.poly");
+        let base = std::env::temp_dir().join(format!("meshew-cli-console-{}", std::process::id()));
+        let oracle_dir = base.join("oracle");
+        let candidate_dir = base.join("candidate");
+        for dir in [&oracle_dir, &candidate_dir] {
+            fs::create_dir_all(dir).expect("create run directory");
+            fs::copy(&fixture, dir.join("myExample.poly")).expect("copy fixture");
+        }
+        let oracle = run_in(&oracle_dir, oracle_binary(), &["-pq30e", "myExample.poly"]);
+        let candidate = run_in(
+            &candidate_dir,
+            Path::new(env!("CARGO_BIN_EXE_meshew")),
+            &["-pq30e", "myExample.poly"],
+        );
+        assert_eq!(
+            oracle.status.code(),
+            candidate.status.code(),
+            "exit code differs"
+        );
+        assert_eq!(oracle.stdout, candidate.stdout, "stdout differs");
+        assert_eq!(oracle.stderr, candidate.stderr, "stderr differs");
+        fn entry_names(entries: &[(String, Vec<u8>)]) -> Vec<&str> {
+            entries.iter().map(|(name, _)| name.as_str()).collect()
+        }
+        assert_eq!(
+            entry_names(&oracle.entries),
+            entry_names(&candidate.entries),
+            "output file set differs"
+        );
+        fs::remove_dir_all(&base).expect("clean run directory");
     }
 }
