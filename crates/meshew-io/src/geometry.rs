@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Interchange-side mesh topology helpers transliterated from `tangle.cpp`.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::mesh::Mesh;
 
@@ -75,6 +75,18 @@ impl Mesh {
                 }
             }
         }
+    }
+
+    /// The undirected edge set of the current segments: the derived cache the
+    /// pipeline stages re-derive (ADR 0021). One owner for the loop that
+    /// previously lived at five call sites.
+    #[doc(hidden)]
+    pub fn segment_edge_set(&self) -> HashSet<(i32, i32)> {
+        let mut set = HashSet::new();
+        for s in &self.segments {
+            set.insert(edge_key(s.v0, s.v1));
+        }
+        set
     }
 }
 

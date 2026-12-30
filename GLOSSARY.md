@@ -111,3 +111,12 @@ _Avoid_: input handling, file loading, reader dispatch
 **Output set**:
 The one seam behind every output file (ADR 0020, `meshew_io::outputs`): `write_outputs` owns which of the seven output files exist under which options, the out_base naming (suppress_iter), the derived flags like has_markers, and the console lines that report them; `write_pslg_dump` owns the -g standalone PSLG path. The CLI driver is a thin adapter over it; the per-writer seam pins stay deliberately independent tripwires.
 _Avoid_: output handling, writer dispatch, file writing policy
+
+**Node reordering**:
+The -R switch's pipeline tail stage (upstream's reverse Cuthill-McKee pass, Rust `reorder_rcm` in the meshew core, ADR 0021): renumbers mesh nodes for a small solver bandwidth and profile, sorts the elements by their node-index sum, and reports bandwidth and profile on the console. One module in the meshew core; the harness drives the seam directly.
+_Avoid_: node renumbering, sorting
+
+**Jettison**:
+The -j switch's pipeline tail stage (upstream's jettison pass, Rust `jettison_unused` in the meshew core, ADR 0021): drops vertices that are on no triangle and compacts every index list; a segment or periodic pair that lost an endpoint is dropped, not kept with index -1. An AGE ring node on no element refuses the mesh (byte-stable error text).
+_Avoid_: pruning, compaction, cleanup
+
