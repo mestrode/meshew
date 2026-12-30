@@ -11,8 +11,6 @@ mod clean;
 mod constraints;
 mod cpp_sort;
 mod delaunay;
-#[path = "float256.rs"]
-mod float256_impl;
 mod geometry;
 mod insertion;
 mod metric;
@@ -29,9 +27,9 @@ pub use constraints::enforce_constraints;
 #[doc(hidden)]
 pub use cpp_sort::{cpp_heap_sort_by, cpp_sort_by};
 pub use delaunay::build_delaunay;
-pub use float256_impl::Float256;
 pub use geometry::{PipelineState, locate_triangle};
 pub use insertion::insert_point_lawson;
+pub use meshew_float256::Float256;
 pub use metric::{TriMetricResult, tri_metric};
 pub use options::{OptionsNumberError, parse_options};
 pub use pbc::{build_pbc_twin_from_cdt, extract_edges};

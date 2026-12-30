@@ -6,6 +6,7 @@ version = 4
 name = "meshew"
 version = "0.1.0"
 dependencies = [
+ "meshew-float256",
  "meshew-io",
 ]
 
@@ -24,6 +25,10 @@ dependencies = [
  "meshew",
  "meshew-io",
 ]
+
+[[package]]
+name = "meshew-float256"
+version = "0.1.0"
 
 [[package]]
 name = "meshew-io"

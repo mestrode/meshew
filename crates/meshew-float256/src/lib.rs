@@ -10,6 +10,7 @@
 
 // Stage-0 word indexes and comparison chains mirror the C++ source.
 #![allow(clippy::comparison_chain, clippy::needless_range_loop)]
+#![forbid(unsafe_code)]
 
 use core::ops::{Add, Mul, Neg, Sub};
 

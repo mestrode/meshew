@@ -5,7 +5,7 @@
 //! Geometric predicates transliterated from `tangle.cpp`.
 
 // Stage 0 keeps the C++ structure; identifiers follow Rust conventions (R4).
-use crate::float256_impl::Float256;
+use meshew_float256::Float256;
 use meshew_io::mesh::Point;
 
 // Match std::max(initializer_list), including its NaN comparison behavior.

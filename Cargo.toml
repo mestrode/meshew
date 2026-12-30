@@ -3,6 +3,7 @@ members = [
   "crates/meshew",
   "crates/meshew-capi",
   "crates/meshew-cli",
+  "crates/meshew-float256",
   "crates/meshew-io",
 ]
 resolver = "3"
