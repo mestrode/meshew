@@ -478,15 +478,7 @@ fn femm_inner(filename: *const c_char) -> Result<FemmArrays, ApiError> {
     };
     let mut mesh = Mesh::default();
     let mut opts = Options::default();
-    read_fem_file(
-        &input_file,
-        &mut mesh.vertices,
-        &mut mesh.segments,
-        &mut mesh.holes,
-        &mut mesh.regions,
-        &mut opts,
-        &mut mesh.age_defs,
-    )?;
+    read_fem_file(&input_file, &mut mesh, &mut opts)?;
     opts.quiet = true; // suppress meshing diagnostics when called as library
     run_mesh_pipeline(&mut mesh, &opts)?;
     export_femm_arrays(&mesh)
@@ -910,12 +902,8 @@ mod tests {
         let mut opts = Options::default();
         let result = read_fem_file(
             &fixture_path("reader-sticky-flags.fem"),
-            &mut mesh.vertices,
-            &mut mesh.segments,
-            &mut mesh.holes,
-            &mut mesh.regions,
+            &mut mesh,
             &mut opts,
-            &mut mesh.age_defs,
         );
         assert!(result.is_ok());
         let after = mxcsr::read();
@@ -937,16 +925,7 @@ mod tests {
             mxcsr::write(state);
             let mut mesh = Mesh::default();
             let mut opts = Options::default();
-            read_fem_file(
-                &fixture_path("wedge-reader.fem"),
-                &mut mesh.vertices,
-                &mut mesh.segments,
-                &mut mesh.holes,
-                &mut mesh.regions,
-                &mut opts,
-                &mut mesh.age_defs,
-            )
-            .unwrap();
+            read_fem_file(&fixture_path("wedge-reader.fem"), &mut mesh, &mut opts).unwrap();
             let mut dump = Vec::new();
             for point in &mesh.vertices {
                 dump.extend_from_slice(&point.x.to_bits().to_le_bytes());

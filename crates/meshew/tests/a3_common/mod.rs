@@ -288,26 +288,7 @@ pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
             options.pslg = true;
             read_poly_file(filename, &mut mesh, &mut n_attribs).is_ok()
         }
-        ReaderKind::Fem => {
-            let Mesh {
-                vertices,
-                segments,
-                holes,
-                regions,
-                age_defs,
-                ..
-            } = &mut mesh;
-            read_fem_file(
-                filename,
-                vertices,
-                segments,
-                holes,
-                regions,
-                &mut options,
-                age_defs,
-            )
-            .is_ok()
-        }
+        ReaderKind::Fem => read_fem_file(filename, &mut mesh, &mut options).is_ok(),
     };
     finished(if ok { 0 } else { 3 }, mesh, options, n_attribs, n_markers)
 }
@@ -345,26 +326,7 @@ pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
             options.pslg = true;
             read_poly_file(filename, &mut mesh, &mut n_attribs).is_ok()
         }
-        ReaderKind::Fem => {
-            let Mesh {
-                vertices,
-                segments,
-                holes,
-                regions,
-                age_defs,
-                ..
-            } = &mut mesh;
-            read_fem_file(
-                filename,
-                vertices,
-                segments,
-                holes,
-                regions,
-                &mut options,
-                age_defs,
-            )
-            .is_ok()
-        }
+        ReaderKind::Fem => read_fem_file(filename, &mut mesh, &mut options).is_ok(),
     };
     MeshInput {
         status: if ok { 0 } else { 3 },

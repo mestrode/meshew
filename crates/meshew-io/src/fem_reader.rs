@@ -16,7 +16,7 @@
 
 use crate::file_io::{OpenMode, file_exists, open_with_retry};
 use crate::mesh::{
-    AGEDef, Hole, MINANGLE_MAX_VAL, Marker, Options, Point, Region, Segment, TangleError,
+    AGEDef, Hole, MINANGLE_MAX_VAL, Marker, Mesh, Options, Point, Region, Segment, TangleError,
     cpp_int_cast, cpp_max, cpp_min,
 };
 use crate::number_format::append_defaultfloat;
@@ -1220,15 +1220,23 @@ fn apply_default_region_area(state: &FemState, regions: &mut [Region], pts: &[Po
     }
 }
 
+/// Reads one FEMM input file (`.fem`/`.fee`/`.feh`/`.fec`) into the
+/// interchange [`Mesh`] and forces the FEMM option matrix on `opts`
+/// (ADR 0017): the caller hands over the same `Mesh` that the pipeline and
+/// the writers consume, mirroring `read_poly_file`'s fill-in-place shape.
 pub fn read_fem_file(
     filename: &str,
-    pts: &mut Vec<Point>,
-    segs: &mut Vec<Segment>,
-    holes: &mut Vec<Hole>,
-    regions: &mut Vec<Region>,
+    mesh: &mut Mesh,
     opts: &mut Options,
-    age_defs: &mut Vec<AGEDef>,
 ) -> Result<(), TangleError> {
+    let Mesh {
+        vertices: pts,
+        segments: segs,
+        holes,
+        regions,
+        age_defs,
+        ..
+    } = mesh;
     let Some(mut file) = open_with_retry(filename, OpenMode::Input, true) else {
         return Err(TangleError::Parse(format!("Cannot open {filename}")));
     };

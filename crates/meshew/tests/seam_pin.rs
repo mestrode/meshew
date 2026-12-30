@@ -91,29 +91,13 @@ fn seam_pin_read_fem_file() {
     // parse_options("") is Options::default() (pinned in meshew-cli's
     // unit_a5.rs), so the default keeps this reader pin in the lib crate.
     let mut opts = Options::default();
-    let Mesh {
-        vertices,
-        segments,
-        holes,
-        regions,
-        age_defs,
-        ..
-    } = &mut mesh;
-    read_fem_file(
-        fixture.to_string_lossy().as_ref(),
-        vertices,
-        segments,
-        holes,
-        regions,
-        &mut opts,
-        age_defs,
-    )
-    .expect("read_fem_file must accept the femm-qt baseline fixture");
-    assert_eq!(vertices.len(), 364);
-    assert_eq!(segments.len(), 364);
-    assert!(holes.is_empty());
-    assert_eq!(regions.len(), 2);
-    assert!(!age_defs.is_empty());
+    read_fem_file(fixture.to_string_lossy().as_ref(), &mut mesh, &mut opts)
+        .expect("read_fem_file must accept the femm-qt baseline fixture");
+    assert_eq!(mesh.vertices.len(), 364);
+    assert_eq!(mesh.segments.len(), 364);
+    assert!(mesh.holes.is_empty());
+    assert_eq!(mesh.regions.len(), 2);
+    assert!(!mesh.age_defs.is_empty());
     // The oracle writes age_sector.node (no .1 infix) and no .poly file
     // for this input; both are consequences of the forced options below.
     assert!(opts.suppress_iter);
