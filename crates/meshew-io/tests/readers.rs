@@ -157,22 +157,10 @@ fn poly_reader_refuses_unequal_same_marker_arc_pairs() {
 fn read_fem(path: &Path) -> (bool, Mesh, Options) {
     let mut mesh = Mesh::default();
     let mut options = Options::default();
-    let Mesh {
-        vertices,
-        segments,
-        holes,
-        regions,
-        age_defs,
-        ..
-    } = &mut mesh;
     let ok = read_fem_file(
         path.to_str().expect("UTF-8 fixture path"),
-        vertices,
-        segments,
-        holes,
-        regions,
+        &mut mesh,
         &mut options,
-        age_defs,
     )
     .is_ok();
     (ok, mesh, options)

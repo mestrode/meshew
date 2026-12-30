@@ -120,23 +120,7 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
     let mut n_markers = 0;
     let is_fem = matches!(ext.as_str(), ".fem" | ".fee" | ".feh" | ".fec");
     if is_fem {
-        let Mesh {
-            vertices,
-            segments,
-            holes,
-            regions,
-            age_defs,
-            ..
-        } = &mut mesh;
-        if let Err(error) = read_fem_file(
-            &input_file,
-            vertices,
-            segments,
-            holes,
-            regions,
-            &mut opts,
-            age_defs,
-        ) {
+        if let Err(error) = read_fem_file(&input_file, &mut mesh, &mut opts) {
             report_error(&error);
             return error.status();
         }

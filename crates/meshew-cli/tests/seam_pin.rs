@@ -316,24 +316,8 @@ fn seam_pin_writer_pbc_file() {
     // The femm-qt baseline case passes no switches, exactly like the
     // oracle invocation; read_fem_file then forces the FEMM option matrix.
     let mut opts = parse_options("");
-    let Mesh {
-        vertices,
-        segments,
-        holes,
-        regions,
-        age_defs,
-        ..
-    } = &mut mesh;
-    read_fem_file(
-        fixture.to_string_lossy().as_ref(),
-        vertices,
-        segments,
-        holes,
-        regions,
-        &mut opts,
-        age_defs,
-    )
-    .expect("read_fem_file must accept the femm-qt baseline fixture");
+    read_fem_file(fixture.to_string_lossy().as_ref(), &mut mesh, &mut opts)
+        .expect("read_fem_file must accept the femm-qt baseline fixture");
     run_mesh_pipeline(&mut mesh, &opts).expect("run_mesh_pipeline must succeed");
     let dir = ScratchDir::new("seam-pin-writer-pbc");
     write_pbc_file(&dir.join("out.pbc"), &mesh, &opts);
