@@ -151,11 +151,10 @@ mod live_oracle {
         entries: Vec<(String, Vec<u8>)>,
     }
 
-    fn run_in(dir: &Path, binary: &Path, switch: &str) -> RunOutcome {
+    fn run_in(dir: &Path, binary: &Path, args: &[&str]) -> RunOutcome {
         fs::create_dir_all(dir).expect("create run directory");
         let output = Command::new(binary)
-            .arg(switch)
-            .arg("definitely-missing")
+            .args(args)
             .current_dir(dir)
             .env("LC_ALL", "C")
             .env("LANG", "C")
@@ -186,11 +185,15 @@ mod live_oracle {
             let case_dir = base.join(format!("case-{case_index}"));
             let oracle_dir = case_dir.join("oracle");
             let candidate_dir = case_dir.join("candidate");
-            let oracle = run_in(&oracle_dir, oracle_binary(), switch);
+            let oracle = run_in(
+                &oracle_dir,
+                oracle_binary(),
+                &[switch.as_str(), "definitely-missing"],
+            );
             let candidate = run_in(
                 &candidate_dir,
                 Path::new(env!("CARGO_BIN_EXE_meshew")),
-                switch,
+                &[switch.as_str(), "definitely-missing"],
             );
             assert_eq!(
                 oracle.status.code(),
@@ -210,5 +213,69 @@ mod live_oracle {
             );
             fs::remove_dir_all(&case_dir).expect("clean case directory");
         }
+    }
+
+    /// Console-line pin: a successful, non-quiet run must reproduce the
+    /// oracle's Wrote/Stamp summary lines byte-for-byte, and the same
+    /// output file name set. The corpus parity never compares stderr, so
+    /// this is the only pin of the console lines the outputs module owns
+    /// (ADR 0020). Two deliberate exclusions: the pipeline's advisory
+    /// lines have a known pre-existing divergence (issue #74), and the
+    /// output file BYTES stay unpinned here because a live-built oracle
+    /// is compiler-environment-sensitive (the quality runner's gcc
+    /// differs from the pinned corpus toolchain and shifted a .node
+    /// coordinate by two bytes); byte identity is gated by the parity
+    /// job with the pinned toolchain.
+    #[test]
+    fn successful_run_console_lines_match_the_live_cpp_oracle() {
+        let root = repo_root();
+        let fixture = root.join("vendor/tangle/myExample.poly");
+        let base = std::env::temp_dir().join(format!("meshew-cli-console-{}", std::process::id()));
+        let oracle_dir = base.join("oracle");
+        let candidate_dir = base.join("candidate");
+        for dir in [&oracle_dir, &candidate_dir] {
+            fs::create_dir_all(dir).expect("create run directory");
+            fs::copy(&fixture, dir.join("myExample.poly")).expect("copy fixture");
+        }
+        let oracle = run_in(&oracle_dir, oracle_binary(), &["-pq30e", "myExample.poly"]);
+        let candidate = run_in(
+            &candidate_dir,
+            Path::new(env!("CARGO_BIN_EXE_meshew")),
+            &["-pq30e", "myExample.poly"],
+        );
+        assert_eq!(
+            oracle.status.code(),
+            candidate.status.code(),
+            "exit code differs"
+        );
+        assert_eq!(oracle.stdout, candidate.stdout, "stdout differs");
+        fn summary_lines(stderr: &[u8]) -> Vec<&[u8]> {
+            stderr
+                .split(|byte| *byte == b'\n')
+                .filter(|line| line.starts_with(b"Wrote ") || line.starts_with(b"Stamp: "))
+                .collect()
+        }
+        let oracle_summary = summary_lines(&oracle.stderr);
+        let candidate_summary = summary_lines(&candidate.stderr);
+        assert_eq!(
+            oracle_summary.len(),
+            1,
+            "the oracle must report one Wrote line"
+        );
+        assert_eq!(
+            candidate_summary.len(),
+            1,
+            "the candidate must report one Wrote line"
+        );
+        assert_eq!(oracle_summary, candidate_summary, "console lines differ");
+        fn entry_names(entries: &[(String, Vec<u8>)]) -> Vec<&str> {
+            entries.iter().map(|(name, _)| name.as_str()).collect()
+        }
+        assert_eq!(
+            entry_names(&oracle.entries),
+            entry_names(&candidate.entries),
+            "output file set differs"
+        );
+        fs::remove_dir_all(&base).expect("clean run directory");
     }
 }
