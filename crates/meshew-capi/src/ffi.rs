@@ -65,6 +65,7 @@ use std::sync::Mutex;
 use std::sync::MutexGuard;
 
 /// The pinned x86-64 Default MXCSR word (ADR 0005).
+#[cfg(target_arch = "x86_64")]
 pub const MXCSR_DEFAULT: u32 = 0x1f80;
 
 static CALL_LOCK: Mutex<()> = Mutex::new(());
