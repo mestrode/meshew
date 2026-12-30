@@ -1,31 +1,13 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
+pub use meshew::InputFormat;
 use meshew::{
-    AGEDef, Hole, Mesh, OpenMode, Options, PBCDef, PBCNodePair, Point, Region, Segment, Triangle,
-    file_exists, open_with_retry, read_fem_file, read_node_file, read_poly_file,
+    AGEDef, Hole, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
+    Triangle, read_input,
 };
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-
-#[allow(dead_code)] // Each integration test compiles this shared module separately.
-#[derive(Clone, Copy)]
-pub enum ReaderKind {
-    Node,
-    Poly,
-    Fem,
-}
-
-impl ReaderKind {
-    #[allow(dead_code)] // Each integration test compiles this shared module separately.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Node => "node",
-            Self::Poly => "poly",
-            Self::Fem => "fem",
-        }
-    }
-}
 
 #[allow(dead_code)] // Each integration test compiles this shared module separately.
 pub struct ReaderDump {
@@ -269,28 +251,55 @@ fn finished(
     ReaderDump { status, text }
 }
 
+/// The reader-status vocabulary of the reader dumps: the intake NoFile
+/// reason is status 2, every reader failure is status 3 (the mapping the
+/// per-kind pre-check produced before the intake seam).
 #[allow(dead_code)] // Each integration test compiles this shared module separately.
-pub fn read_reader(kind: ReaderKind, path: &Path) -> ReaderDump {
-    let filename = path.to_str().expect("UTF-8 fixture path");
-    if !file_exists(filename) || open_with_retry(filename, OpenMode::Input, true).is_none() {
-        return finished(2, Mesh::default(), Options::default(), 0, 0);
+fn reader_status(error: &TangleError) -> i32 {
+    match error {
+        TangleError::NoFile(_) => 2,
+        _ => 3,
     }
+}
 
+/// Reads one fixture through the intake seam and enforces the
+/// case-table tripwire: fills the interchange state in place and
+/// returns the reader status (0 on success). Panics when the intake's
+/// derived format drifts from the table kind.
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
+fn read_through_intake(
+    kind: InputFormat,
+    filename: &str,
+    mesh: &mut Mesh,
+    options: &mut Options,
+    n_attribs: &mut i32,
+    n_markers: &mut i32,
+) -> i32 {
+    match read_input(filename, mesh, options, n_attribs, n_markers) {
+        Ok(format) => {
+            assert_eq!(format, kind, "{filename}: intake format drift");
+            0
+        }
+        Err(error) => reader_status(&error),
+    }
+}
+
+#[allow(dead_code)] // Each integration test compiles this shared module separately.
+pub fn read_reader(kind: InputFormat, path: &Path) -> ReaderDump {
+    let filename = path.to_str().expect("UTF-8 fixture path");
     let mut mesh = Mesh::default();
     let mut options = Options::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    let ok = match kind {
-        ReaderKind::Node => {
-            read_node_file(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers).is_ok()
-        }
-        ReaderKind::Poly => {
-            options.pslg = true;
-            read_poly_file(filename, &mut mesh, &mut n_attribs).is_ok()
-        }
-        ReaderKind::Fem => read_fem_file(filename, &mut mesh, &mut options).is_ok(),
-    };
-    finished(if ok { 0 } else { 3 }, mesh, options, n_attribs, n_markers)
+    let status = read_through_intake(
+        kind,
+        filename,
+        &mut mesh,
+        &mut options,
+        &mut n_attribs,
+        &mut n_markers,
+    );
+    finished(status, mesh, options, n_attribs, n_markers)
 }
 
 #[allow(dead_code)] // Each integration test compiles this shared module separately.
@@ -303,33 +312,22 @@ pub struct MeshInput {
 }
 
 #[allow(dead_code)] // Each integration test compiles this shared module separately.
-pub fn read_mesh(kind: ReaderKind, path: &Path) -> MeshInput {
+pub fn read_mesh(kind: InputFormat, path: &Path) -> MeshInput {
     let filename = path.to_str().expect("UTF-8 fixture path");
-    if !file_exists(filename) || open_with_retry(filename, OpenMode::Input, true).is_none() {
-        return MeshInput {
-            status: 2,
-            mesh: Mesh::default(),
-            options: Options::default(),
-            n_attribs: 0,
-            n_markers: 0,
-        };
-    }
     let mut mesh = Mesh::default();
     let mut options = Options::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    let ok = match kind {
-        ReaderKind::Node => {
-            read_node_file(filename, &mut mesh.vertices, &mut n_attribs, &mut n_markers).is_ok()
-        }
-        ReaderKind::Poly => {
-            options.pslg = true;
-            read_poly_file(filename, &mut mesh, &mut n_attribs).is_ok()
-        }
-        ReaderKind::Fem => read_fem_file(filename, &mut mesh, &mut options).is_ok(),
-    };
+    let status = read_through_intake(
+        kind,
+        filename,
+        &mut mesh,
+        &mut options,
+        &mut n_attribs,
+        &mut n_markers,
+    );
     MeshInput {
-        status: if ok { 0 } else { 3 },
+        status,
         mesh,
         options,
         n_attribs,

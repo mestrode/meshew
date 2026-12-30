@@ -20,16 +20,17 @@ fn node_reader_loads_attributes_markers_and_optional_lfs() {
     )
     .expect("write node fixture");
 
-    let mut points = Vec::new();
+    let mut mesh = Mesh::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
     read_node_file(
         path.to_str().expect("UTF-8 fixture path"),
-        &mut points,
+        &mut mesh,
         &mut n_attribs,
         &mut n_markers,
     )
     .expect("read_node_file must succeed");
+    let points = &mesh.vertices;
 
     assert_eq!(n_attribs, 1);
     assert_eq!(n_markers, 1);
@@ -51,13 +52,13 @@ fn node_reader_loads_attributes_markers_and_optional_lfs() {
 fn node_reader_reports_a_missing_file() {
     let path = scratch("missing.node");
     let _ = fs::remove_file(&path);
-    let mut points = Vec::new();
+    let mut mesh = Mesh::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
     assert!(
         read_node_file(
             path.to_str().expect("UTF-8 fixture path"),
-            &mut points,
+            &mut mesh,
             &mut n_attribs,
             &mut n_markers,
         )

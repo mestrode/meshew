@@ -50,16 +50,17 @@ fn seam_pin_read_poly_file() {
 #[test]
 fn seam_pin_read_node_file() {
     let fixture = repo_root().join("crates/meshew/tests/fixtures/readers/companion.node");
-    let mut points = Vec::new();
+    let mut mesh = Mesh::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
     read_node_file(
         fixture.to_string_lossy().as_ref(),
-        &mut points,
+        &mut mesh,
         &mut n_attribs,
         &mut n_markers,
     )
     .expect("read_node_file must accept the active-manifest companion fixture");
+    let points = &mesh.vertices;
     assert_eq!(n_attribs, 1);
     assert_eq!(n_markers, 1);
     assert_eq!(points.len(), 2);
