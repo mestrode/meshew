@@ -381,7 +381,7 @@ fn repeated_serial_runs_are_bit_identical() {
     let expected = a4_common::run_oracle("pipeline", &path, &overrides);
     let mut first: Option<String> = None;
     for run in 0..4 {
-        let input = a4_common::read_input(&path);
+        let input = a4_common::read_case(&path);
         assert_eq!(input.status, 0, "Rust reader failed on run {run}");
         let mut mesh = input.mesh;
         let mut options = input.options;

@@ -9,19 +9,27 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-use crate::a3_common::{MeshInput, ReaderKind, read_mesh, repo_root};
+use crate::a3_common::{InputFormat, MeshInput, read_mesh, repo_root};
 use meshew::{Marker, Mesh, Options, PipelineState, Point};
 
-pub fn input_kind(path: &Path) -> ReaderKind {
+/// The format the harness itself derives from the fixture extension.
+/// Deliberately independent of the intake's derivation: the case
+/// tables are drift tripwires, so this mapping must not delegate to
+/// the intake seam; a divergence between the two has to fail the
+/// tests, not follow silently.
+pub fn input_kind(path: &Path) -> InputFormat {
     match path.extension().and_then(|value| value.to_str()) {
-        Some("node") => ReaderKind::Node,
-        Some("poly") => ReaderKind::Poly,
-        Some("fem" | "fee" | "feh" | "fec") => ReaderKind::Fem,
+        Some("node") => InputFormat::Node,
+        Some("poly") => InputFormat::Poly,
+        Some("fem" | "fee" | "feh" | "fec") => InputFormat::Fem,
         other => panic!("unsupported A4 input extension: {other:?}"),
     }
 }
 
-pub fn read_input(path: &Path) -> MeshInput {
+/// Reads one A4 case input through the reader harness, deriving the
+/// kind from the fixture extension (not to be confused with the
+/// intake seam's `read_input`).
+pub fn read_case(path: &Path) -> MeshInput {
     read_mesh(input_kind(path), path)
 }
 
@@ -149,7 +157,7 @@ pub fn assert_dump(case: &str, expected: &str, actual: &str) {
 }
 
 pub fn render_delaunay(case: &str, path: &Path) -> String {
-    let input = read_input(path);
+    let input = read_case(path);
     assert_eq!(input.status, 0, "{case}: Rust reader failed");
     let mut mesh = input.mesh;
     let state = meshew::build_delaunay(&mut mesh);
@@ -203,7 +211,7 @@ pub fn apply_overrides(options: &mut Options, overrides: &[&str]) {
 }
 
 pub fn render_pipeline(case: &str, path: &Path, overrides: &[&str]) -> String {
-    let input = read_input(path);
+    let input = read_case(path);
     assert_eq!(input.status, 0, "{case}: Rust reader failed");
     let mut mesh = input.mesh;
     let mut options = input.options;
@@ -225,7 +233,7 @@ pub fn render_stage<F>(case: &str, path: &Path, overrides: &[&str], run: F) -> S
 where
     F: FnOnce(&mut Mesh, &Options) -> (i32, PipelineState),
 {
-    let input = read_input(path);
+    let input = read_case(path);
     assert_eq!(input.status, 0, "{case}: Rust reader failed");
     let mut mesh = input.mesh;
     let mut options = input.options;
@@ -426,7 +434,7 @@ pub fn compare_insertion(case: &str, path: &Path, overrides: &[&str]) {
 }
 
 pub fn render_metric(case: &str, path: &Path, overrides: &[&str]) -> String {
-    let input = read_input(path);
+    let input = read_case(path);
     assert_eq!(input.status, 0, "{case}: Rust reader failed");
     let mut mesh = input.mesh;
     let mut options = input.options;

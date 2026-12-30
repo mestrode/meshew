@@ -160,6 +160,19 @@ impl TokScan {
 
 pub fn read_node_file(
     filename: &str,
+    mesh: &mut Mesh,
+    n_attribs: &mut i32,
+    n_markers: &mut i32,
+) -> Result<(), TangleError> {
+    let Mesh { vertices: pts, .. } = mesh;
+    read_node_points(filename, pts, n_attribs, n_markers)
+}
+
+/// The .node body over a bare point vector: the public reader fills the
+/// interchange Mesh; the .poly companion-node read reuses this body on
+/// the points the .poly reader already owns.
+fn read_node_points(
+    filename: &str,
     pts: &mut Vec<Point>,
     n_attribs: &mut i32,
     n_markers: &mut i32,
@@ -242,7 +255,7 @@ pub fn read_poly_file(
             node_file = format!("{}.node", &node_file[..pos]);
         }
         let mut nm2 = 0;
-        if let Err(error) = read_node_file(&node_file, pts, n_attribs, &mut nm2) {
+        if let Err(error) = read_node_points(&node_file, pts, n_attribs, &mut nm2) {
             report_error(&error);
             return Err(TangleError::Parse(format!(
                 "Poly file declares 0 nodes but companion .node ({node_file}) could not be read"

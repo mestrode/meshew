@@ -103,3 +103,7 @@ _Avoid_: timestamp, stamp output
 **V2T**:
 The vertex-to-triangle adjacency map (upstream `buildV2T`): for each vertex, the incident triangles. One module in the meshew core (ADR 0011): the `V2t` type with `build`, `drop`, `add_current`, `has_edge` and per-vertex read access; dead triangles are never listed. The carrier is `Vec<Vec<i32>>` per the R3 container policy (ADR 0008).
 _Avoid_: vertex map (too general), v2_t
+
+**Input intake**:
+The one seam behind every input format (ADR 0018, `meshew_io::intake`): `resolve_input` owns the filename resolution (extension split, .poly probe before the FEMM probes, default extension by the pslg switch), `read_input` owns the open pre-check and the three-way reader dispatch, fills the interchange Mesh in place and returns the `InputFormat` it read. The CLI driver and the reader test harness are thin adapters over it.
+_Avoid_: input handling, file loading, reader dispatch

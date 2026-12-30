@@ -3,268 +3,268 @@
 
 mod a3_common;
 
-use a3_common::{ReaderDump, ReaderKind, assert_same, read_reader, repo_root};
+use a3_common::{InputFormat, ReaderDump, assert_same, read_reader, repo_root};
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-const VENDOR_CASES: &[(&str, ReaderKind, &str)] = &[
+const VENDOR_CASES: &[(&str, InputFormat, &str)] = &[
     (
         "vendor/CircleOnBoundary.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/CircleOnBoundary.poly",
     ),
     (
         "vendor/badarc_idx.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/badarc_idx.poly",
     ),
     (
         "vendor/badseg_idx.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/badseg_idx.poly",
     ),
     (
         "vendor/bigGrid2.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/bigGrid2.poly",
     ),
     (
         "vendor/bubbles.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/bubbles.poly",
     ),
     (
         "vendor/corridor_spur.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/corridor_spur.poly",
     ),
     (
         "vendor/dslim1.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/dslim1.poly",
     ),
     (
         "vendor/grid2.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/grid2.poly",
     ),
     (
         "vendor/grid3.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/grid3.poly",
     ),
     (
         "vendor/grid4.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/grid4.poly",
     ),
     (
         "vendor/kelvin_half.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/kelvin_half.poly",
     ),
     (
         "vendor/kelvin_touch.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/kelvin_touch.poly",
     ),
     (
         "vendor/lrk.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/lrk.poly",
     ),
     (
         "vendor/motor1.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/motor1.poly",
     ),
     (
         "vendor/motor2.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/motor2.poly",
     ),
     (
         "vendor/myExample.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/myExample.poly",
     ),
     (
         "vendor/nearline.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/nearline.poly",
     ),
     (
         "vendor/pbc_mismatch.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/pbc_mismatch.poly",
     ),
     (
         "vendor/rmb.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/rmb.poly",
     ),
     (
         "vendor/roters1b.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/roters1b.poly",
     ),
     (
         "vendor/seg_in_hole.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/seg_in_hole.poly",
     ),
     (
         "vendor/two_circles.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/two_circles.poly",
     ),
     (
         "vendor/wedge_pbc.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "vendor/tangle/wedge_pbc.poly",
     ),
     (
         "vendor/heat_anti.feh",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "vendor/tangle/heat_anti.feh",
     ),
     (
         "vendor/heat_per.feh",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "vendor/tangle/heat_per.feh",
     ),
     (
         "vendor/heat_rad.feh",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "vendor/tangle/heat_rad.feh",
     ),
     (
         "vendor/strips.fee",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "vendor/tangle/strips.fee",
     ),
 ];
 
-const SYNTHETIC_CASES: &[(&str, ReaderKind, &str)] = &[
+const SYNTHETIC_CASES: &[(&str, InputFormat, &str)] = &[
     (
         "synthetic/lfs.node",
-        ReaderKind::Node,
+        InputFormat::Node,
         "crates/meshew/tests/fixtures/readers/lfs.node",
     ),
     (
         "synthetic/companion.node",
-        ReaderKind::Node,
+        InputFormat::Node,
         "crates/meshew/tests/fixtures/readers/companion.node",
     ),
     (
         "synthetic/companion.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "crates/meshew/tests/fixtures/readers/companion.poly",
     ),
     (
         "synthetic/base-min.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "crates/meshew/tests/fixtures/readers/base-min.poly",
     ),
     (
         "synthetic/arc-clamp.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "crates/meshew/tests/fixtures/readers/arc-clamp.poly",
     ),
     (
         "synthetic/pbc-valid.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "crates/meshew/tests/fixtures/readers/pbc-valid.poly",
     ),
     (
         "synthetic/pbc-arcs.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "crates/meshew/tests/fixtures/readers/pbc-arcs.poly",
     ),
     (
         "synthetic/pbc-refusal.poly",
-        ReaderKind::Poly,
+        InputFormat::Poly,
         "crates/meshew/tests/fixtures/readers/pbc-refusal.poly",
     ),
     (
         "synthetic/markers.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/markers.fem",
     ),
     (
         "synthetic/markers.fee",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/markers.fee",
     ),
     (
         "synthetic/markers.feh",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/markers.feh",
     ),
     (
         "synthetic/markers.fec",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/markers.fec",
     ),
     (
         "synthetic/first-arc.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/first-arc.fem",
     ),
     (
         "synthetic/age-roundtrip.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/age-roundtrip.fem",
     ),
     (
         "synthetic/age-percent1e.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/age-percent1e.fem",
     ),
     (
         "synthetic/age-bad-ring.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/age-bad-ring.fem",
     ),
     (
         "synthetic/age-radii.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/age-radii.fem",
     ),
     (
         "synthetic/pbc-refusal.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/pbc-refusal.fem",
     ),
     (
         "synthetic/pbc-count-arcs.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/pbc-count-arcs.fem",
     ),
     (
         "synthetic/bad-endpoint.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/bad-endpoint.fem",
     ),
     (
         "synthetic/header-int.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/header-int.fem",
     ),
     (
         "synthetic/header-double-hex.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/header-double-hex.fem",
     ),
     (
         "synthetic/header-double-invalid.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/header-double-invalid.fem",
     ),
     (
         "synthetic/header-double-overflow.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "crates/meshew/tests/fixtures/readers/header-double-overflow.fem",
     ),
 ];
@@ -330,7 +330,7 @@ fn live_cpp_a3_reader_oracle_matches_rust_field_by_field() {
         status: run.status.code().unwrap_or(-1),
         text: String::from_utf8(run.stdout).expect("A3 oracle output is UTF-8"),
     };
-    let actual = read_reader(ReaderKind::Node, &missing);
+    let actual = read_reader(InputFormat::Node, &missing);
     assert_same("synthetic/missing.node", &expected, &actual);
     validated += 1;
 

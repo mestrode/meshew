@@ -9,7 +9,7 @@ use meshew::{Mesh, Point, TangleStatus};
 use std::collections::HashSet;
 
 fn read(relative: &str) -> MeshInput {
-    let input = a4_common::read_input(&repo_root().join(relative));
+    let input = a4_common::read_case(&repo_root().join(relative));
     assert_eq!(input.status, 0, "Rust reader failed for {relative}");
     input
 }

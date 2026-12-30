@@ -3,54 +3,54 @@
 
 mod a3_common;
 
-use a3_common::{ReaderDump, ReaderKind, assert_same, read_reader, repo_root};
+use a3_common::{InputFormat, ReaderDump, assert_same, read_reader, repo_root};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const FIXTURES: &str = "crates/meshew/tests/fixtures/readers";
-const SYNTHETIC_CASES: &[(&str, ReaderKind, &str)] = &[
-    ("lfs.node", ReaderKind::Node, "lfs.node"),
-    ("companion.node", ReaderKind::Node, "companion.node"),
-    ("companion.poly", ReaderKind::Poly, "companion.poly"),
-    ("base-min.poly", ReaderKind::Poly, "base-min.poly"),
-    ("arc-clamp.poly", ReaderKind::Poly, "arc-clamp.poly"),
-    ("pbc-valid.poly", ReaderKind::Poly, "pbc-valid.poly"),
-    ("pbc-arcs.poly", ReaderKind::Poly, "pbc-arcs.poly"),
-    ("pbc-refusal.poly", ReaderKind::Poly, "pbc-refusal.poly"),
-    ("markers.fem", ReaderKind::Fem, "markers.fem"),
-    ("markers.fee", ReaderKind::Fem, "markers.fee"),
-    ("markers.feh", ReaderKind::Fem, "markers.feh"),
-    ("markers.fec", ReaderKind::Fem, "markers.fec"),
-    ("first-arc.fem", ReaderKind::Fem, "first-arc.fem"),
-    ("age-roundtrip.fem", ReaderKind::Fem, "age-roundtrip.fem"),
-    ("age-percent1e.fem", ReaderKind::Fem, "age-percent1e.fem"),
-    ("age-bad-ring.fem", ReaderKind::Fem, "age-bad-ring.fem"),
-    ("age-radii.fem", ReaderKind::Fem, "age-radii.fem"),
-    ("pbc-refusal.fem", ReaderKind::Fem, "pbc-refusal.fem"),
-    ("pbc-count-arcs.fem", ReaderKind::Fem, "pbc-count-arcs.fem"),
-    ("bad-endpoint.fem", ReaderKind::Fem, "bad-endpoint.fem"),
-    ("header-int.fem", ReaderKind::Fem, "header-int.fem"),
+const SYNTHETIC_CASES: &[(&str, InputFormat, &str)] = &[
+    ("lfs.node", InputFormat::Node, "lfs.node"),
+    ("companion.node", InputFormat::Node, "companion.node"),
+    ("companion.poly", InputFormat::Poly, "companion.poly"),
+    ("base-min.poly", InputFormat::Poly, "base-min.poly"),
+    ("arc-clamp.poly", InputFormat::Poly, "arc-clamp.poly"),
+    ("pbc-valid.poly", InputFormat::Poly, "pbc-valid.poly"),
+    ("pbc-arcs.poly", InputFormat::Poly, "pbc-arcs.poly"),
+    ("pbc-refusal.poly", InputFormat::Poly, "pbc-refusal.poly"),
+    ("markers.fem", InputFormat::Fem, "markers.fem"),
+    ("markers.fee", InputFormat::Fem, "markers.fee"),
+    ("markers.feh", InputFormat::Fem, "markers.feh"),
+    ("markers.fec", InputFormat::Fem, "markers.fec"),
+    ("first-arc.fem", InputFormat::Fem, "first-arc.fem"),
+    ("age-roundtrip.fem", InputFormat::Fem, "age-roundtrip.fem"),
+    ("age-percent1e.fem", InputFormat::Fem, "age-percent1e.fem"),
+    ("age-bad-ring.fem", InputFormat::Fem, "age-bad-ring.fem"),
+    ("age-radii.fem", InputFormat::Fem, "age-radii.fem"),
+    ("pbc-refusal.fem", InputFormat::Fem, "pbc-refusal.fem"),
+    ("pbc-count-arcs.fem", InputFormat::Fem, "pbc-count-arcs.fem"),
+    ("bad-endpoint.fem", InputFormat::Fem, "bad-endpoint.fem"),
+    ("header-int.fem", InputFormat::Fem, "header-int.fem"),
     (
         "header-double-hex.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "header-double-hex.fem",
     ),
     (
         "header-double-invalid.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "header-double-invalid.fem",
     ),
     (
         "header-double-overflow.fem",
-        ReaderKind::Fem,
+        InputFormat::Fem,
         "header-double-overflow.fem",
     ),
 ];
-const VENDOR_CASES: &[(&str, ReaderKind, &str)] = &[
-    ("myExample.poly", ReaderKind::Poly, "myExample.poly"),
-    ("wedge_pbc.poly", ReaderKind::Poly, "wedge_pbc.poly"),
-    ("heat_per.feh", ReaderKind::Fem, "heat_per.feh"),
-    ("strips.fee", ReaderKind::Fem, "strips.fee"),
+const VENDOR_CASES: &[(&str, InputFormat, &str)] = &[
+    ("myExample.poly", InputFormat::Poly, "myExample.poly"),
+    ("wedge_pbc.poly", InputFormat::Poly, "wedge_pbc.poly"),
+    ("heat_per.feh", InputFormat::Fem, "heat_per.feh"),
+    ("strips.fee", InputFormat::Fem, "strips.fee"),
 ];
 
 fn expected_dump(path: &Path) -> ReaderDump {
@@ -65,7 +65,7 @@ fn expected_dump(path: &Path) -> ReaderDump {
     ReaderDump { status, text }
 }
 
-fn check(case: &str, kind: ReaderKind, fixture: &Path, golden: &Path) {
+fn check(case: &str, kind: InputFormat, fixture: &Path, golden: &Path) {
     let expected = expected_dump(golden);
     let actual = read_reader(kind, fixture);
     assert_same(case, &expected, &actual);
@@ -97,7 +97,7 @@ fn committed_a3_cpp_reader_dumps_match_rust() {
     let _ = fs::remove_file(&missing);
     check(
         "synthetic/missing.node",
-        ReaderKind::Node,
+        InputFormat::Node,
         &missing,
         &golden_dir.join("missing.node.txt"),
     );

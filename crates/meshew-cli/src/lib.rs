@@ -7,10 +7,8 @@
 #![allow(clippy::needless_range_loop)]
 
 use meshew::{OptionsNumberError, run_mesh_pipeline};
-use meshew_io::fem_reader::{probe_fem_input, read_fem_file};
-use meshew_io::file_io::{OpenMode, file_exists, open_with_retry};
+use meshew_io::intake::{InputFormat, read_input, resolve_input};
 use meshew_io::mesh::{Mesh, Options, TangleStatus, report_error};
-use meshew_io::poly_reader::{read_node_file, read_poly_file};
 use meshew_io::writers::{
     write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
     write_poly_file, write_pslg_dump_file, write_stamp_file,
@@ -89,56 +87,26 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
     }
 
     let mut opts = parse_options(&switch_str);
-    let mut base = input_file.clone();
-    let mut ext = String::new();
-    if let Some(dot) = base.rfind('.') {
-        ext = base[dot..].to_string();
-        base.truncate(dot);
-    }
-    if ext.is_empty() {
-        if file_exists(&format!("{input_file}.poly")) {
-            ext = ".poly".to_string();
-            input_file.push_str(&ext);
-        } else if let Some(resolved) = probe_fem_input(&input_file) {
-            ext = resolved[input_file.len()..].to_string();
-            base = resolved[..input_file.len()].to_string();
-            input_file = resolved;
-        }
-    }
-    if ext.is_empty() {
-        ext = if opts.pslg { ".poly" } else { ".node" }.to_string();
-        input_file.push_str(&ext);
-    }
-
-    if open_with_retry(&input_file, OpenMode::Input, true).is_none() {
-        eprintln!("Cannot open {input_file}");
-        return TangleStatus::TangleErrNoFile;
-    }
+    let resolved = resolve_input(&input_file, &opts);
+    let input_file = resolved.input_file;
+    let base = resolved.base;
 
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    let is_fem = matches!(ext.as_str(), ".fem" | ".fee" | ".feh" | ".fec");
-    if is_fem {
-        if let Err(error) = read_fem_file(&input_file, &mut mesh, &mut opts) {
-            report_error(&error);
-            return error.status();
-        }
-    } else if opts.pslg || ext == ".poly" {
-        opts.pslg = true;
-        if let Err(error) = read_poly_file(&input_file, &mut mesh, &mut n_attribs) {
-            report_error(&error);
-            return error.status();
-        }
-    } else if let Err(error) = read_node_file(
+    let input_format = match read_input(
         &input_file,
-        &mut mesh.vertices,
+        &mut mesh,
+        &mut opts,
         &mut n_attribs,
         &mut n_markers,
     ) {
-        report_error(&error);
-        return error.status();
-    }
+        Ok(input_format) => input_format,
+        Err(error) => {
+            report_error(&error);
+            return error.status();
+        }
+    };
 
     if !opts.quiet {
         eprint!("Input: {} vertices", mesh.vertices.len());
@@ -155,7 +123,7 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
     }
 
     if opts.dump_poly {
-        if !is_fem {
+        if input_format != InputFormat::Fem {
             eprintln!(
                 "Error: -g generates a .poly from a FEMM input file (.fem/.fee/.feh/.fec); '{input_file}' is not one."
             );

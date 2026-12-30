@@ -47,6 +47,7 @@ pub use meshew_io::fem_reader::{
 };
 pub use meshew_io::file_io::{OpenMode, file_exists, fs_path, open_with_retry};
 pub use meshew_io::geometry::edge_key;
+pub use meshew_io::intake::{InputFormat, ResolvedInput, read_input, resolve_input};
 pub use meshew_io::mesh::{
     AGEDef, Hole, Marker, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
     TangleStatus, Triangle,
