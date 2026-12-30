@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::Float256;
+use meshew_float256::Float256;
 
 fn assert_parts(value: Float256, hi: f64, lo: [u64; 3]) {
     assert_eq!(value.hi.to_bits(), hi.to_bits());

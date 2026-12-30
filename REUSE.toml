@@ -29,6 +29,7 @@ path = [
   "crates/meshew/**",
   "crates/meshew-capi/**",
   "crates/meshew-cli/**",
+  "crates/meshew-float256/**",
   "crates/meshew-io/**",
   "docs/**",
   "rust-toolchain.toml",

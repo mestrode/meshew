@@ -12,6 +12,7 @@ path = "src/lib.rs"
 crate-type = ["rlib"]
 
 [dependencies]
+meshew-float256 = { path = "../meshew-float256" }
 meshew-io = { path = "../meshew-io" }
 
 [lints]
