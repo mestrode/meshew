@@ -107,3 +107,7 @@ _Avoid_: vertex map (too general), v2_t
 **Input intake**:
 The one seam behind every input format (ADR 0018, `meshew_io::intake`): `resolve_input` owns the filename resolution (extension split, .poly probe before the FEMM probes, default extension by the pslg switch), `read_input` owns the open pre-check and the three-way reader dispatch, fills the interchange Mesh in place and returns the `InputFormat` it read. The CLI driver and the reader test harness are thin adapters over it.
 _Avoid_: input handling, file loading, reader dispatch
+
+**Output set**:
+The one seam behind every output file (ADR 0020, `meshew_io::outputs`): `write_outputs` owns which of the seven output files exist under which options, the out_base naming (suppress_iter), the derived flags like has_markers, and the console lines that report them; `write_pslg_dump` owns the -g standalone PSLG path. The CLI driver is a thin adapter over it; the per-writer seam pins stay deliberately independent tripwires.
+_Avoid_: output handling, writer dispatch, file writing policy
