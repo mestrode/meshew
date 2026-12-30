@@ -144,10 +144,7 @@ impl<'a> Refiner<'a> {
         };
         let global_max_a = if opts.area_limit { opts.max_area } else { -1.0 };
         let use_region_area = opts.area_limit;
-        let mut constrained_edges = HashSet::new();
-        for s in &mesh.segments {
-            constrained_edges.insert(edge_key(s.v0, s.v1));
-        }
+        let constrained_edges = mesh.segment_edge_set();
         let seg_count = mesh.segments.len();
         let vertex_count = mesh.vertices.len();
         Self {

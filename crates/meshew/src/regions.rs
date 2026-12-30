@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Hole removal and region assignment transliterated from `tangle.cpp`.
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 
 use crate::geometry::{PipelineState, locate_triangle};
 use meshew_io::geometry::edge_key;
@@ -15,10 +15,7 @@ pub fn remove_holes(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {
     }
     mesh.rebuild_adjacency();
 
-    let mut seg_edges = HashSet::new();
-    for s in &mesh.segments {
-        seg_edges.insert(edge_key(s.v0, s.v1));
-    }
+    let seg_edges = mesh.segment_edge_set();
     let mut remove = vec![false; mesh.triangles.len()];
 
     {
@@ -112,10 +109,7 @@ pub fn assign_regions(mesh: &mut Mesh, _opts: &Options, state: &PipelineState) {
     }
     mesh.rebuild_adjacency();
 
-    let mut seg_edges = HashSet::new();
-    for s in &mesh.segments {
-        seg_edges.insert(edge_key(s.v0, s.v1));
-    }
+    let seg_edges = mesh.segment_edge_set();
     for t in &mut mesh.triangles {
         t.region_attrib = 0.0;
         t.region_max_area = -1.0;

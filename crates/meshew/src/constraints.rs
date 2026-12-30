@@ -10,7 +10,7 @@
     clippy::neg_cmp_op_on_partial_ord
 )]
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::{EPS_SCALE, PipelineState};
@@ -287,10 +287,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
     {
         mesh.rebuild_adjacency();
         v2t = V2t::build(mesh);
-        let mut seg_set = HashSet::new();
-        for s in &mesh.segments {
-            seg_set.insert(edge_key(s.v0, s.v1));
-        }
+        let seg_set = mesh.segment_edge_set();
         let mut any_fixed = true;
         let mut flip_passes = 2 * mesh.segments.len() as i32 + 16;
         while any_fixed && {

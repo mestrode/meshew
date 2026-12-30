@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
-use meshew_io::mesh::Mesh;
+use meshew_io::mesh::{Mesh, PBCNodePair};
 
 fn build_directed_chain(mesh: &Mesh, seg_indices: &[i32]) -> Vec<i32> {
     if seg_indices.is_empty() {
@@ -340,6 +340,28 @@ pub fn extract_edges(mesh: &mut Mesh) {
             if nb < 0 || i < nb {
                 mesh.edges.push((t.v[j], t.v[(j + 1) % 3]));
                 mesh.edge_boundary.push(if nb < 0 { 1 } else { 0 });
+            }
+        }
+    }
+}
+
+pub(crate) fn build_output_pairs(mesh: &mut Mesh) {
+    let mut seen = BTreeSet::new();
+    for si in 0..mesh.segments.len() {
+        let s = mesh.segments[si].clone();
+        if s.pbc_type < 0 || s.pbc_partner < 0 {
+            continue;
+        }
+        let p = mesh.segments[s.pbc_partner as usize].clone();
+        let ends = [(s.v0, p.v1), (s.v1, p.v0)];
+        for (a, b) in ends {
+            let key = ((a.min(b), a.max(b)), s.pbc_type);
+            if seen.insert(key) {
+                mesh.pbc_pairs.push(PBCNodePair {
+                    node_a: a,
+                    node_b: b,
+                    type_: s.pbc_type,
+                });
             }
         }
     }
