@@ -19,6 +19,9 @@ contract its own crate boundary, unpublished, ahead of any second consumer.
   `#![forbid(unsafe_code)]`. It contains `Float256` and its private `U256`
   helpers, moved unchanged from `crates/meshew/src/float256.rs` (pure file
   move; amends the ADR 0007 meshew-core contents list).
+- Crate-internal layout: `src/lib.rs` (crate root, module declarations, the
+  `Float256` re-export), `src/float256.rs` (`Float256` and its C++-mirror
+  arithmetic), `src/u256.rs` (the private `U256` mantissa helpers).
 - Dependency direction: meshew -> meshew-float256. The meshew crate
   re-exports `Float256`, so the public `meshew::Float256` API and every
   consumer (predicates, differential harnesses, capi) are untouched.
