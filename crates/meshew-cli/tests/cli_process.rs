@@ -216,33 +216,38 @@ mod live_oracle {
         }
     }
 
-    /// Console pin: a successful, non-quiet run must reproduce the
-    /// oracle's stderr byte-for-byte, and the same output file name set.
-    /// The corpus parity never compares stderr, so this is the only pin
-    /// of the console lines (ADR 0020); the advisory floats went
-    /// through the ostream defaultfloat family in issue #74, closing
-    /// the last known divergence. One deliberate exclusion: the output
-    /// file BYTES stay unpinned here because a live-built oracle is
+    /// Console pin core (issue #79): run one fixture through the live
+    /// C++ oracle and the candidate and require the same exit code,
+    /// byte-identical stdout and stderr, and the same output file name
+    /// set. The corpus parity never compares stderr (the logs live
+    /// outside the snapshot root), so these process-level pins are the
+    /// only tripwires for the console lines (ADR 0020); the advisory
+    /// floats went through the ostream defaultfloat family in issue #74,
+    /// closing the last known divergence. One deliberate exclusion: the
+    /// output file BYTES stay unpinned because a live-built oracle is
     /// compiler-environment-sensitive (the quality runner's gcc differs
     /// from the pinned corpus toolchain and shifted a .node coordinate
     /// by two bytes); byte identity is gated by the parity job with the
     /// pinned toolchain.
-    #[test]
-    fn successful_run_stderr_matches_the_live_cpp_oracle() {
-        let root = repo_root();
-        let fixture = root.join("vendor/tangle/myExample.poly");
-        let base = std::env::temp_dir().join(format!("meshew-cli-console-{}", std::process::id()));
+    fn assert_console_matches_oracle(tag: &str, fixture: &Path, args: &[&str]) {
+        let file_name = fixture
+            .file_name()
+            .expect("fixture file name")
+            .to_str()
+            .expect("UTF-8 fixture name");
+        let base =
+            std::env::temp_dir().join(format!("meshew-cli-console-{tag}-{}", std::process::id()));
         let oracle_dir = base.join("oracle");
         let candidate_dir = base.join("candidate");
         for dir in [&oracle_dir, &candidate_dir] {
             fs::create_dir_all(dir).expect("create run directory");
-            fs::copy(&fixture, dir.join("myExample.poly")).expect("copy fixture");
+            fs::copy(fixture, dir.join(file_name)).expect("copy fixture");
         }
-        let oracle = run_in(&oracle_dir, oracle_binary(), &["-pq30e", "myExample.poly"]);
+        let oracle = run_in(&oracle_dir, oracle_binary(), args);
         let candidate = run_in(
             &candidate_dir,
             Path::new(env!("CARGO_BIN_EXE_meshew")),
-            &["-pq30e", "myExample.poly"],
+            args,
         );
         assert_eq!(
             oracle.status.code(),
@@ -260,6 +265,55 @@ mod live_oracle {
             "output file set differs"
         );
         fs::remove_dir_all(&base).expect("clean run directory");
+    }
+
+    /// Console pin: a successful, non-quiet run must reproduce the
+    /// oracle's stderr byte-for-byte, and the same output file name set.
+    #[test]
+    fn successful_run_stderr_matches_the_live_cpp_oracle() {
+        let fixture = repo_root().join("vendor/tangle/myExample.poly");
+        assert_console_matches_oracle("success", &fixture, &["-pq30e", "myExample.poly"]);
+    }
+
+    /// Console pin, scoped to the min-angle warning site (options.rs):
+    /// a requested angle above the MINANGLE_MAX_VAL = 33.8 termination
+    /// limit must warn through the ostream-default float family and the
+    /// run must otherwise match the oracle byte-for-byte (issue #79).
+    /// Independent of the pin above: a divergence in one console-float
+    /// site must not mask the others.
+    #[test]
+    fn min_angle_warning_run_stderr_matches_the_live_cpp_oracle() {
+        let fixture = repo_root().join("vendor/tangle/myExample.poly");
+        assert_console_matches_oracle("min-angle", &fixture, &["-pq40e", "myExample.poly"]);
+    }
+
+    /// Console pin, scoped to the UNENFORCED listing site (constraints.rs:
+    /// four coordinates plus the segment length, all through the
+    /// ostream-default float family) and the refusal tail in pipeline.rs
+    /// (issue #79). The fixture's two segments converge from a 1e-9
+    /// near-duplicate pair onto a vertex just outside the bottom edge,
+    /// so both cross that edge about 4e-14 apart; the PSLG cleanup's
+    /// second crossing snap lands on the first intersection vertex, the
+    /// start endpoint of the edge piece it splits, leaving a zero-length
+    /// sub-segment behind (the degenerate-segment removal has already
+    /// run). The piece is unenforceable and unsplittable, the retry loop
+    /// exhausts itself, and the run refuses with exit code 4 and no
+    /// output files.
+    #[test]
+    fn unenforced_refusal_stderr_matches_the_live_cpp_oracle() {
+        let fixture = repo_root().join("crates/meshew-cli/tests/fixtures/unenforced-snap.poly");
+        assert_console_matches_oracle("unenforced", &fixture, &["-p", "unenforced-snap.poly"]);
+    }
+
+    /// Console pin, scoped to the arc-angle warning site (poly_reader.rs,
+    /// issue #79): both clamp bounds of the arc discretization warning,
+    /// 270 deg clamped to 180 and 0.5 deg clamped to 1. The fixture is
+    /// the readers' arc-clamp corpus fixture; meshing it refuses with
+    /// "encloses no area" (exit 4), which this pin covers as well.
+    #[test]
+    fn arc_angle_warning_run_stderr_matches_the_live_cpp_oracle() {
+        let fixture = repo_root().join("crates/meshew/tests/fixtures/readers/arc-clamp.poly");
+        assert_console_matches_oracle("arc-angle", &fixture, &["-p", "arc-clamp.poly"]);
     }
 }
 
