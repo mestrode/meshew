@@ -140,3 +140,7 @@ _Avoid_: node degree, vertex order
 **Quality score**:
 The composite 0..=100 number of the statistics block (issue #86, ADR 0023): 100 * (0.5*mean(q) + 0.3*p1(q) + 0.2*gradation), with q the quality coefficient over all live triangles (degenerates as 0), p1 its first percentile (the strict minimum below 100 triangles), and the gradation term over interior adjacent pairs; a heuristic summary, not a physical error bound, printed with its sub-terms so it stays explainable.
 _Avoid_: mesh grade, quality index
+
+**Weak spots**:
+The conditional hint section of the statistics block (issue #90, ADR 0025): located constraint violators, degenerate triangles and gradation pairs above 2, each with a document-coordinate location (triangle centroid, vertex mean, or shared-edge midpoint) so the user can find and fix them; capped at ten entries per list with `... and N more` summaries, and absent on a clean mesh.
+_Avoid_: defect list, error locations
