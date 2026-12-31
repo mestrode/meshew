@@ -765,6 +765,15 @@ impl<'a> Refiner<'a> {
     fn run(&mut self) -> Result<(), TangleError> {
         let nv = self.mesh.vertices.len() as i32;
         let nt = self.mesh.triangles.len() as i32;
+        let (lfs, bg_size) = self.compute_lfs(nv, nt);
+        self.estimate_steiner_cap(nv, nt, &lfs, &bg_size);
+        self.init_encroach_grid();
+        self.detect_acute_apices();
+        let (dbg_insert, dbg_encroach, dbg_skip, dbg_fail) = self.quality_pass();
+        self.finish_quality_pass(dbg_insert, dbg_encroach, dbg_skip, dbg_fail)
+    }
+
+    fn compute_lfs(&mut self, nv: i32, nt: i32) -> (Vec<f64>, Vec<f64>) {
         let v2t = V2t::build(self.mesh);
 
         let bb_diag;
@@ -862,7 +871,10 @@ impl<'a> Refiner<'a> {
                 bg_size[vi] = cpp_min(bg_size[vi], med_r);
             }
         }
+        (lfs, bg_size)
+    }
 
+    fn estimate_steiner_cap(&mut self, nv: i32, nt: i32, lfs: &[f64], bg_size: &[f64]) {
         let alpha = 3.0f64.sqrt() / 4.0;
         let pi_over_alpha = std::f64::consts::PI / alpha;
         let cos_min_angle = (self.min_ang * std::f64::consts::PI / 180.0).cos();
@@ -1018,7 +1030,9 @@ impl<'a> Refiner<'a> {
                 self.mesh.vertices.reserve((est_cap * 0.7) as usize + 64);
             }
         }
+    }
 
+    fn init_encroach_grid(&mut self) {
         self.acute_apices = HashSet::new();
         self.shell_apex = vec![-1; self.mesh.vertices.len()];
         for v in &self.mesh.vertices {
@@ -1078,7 +1092,9 @@ impl<'a> Refiner<'a> {
             self.seg_adj[s.v0 as usize].push(s.v1);
             self.seg_adj[s.v1 as usize].push(s.v0);
         }
+    }
 
+    fn detect_acute_apices(&mut self) {
         {
             let mut vert_segs: BTreeMap<i32, Vec<i32>> = BTreeMap::new();
             for si in 0..self.mesh.segments.len() as i32 {
@@ -1121,7 +1137,9 @@ impl<'a> Refiner<'a> {
                 }
             }
         }
+    }
 
+    fn quality_pass(&mut self) -> (i32, i32, i32, i32) {
         let offconst = if self.min_ang > 0.0 {
             0.475
                 * ((1.0 + (self.min_ang * std::f64::consts::PI / 180.0).cos())
@@ -1412,7 +1430,16 @@ impl<'a> Refiner<'a> {
                 }
             }
         }
+        (dbg_insert, dbg_encroach, dbg_skip, dbg_fail)
+    }
 
+    fn finish_quality_pass(
+        &mut self,
+        dbg_insert: i32,
+        dbg_encroach: i32,
+        dbg_skip: i32,
+        dbg_fail: i32,
+    ) -> Result<(), TangleError> {
         let mut stopped_short: Option<TangleError> = None;
         if self.steiner_count >= self.max_steiner && self.n_q > 0 {
             let mut left = 0i64;
