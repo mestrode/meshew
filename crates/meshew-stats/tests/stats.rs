@@ -47,6 +47,40 @@ fn scalene_mesh() -> Mesh {
     mesh
 }
 
+/// One equilateral triangle with side 1.
+fn equilateral_mesh() -> Mesh {
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    mesh.vertices.push(point(1.0, 0.0));
+    mesh.vertices.push(point(0.5, SQRT_3 / 2.0));
+    mesh.triangles.push(tri(0, 1, 2));
+    mesh
+}
+
+/// One collinear (degenerate) triangle: zero area, positive perimeter.
+fn collinear_mesh() -> Mesh {
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    mesh.vertices.push(point(1.0, 0.0));
+    mesh.vertices.push(point(2.0, 0.0));
+    mesh.triangles.push(tri(0, 1, 2));
+    mesh
+}
+
+/// The 4:1 gradation fixture: a big triangle (0,0),(1,0),(2,2*sqrt(3))
+/// with longest edge 4 sharing its shortest edge with a small one
+/// (0,0),(1,0),(0.5,0.1) of longest edge 1 (the shared edge itself).
+fn four_to_one_mesh() -> Mesh {
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    mesh.vertices.push(point(1.0, 0.0));
+    mesh.vertices.push(point(2.0, 2.0 * SQRT_3));
+    mesh.vertices.push(point(0.5, 0.1));
+    mesh.triangles.push(tri(0, 1, 2));
+    mesh.triangles.push(tri(0, 1, 3));
+    mesh
+}
+
 #[test]
 fn right_isosceles_counts_and_areas_match_hand_computation() {
     let report = from_mesh(&right_isosceles_mesh());
@@ -125,12 +159,7 @@ fn scalene_histogram_bins_match_hand_computation() {
 
 #[test]
 fn equilateral_triangle_is_the_perfect_shape() {
-    let mut mesh = Mesh::default();
-    mesh.vertices.push(point(0.0, 0.0));
-    mesh.vertices.push(point(1.0, 0.0));
-    mesh.vertices.push(point(0.5, SQRT_3 / 2.0));
-    mesh.triangles.push(tri(0, 1, 2));
-    let report = from_mesh(&mesh);
+    let report = from_mesh(&equilateral_mesh());
     assert!((report.total_area - SQRT_3 / 4.0).abs() < 1e-12);
     let angles = report.angles.expect("angles");
     assert!((angles.min - 60.0).abs() < 1e-9);
@@ -196,12 +225,16 @@ fn empty_mesh_reports_zero_counts_without_metrics() {
     assert!(report.radius_ratio.is_none());
     assert!(report.quality_coefficient.is_none());
     assert!(report.edge_lengths.is_none());
+    assert!(report.gradation.is_none());
+    assert!(report.valence.is_none());
+    assert!(report.quality_score.is_none());
     let text = report.to_string();
     assert!(text.starts_with(
         "Statistics: 0 vertices, 0 triangles, 0 segments, 0 boundary edges, 0 unused vertices\n"
     ));
+    assert!(text.contains("  Degenerate triangles: 0\n"));
     assert!(text.contains("  Steiner points: n/a\n"));
-    assert_eq!(text.lines().count(), 2);
+    assert_eq!(text.lines().count(), 3);
 }
 
 #[test]
@@ -212,6 +245,7 @@ fn display_renders_the_pinned_block_format() {
         text,
         concat!(
             "Statistics: 3 vertices, 1 triangles, 0 segments, 3 boundary edges, 0 unused vertices\n",
+            "  Degenerate triangles: 0\n",
             "  Areas: total=0.5 min=0.5 max=0.5 mean=0.5\n",
             "  Angles (deg): min=45.0000 max=90.0000 mean=60.0000\n",
             "  Angle histogram (deg): [0,10):0 [10,20):0 [20,30):0 [30,45):0 [45,60):2 [60,90]:1\n",
@@ -222,7 +256,9 @@ fn display_renders_the_pinned_block_format() {
             "  Radius ratio (2r/R): min=0.8284271247461901 max=0.8284271247461901 mean=0.8284271247461901\n",
             "  Quality coefficient (4*sqrt(3)*A/sum(l^2)): min=0.8660254037844386 max=0.8660254037844386 mean=0.8660254037844386\n",
             "  Edge lengths: min=1 max=1.4142135623730951 mean=1.1380711874576983\n",
-            "  Steiner points: n/a\n"
+            "  Vertex valence: min=2 max=2 mean=2, irregular interior (!=6): 0, irregular boundary (!=4): 3\n",
+            "  Steiner points: n/a\n",
+            "  Quality score: 89/100 (shape mean 0.8660, shape p1 0.8660, gradation 1.0000)\n"
         )
     );
 }
@@ -289,4 +325,144 @@ fn all_degenerate_mesh_renders_without_panicking() {
     ));
     assert!(!text.contains("  Areas:"));
     assert!(text.contains("  Steiner points: n/a\n"));
+}
+
+/// The unit square (0,0),(1,0),(1,1),(0,1) split by the diagonal
+/// (0,2): two right isosceles triangles, one interior edge, both
+/// adjacent h = sqrt(2).
+fn square_pair_mesh() -> Mesh {
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    mesh.vertices.push(point(1.0, 0.0));
+    mesh.vertices.push(point(1.0, 1.0));
+    mesh.vertices.push(point(0.0, 1.0));
+    mesh.triangles.push(tri(0, 1, 2));
+    mesh.triangles.push(tri(0, 2, 3));
+    mesh
+}
+
+#[test]
+fn square_pair_gradation_and_valence_match_hand_computation() {
+    let report = from_mesh(&square_pair_mesh());
+    assert_eq!(report.n_degenerate, 0);
+    // Interior edge (0,2): both adjacent longest edges sqrt(2) -> ratio 1.
+    let gradation = report.gradation.expect("one interior pair");
+    assert_eq!(gradation.n_pairs, 1);
+    assert!((gradation.max_ratio - 1.0).abs() < 1e-12);
+    assert!((gradation.mean_ratio - 1.0).abs() < 1e-12);
+    assert_eq!(gradation.n_above_2, 0);
+    // Degrees over unique edges: v0: 3, v1: 2, v2: 3, v3: 2; every
+    // vertex is a boundary vertex, none reaches the boundary ideal 4.
+    let valence = report.valence.expect("valence over used vertices");
+    assert_eq!((valence.min, valence.max), (2, 3));
+    assert!((valence.mean - 2.5).abs() < 1e-12);
+    assert_eq!(valence.n_boundary, 4);
+    assert_eq!(valence.irregular_interior, 0);
+    assert_eq!(valence.irregular_boundary, 4);
+}
+
+#[test]
+fn four_to_one_gradation_pair_matches_hand_computation() {
+    // Longest edges 4 and 1 (the shared edge itself): ratio exactly 4.
+    let report = from_mesh(&four_to_one_mesh());
+    let gradation = report.gradation.expect("one interior pair");
+    assert_eq!(gradation.n_pairs, 1);
+    assert!((gradation.max_ratio - 4.0).abs() < 1e-12);
+    assert!((gradation.mean_ratio - 4.0).abs() < 1e-12);
+    assert_eq!(gradation.n_above_2, 1);
+}
+
+#[test]
+fn collinear_triangle_is_degenerate_without_shape_sections() {
+    let report = from_mesh(&collinear_mesh());
+    assert_eq!(report.n_triangles, 1);
+    assert_eq!(report.n_degenerate, 1);
+    assert_eq!(report.total_area, 0.0);
+    let areas = report.areas.expect("areas exist for every live triangle");
+    assert_eq!((areas.min, areas.max, areas.mean), (0.0, 0.0, 0.0));
+    assert!(report.angles.is_none());
+    assert!(report.aspect_ratio.is_none());
+    assert!(report.radius_ratio.is_none());
+    assert!(report.quality_coefficient.is_none());
+    // Three boundary edges, no interior pair, degrees 2/2/2.
+    assert!(report.gradation.is_none());
+    let valence = report.valence.expect("valence over used vertices");
+    assert_eq!((valence.min, valence.max), (2, 2));
+    assert_eq!(valence.n_boundary, 3);
+    assert_eq!(valence.irregular_boundary, 3);
+}
+
+#[test]
+fn single_triangle_has_no_gradation_pair_and_boundary_valence() {
+    let report = from_mesh(&right_isosceles_mesh());
+    assert_eq!(report.n_degenerate, 0);
+    assert!(report.gradation.is_none());
+    let valence = report.valence.expect("valence over used vertices");
+    assert_eq!((valence.min, valence.max, valence.n_boundary), (2, 2, 3));
+    assert_eq!(valence.irregular_interior, 0);
+    assert_eq!(valence.irregular_boundary, 3);
+}
+
+#[test]
+fn equilateral_rhombus_scores_the_perfect_100() {
+    // Rhombus (0,0),(1,0),(1.5,sqrt(3)/2),(0.5,sqrt(3)/2) as two
+    // equilateral triangles over the diagonal (1,3): q = 1 everywhere,
+    // adjacent h ratio 1, so every term is full.
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    mesh.vertices.push(point(1.0, 0.0));
+    mesh.vertices.push(point(1.5, SQRT_3 / 2.0));
+    mesh.vertices.push(point(0.5, SQRT_3 / 2.0));
+    mesh.triangles.push(tri(0, 1, 3));
+    mesh.triangles.push(tri(1, 2, 3));
+    let report = from_mesh(&mesh);
+    let score = report.quality_score.expect("score with live triangles");
+    assert_eq!(score.score, 100);
+    assert!((score.shape_mean - 1.0).abs() < 1e-12);
+    assert!((score.shape_p1 - 1.0).abs() < 1e-12);
+    assert!((score.gradation - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn four_to_one_pair_scores_by_hand_computation() {
+    // The 4:1 gradation fixture: q_big = 4*sqrt(3)*sqrt(3)/(1+13+16)
+    // = 0.4, q_small = 4*sqrt(3)*0.05/(1+0.26+0.26); two samples, so
+    // p1 is the strict minimum (the smaller q); the gradation term is
+    // clamp((4-4)/2) = 0. 100*(0.5*mean + 0.3*p1) = 22.53... -> 23.
+    let report = from_mesh(&four_to_one_mesh());
+    let score = report.quality_score.expect("score with live triangles");
+    let q_big = 4.0 * SQRT_3 * SQRT_3 / 30.0; // area sqrt(3), sides 1, 13, 16
+    let q_small = 4.0 * SQRT_3 * 0.05 / 1.52; // area 0.05, sides 1, 0.26, 0.26
+    assert!((score.shape_mean - (q_big + q_small) / 2.0).abs() < 1e-12);
+    assert!((score.shape_p1 - q_small).abs() < 1e-12);
+    assert!(score.gradation.abs() < 1e-12);
+    assert_eq!(score.score, 23);
+}
+
+#[test]
+fn all_degenerate_mesh_scores_zero() {
+    let report = from_mesh(&collinear_mesh());
+    let score = report.quality_score.expect("score with live triangles");
+    assert_eq!(score.score, 0);
+    assert_eq!(score.shape_mean, 0.0);
+    assert_eq!(score.shape_p1, 0.0);
+    assert_eq!(score.gradation, 0.0);
+}
+
+#[test]
+fn single_equilateral_triangle_scores_100_with_vacuous_gradation() {
+    let report = from_mesh(&equilateral_mesh());
+    let score = report.quality_score.expect("score with live triangles");
+    // No interior pair: the gradation term is vacuously full.
+    assert_eq!(score.score, 100);
+    assert!((score.gradation - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn mesh_without_triangles_has_no_score() {
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    let report = from_mesh(&mesh);
+    assert_eq!(report.n_triangles, 0);
+    assert!(report.quality_score.is_none());
 }
