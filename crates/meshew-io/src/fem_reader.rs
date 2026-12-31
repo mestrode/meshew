@@ -22,7 +22,7 @@ use crate::mesh::{
 use crate::number_format::defaultfloat6;
 use crate::strtod_impl::strtod;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, HashSet};
 use std::io::Read;
 
 /// The FEMM input extensions, in the vendor probe order (vendor/tangle/
@@ -766,8 +766,8 @@ fn build_age_info(state: &FemState, pts: &[Point]) -> BTreeMap<i32, AGEInfo> {
 }
 
 /// Collects the arc indices belonging to any AGE boundary property.
-fn collect_age_arc_indices(age_info_map: &BTreeMap<i32, AGEInfo>) -> BTreeSet<usize> {
-    let mut age_arc_indices = BTreeSet::new();
+fn collect_age_arc_indices(age_info_map: &BTreeMap<i32, AGEInfo>) -> HashSet<usize> {
+    let mut age_arc_indices = HashSet::new();
     for info in age_info_map.values() {
         for &ai in &info.arc_indices {
             age_arc_indices.insert(ai);
@@ -833,7 +833,7 @@ fn discretize_arcs_and_ranges(
     state: &FemState,
     pts: &mut Vec<Point>,
     segs: &mut Vec<Segment>,
-    age_arc_indices: &BTreeSet<usize>,
+    age_arc_indices: &HashSet<usize>,
     arc_chord_override: &[i32],
 ) -> Vec<(i32, i32)> {
     let mut fem_arc_range = vec![(0_i32, 0_i32); state.arcs.len()];

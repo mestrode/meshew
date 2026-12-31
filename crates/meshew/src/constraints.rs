@@ -10,7 +10,7 @@
     clippy::neg_cmp_op_on_partial_ord
 )]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::{EPS_SCALE, PipelineState};
@@ -484,7 +484,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
             }
 
             let mut poly: Vec<i32> = vec![];
-            let mut used_edges: BTreeSet<i32> = BTreeSet::new();
+            let mut used_edges: HashSet<i32> = HashSet::new();
             let start_v = bnd_edges[0].v0;
             let mut cur_v = start_v;
             let mut prev_v = -1;
@@ -594,7 +594,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
             }
 
             if !new_tris.is_empty() {
-                let on_poly: BTreeSet<i32> = poly.iter().copied().collect();
+                let on_poly: HashSet<i32> = poly.iter().copied().collect();
                 let mut enclosed: BTreeSet<i32> = BTreeSet::new();
                 for &ti in &crossed_set {
                     for j in 0..3 {
@@ -714,7 +714,7 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
                     mesh.triangles[s].neighbors = [-1, -1, -1];
                 }
 
-                let mut edge_map2: BTreeMap<(i32, i32), (i32, i32)> = BTreeMap::new();
+                let mut edge_map2: HashMap<(i32, i32), (i32, i32)> = HashMap::new();
                 for i in 0..total_new as usize {
                     let s = slots[i] as usize;
                     for j in 0..3 {

@@ -14,7 +14,7 @@ use crate::abi::TANGLE_ERR_USAGE;
 use crate::abi::c_int;
 use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Marker, Mesh, Options, TangleError};
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::ffi::CString;
 
 /// A call-site failure with the exact status code and message text the C++
@@ -332,12 +332,12 @@ pub fn export_mesh(
         // Edge markers by the rule writeEdgeFile uses: a segment's own marker;
         // a boundary edge gets at least 1; an interior non-segment edge 0.
         let ne = mesh.edges.len();
-        let mut seg_marker: BTreeMap<(i32, i32), i32> = BTreeMap::new();
+        let mut seg_marker: HashMap<(i32, i32), i32> = HashMap::new();
         for segment in &mesh.segments {
             seg_marker.insert(edge_key(segment.v0, segment.v1), segment.marker.as_raw());
         }
         let have_flags = mesh.edge_boundary.len() == ne;
-        let mut edge_count: BTreeMap<(i32, i32), i32> = BTreeMap::new();
+        let mut edge_count: HashMap<(i32, i32), i32> = HashMap::new();
         if !have_flags {
             for triangle in &mesh.triangles {
                 if triangle.v[0] < 0 {

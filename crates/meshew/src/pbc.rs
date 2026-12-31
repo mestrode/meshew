@@ -5,7 +5,7 @@
 // Stage 0 preserves the C++ nesting and index loops.
 #![allow(clippy::collapsible_if, clippy::needless_range_loop)]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
@@ -15,8 +15,8 @@ fn build_directed_chain(mesh: &Mesh, seg_indices: &[i32]) -> Vec<i32> {
     if seg_indices.is_empty() {
         return vec![];
     }
-    let mut from_v0: BTreeMap<i32, Vec<i32>> = BTreeMap::new();
-    let mut degree: BTreeMap<i32, i32> = BTreeMap::new();
+    let mut from_v0: HashMap<i32, Vec<i32>> = HashMap::new();
+    let mut degree: HashMap<i32, i32> = HashMap::new();
     for &si in seg_indices {
         let s = &mesh.segments[si as usize];
         from_v0.entry(s.v0).or_default().push(si);
@@ -44,7 +44,7 @@ fn build_directed_chain(mesh: &Mesh, seg_indices: &[i32]) -> Vec<i32> {
         return vec![];
     }
     let mut chain = vec![start_node];
-    let mut visited = BTreeSet::new();
+    let mut visited = HashSet::new();
     let mut cur_node = start_node;
     loop {
         let mut found = false;
@@ -135,7 +135,7 @@ pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh) {
         }
     }
 
-    let mut pbc_edge_seg: BTreeMap<(i32, i32), i32> = BTreeMap::new();
+    let mut pbc_edge_seg: HashMap<(i32, i32), i32> = HashMap::new();
     for si in 0..mesh.segments.len() as i32 {
         let s = &mesh.segments[si as usize];
         if s.pbc_type >= 0 {
@@ -149,7 +149,7 @@ pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh) {
         }
     }
     let mut bdry_pairs: Vec<BdryPair> = vec![];
-    let mut cross_markers = BTreeSet::new();
+    let mut cross_markers = HashSet::new();
     for d in &mesh.pbc_defs {
         if d.marker_a != d.marker_b {
             cross_markers.insert(d.marker_a);
@@ -346,7 +346,7 @@ pub fn extract_edges(mesh: &mut Mesh) {
 }
 
 pub(crate) fn build_output_pairs(mesh: &mut Mesh) {
-    let mut seen = BTreeSet::new();
+    let mut seen = HashSet::new();
     for si in 0..mesh.segments.len() {
         let s = mesh.segments[si].clone();
         if s.pbc_type < 0 || s.pbc_partner < 0 {
