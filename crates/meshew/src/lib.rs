@@ -29,7 +29,7 @@ pub use constraints::enforce_constraints;
 #[doc(hidden)]
 pub use cpp_sort::{cpp_heap_sort_by, cpp_sort_by};
 pub use delaunay::build_delaunay;
-pub use geometry::{PipelineState, locate_triangle};
+pub use geometry::{PipelineState, locate_triangle, min_angle};
 pub use insertion::insert_point_lawson;
 pub use jettison::jettison_unused;
 pub use meshew_float256::Float256;

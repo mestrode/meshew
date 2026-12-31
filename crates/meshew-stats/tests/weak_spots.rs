@@ -79,8 +79,8 @@ fn area_violator_spot_carries_location_limit_region_and_severity() {
     assert_eq!(v.area_spots.len(), 1);
     let spot = v.area_spots[0];
     // Centroid of (0,0),(1,0),(0,1).
-    assert!((spot.x - 1.0 / 3.0).abs() < 1e-12);
-    assert!((spot.y - 1.0 / 3.0).abs() < 1e-12);
+    assert!((spot.loc.x - 1.0 / 3.0).abs() < 1e-12);
+    assert!((spot.loc.y - 1.0 / 3.0).abs() < 1e-12);
     assert!((spot.area - 0.5).abs() < 1e-12);
     assert!((spot.limit - 0.1).abs() < 1e-12);
     assert_eq!(spot.region, 7.0);
@@ -104,8 +104,8 @@ fn angle_violator_spot_carries_angle_and_target() {
     assert_eq!(v.angle_violations, 1);
     assert_eq!(v.angle_spots.len(), 1);
     let spot = v.angle_spots[0];
-    assert!((spot.x - 2.0 / 3.0).abs() < 1e-12);
-    assert!((spot.y - 1.0 / 3.0).abs() < 1e-12);
+    assert!((spot.loc.x - 2.0 / 3.0).abs() < 1e-12);
+    assert!((spot.loc.y - 1.0 / 3.0).abs() < 1e-12);
     assert!((spot.angle_deg - 26.56505117707799).abs() < 1e-9);
     assert_eq!(spot.target_deg, 30.0);
     // Exact-path severity: (target - angle)/target + 1.
@@ -130,8 +130,8 @@ fn area_spots_are_worst_first_with_walk_order_ties() {
     // Equal severity: the stable sort keeps the triangle walk order.
     let mesh = strip_of_violators(&[1.0, 2.0], &[0.1, 0.1]);
     let v = violations_from_options(&mesh, &opts).expect("area limit requested");
-    assert!((v.area_spots[0].x - 1.0 / 3.0).abs() < 1e-12);
-    assert!((v.area_spots[1].x - (10.0 + 1.0 / 3.0)).abs() < 1e-12);
+    assert!((v.area_spots[0].loc.x - 1.0 / 3.0).abs() < 1e-12);
+    assert!((v.area_spots[1].loc.x - (10.0 + 1.0 / 3.0)).abs() < 1e-12);
 }
 
 #[test]
@@ -139,8 +139,8 @@ fn degenerate_spot_is_the_vertex_mean() {
     let report = from_mesh(&collinear_mesh());
     assert_eq!(report.weak_spots.degenerate.len(), 1);
     let spot = report.weak_spots.degenerate[0];
-    assert!((spot.x - 1.0).abs() < 1e-12);
-    assert!((spot.y - 0.0).abs() < 1e-12);
+    assert!((spot.loc.x - 1.0).abs() < 1e-12);
+    assert!((spot.loc.y - 0.0).abs() < 1e-12);
 }
 
 #[test]
@@ -148,8 +148,8 @@ fn gradation_spot_is_the_shared_edge_midpoint() {
     let report = from_mesh(&five_to_one_mesh());
     assert_eq!(report.weak_spots.gradation.len(), 1);
     let spot = report.weak_spots.gradation[0];
-    assert!((spot.x - 0.5).abs() < 1e-12);
-    assert!((spot.y - 0.0).abs() < 1e-12);
+    assert!((spot.loc.x - 0.5).abs() < 1e-12);
+    assert!((spot.loc.y - 0.0).abs() < 1e-12);
     assert!((spot.ratio - 5.0).abs() < 1e-12);
 }
 

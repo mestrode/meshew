@@ -56,6 +56,44 @@ fn binary_prints_the_report_block_on_stdout() {
 }
 
 #[test]
+fn binary_prints_the_mesh_internal_weak_spots() {
+    // One collinear triangle: the pipeline cannot produce it, so the
+    // pair is written directly (issue #90's post-hoc pin).
+    let dir = fixture_dir("degenerate");
+    std::fs::write(
+        dir.join("degenerate.node"),
+        "3 2 0 0
+1 0 0
+2 1 0
+3 2 0
+",
+    )
+    .expect("write node");
+    std::fs::write(
+        dir.join("degenerate.ele"),
+        "1 3 0
+1 1 2 3
+",
+    )
+    .expect("write ele");
+    let output = Command::new(env!("CARGO_BIN_EXE_meshew-stats"))
+        .arg(dir.join("degenerate.node"))
+        .output()
+        .expect("run meshew-stats");
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8 stdout");
+    assert!(stdout.contains(
+        "  Degenerate triangles: 1
+"
+    ));
+    assert!(stdout.contains(
+        "  Weak spots (degenerate): 1 triangles
+    (1, 0)
+"
+    ));
+}
+
+#[test]
 fn binary_without_the_ele_sibling_fails_with_nofile() {
     let dir = fixture_dir("noele");
     std::fs::write(

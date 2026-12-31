@@ -40,7 +40,12 @@ fn cpp_clamp(value: f64, low: f64, high: f64) -> f64 {
     }
 }
 
-pub(crate) fn min_angle(a: &Point, b: &Point, c: &Point, state: &PipelineState) -> f64 {
+/// The smallest interior angle of one triangle in degrees, with the
+/// vendor's epsilon guard (a side shorter than "state.eps" reports
+/// 0). Promoted from "pub(crate)" for the stats crate's weak spots
+/// (issue #90): the displayed angle is the detector's own, never a
+/// reimplementation.
+pub fn min_angle(a: &Point, b: &Point, c: &Point, state: &PipelineState) -> f64 {
     let la = ((b.x - c.x) * (b.x - c.x) + (b.y - c.y) * (b.y - c.y)).sqrt();
     let lb = ((a.x - c.x) * (a.x - c.x) + (a.y - c.y) * (a.y - c.y)).sqrt();
     let lc = ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).sqrt();

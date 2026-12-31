@@ -31,18 +31,28 @@ hand (issue #90, 2026-12-31).
   - **Gradation pairs above 2** (mesh-internal): up to 10 shared-edge
     midpoints with the h ratio, worst first; the shared edge is where
     the size jump happens.
-- Data model: `WeakSpots { degenerate, gradation }` on
-  `StatsReport`, filled by the single `from_mesh` walk, so the
+- Data model: every spot carries a `Location` (x, y) in document
+  coordinates; `WeakSpots { degenerate, gradation }` on
+  `StatsReport` is filled by the single `from_mesh` walk, so the
   post-hoc binary shows the mesh-internal criteria too; the constraint
   spots extend `Violations` with `area_spots`/`angle_spots` in the
   one `tri_metric` recount (`Copy` dropped). Region aggregates are
-  a pure render-time function of the area spots.
+  a private render-time function of the area spots; its line shows the
+  limit of the region's worst violator, so with mixed effective limits
+  inside one region (lfs or global `-a` mixing) it speaks for that
+  worst violator, not every entry.
 - Sorting is severity desc with the collection order (triangle walk,
   BTreeMap edge order) as the deterministic tie-break; every list caps
   at 10 with an `... and N more` line. Top-10 is fixed, no new
   switch.
 - Locations are document coordinates: the pipeline adds the
   bounding-box shift back at the end, so GUI and report agree.
+- The displayed angle is the detector's own: the core `min_angle`
+  (the exact path behind `tri_metric`) is promoted from
+  `pub(crate)` to `pub` for the stats crate, so the printed number
+  can never disagree with the violation decision. Its epsilon guard
+  (a side shorter than `state.eps`) also replaces the local NaN
+  fallback for repeated-vertex degenerates.
 - Region identification is the `region_attrib` number; FEMM block
   names stay out of scope (a fem_reader extension would be its own
   rung).
