@@ -62,7 +62,16 @@ fn main() -> ExitCode {
         report.jettisoned = Some(jettisoned);
         report.reconstructed = true;
     }
-    print!("{report}");
+    // The styled block (ADR 0024): anstream strips the palette when
+    // stdout is piped, redirected or NO_COLOR is set, so the plain
+    // block and every captured consumer stay byte-identical.
+    let mut stdout = anstream::stdout();
+    if let Err(error) = meshew_stats::write_report(&report, &mut stdout) {
+        eprintln!("meshew-stats: cannot write the report: {error}");
+        // A write failure is its own code, distinct from the usage (1)
+        // and read-error (2, 3) codes of the input path (ADR 0024).
+        return ExitCode::from(4);
+    }
     ExitCode::SUCCESS
 }
 

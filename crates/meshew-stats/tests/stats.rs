@@ -6,7 +6,7 @@
 //! paper, never recomputed the way the code under test does it.
 
 use meshew_io::mesh::{Mesh, Options, Point, Triangle};
-use meshew_stats::{AngleHistogram, from_mesh, violations_from_options};
+use meshew_stats::{AngleHistogram, StatsReport, from_mesh, violations_from_options};
 
 /// sqrt(3) as the f64 nearest value (std's SQRT_3 is still unstable).
 const SQRT_3: f64 = 1.7320508075688772;
@@ -462,4 +462,76 @@ fn mesh_without_triangles_has_no_score() {
     let report = from_mesh(&mesh);
     assert_eq!(report.n_triangles, 0);
     assert!(report.quality_score.is_none());
+}
+
+fn styled_always(report: &StatsReport) -> String {
+    let mut colored = Vec::new();
+    {
+        let mut stream = anstream::AutoStream::new(&mut colored, anstream::ColorChoice::Always);
+        meshew_stats::write_report(report, &mut stream).expect("write styled report");
+    }
+    String::from_utf8(colored).expect("UTF-8")
+}
+
+#[test]
+fn stripped_styled_block_is_byte_identical_to_the_plain_block() {
+    // ADR 0024: the styled console variant differs from Display only
+    // in the palette; anstream with ColorChoice::Never strips it, so
+    // every piped or NO_COLOR consumer sees the plain block. Every
+    // layout shape: single triangle, square pair, all-degenerate,
+    // the 4:1 pair, and the empty mesh.
+    for mesh in [
+        right_isosceles_mesh(),
+        square_pair_mesh(),
+        collinear_mesh(),
+        four_to_one_mesh(),
+        Mesh::default(),
+    ] {
+        let report = from_mesh(&mesh);
+        let plain = report.to_string();
+        let mut stripped = Vec::new();
+        {
+            let mut stream = anstream::AutoStream::new(&mut stripped, anstream::ColorChoice::Never);
+            meshew_stats::write_report(&report, &mut stream).expect("write styled report");
+        }
+        assert_eq!(String::from_utf8(stripped).expect("UTF-8"), plain);
+    }
+}
+
+#[test]
+fn styled_block_carries_the_palette_on_a_color_terminal() {
+    // Bold header and section labels, and the band color on the
+    // score (89 -> green).
+    let text = styled_always(&from_mesh(&square_pair_mesh()));
+    assert!(text.contains("[1mStatistics:[0m"));
+    assert!(text.contains("[1mDegenerate triangles:[0m"));
+    assert!(text.contains("[1mQuality coefficient:[0m"));
+    assert!(text.contains("[32m89/100[0m"));
+}
+
+#[test]
+fn styled_block_carries_the_warn_palette() {
+    // Red degenerate count and the red band (score 0): the collinear
+    // mesh is one degenerate triangle.
+    let text = styled_always(&from_mesh(&collinear_mesh()));
+    assert!(text.contains(
+        "[31m1[0m
+"
+    ));
+    assert!(text.contains("[31m0/100[0m"));
+
+    // Yellow band: the scalene triangle scores 75.
+    assert!(styled_always(&from_mesh(&scalene_mesh())).contains("[33m75/100[0m"));
+
+    // Red violation counts: the scalene mesh against a 50-degree
+    // request (its smallest angle is atan(1/2), about 26.57 degrees).
+    let mesh = scalene_mesh();
+    let mut report = from_mesh(&mesh);
+    let opts = Options {
+        quality: true,
+        min_angle: 50.0,
+        ..Options::default()
+    };
+    report.violations = violations_from_options(&mesh, &opts);
+    assert!(styled_always(&report).contains("[31m1[0m below min angle"));
 }

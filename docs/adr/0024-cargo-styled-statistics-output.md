@@ -34,6 +34,11 @@ instead of drifting with the label lengths.
 - **Palette**: bold "Statistics:" header and section labels; the
   degenerate count red when > 0; violation counts red when > 0; the
   quality score colored by band — green >= 80, yellow >= 50, red < 50.
+- **Write failures**: the post-hoc binary reports a failed report
+  write as its own exit code (4), distinct from the usage (1) and
+  read-error (2, 3) codes of the input path; the CLI swallows the
+  failure silently — a broken stderr leaves no channel to report
+  through.
 - Numbers keep their formatting rules (ADR 0022/0023): default
   formatting, four decimals for the acos-derived angles and the score
   sub-terms.
@@ -47,5 +52,8 @@ instead of drifting with the label lengths.
 - Colored output appears only on a TTY without NO_COLOR; every
   captured or piped consumer (tests, CI logs, the corpus) sees the
   plain block.
+- NO_COLOR and TTY detection are anstream's own tested contract; the
+  in-repo tests pin the stripping path (`ColorChoice::Never`) and the
+  piped binary output, the only surfaces the pins and the corpus see.
 - New workspace dependencies: anstyle (meshew-stats), anstream
   (meshew-stats for its binary, meshew-cli).
