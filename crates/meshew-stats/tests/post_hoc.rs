@@ -42,6 +42,14 @@ fn binary_prints_the_report_block_on_stdout() {
     ));
     assert!(stdout.contains("Steiner points: n/a\n"));
     assert!(stdout.contains("  Areas: total=4 min=2 max=2 mean=2\n"));
+    assert!(stdout.contains("  Degenerate triangles: 0\n"));
+    assert!(
+        stdout
+            .contains("  Size gradation (adjacent h ratio): max=1 mean=1, pairs above 2: 0 of 1\n")
+    );
+    assert!(stdout.contains(
+        "  Vertex valence: min=2 max=3 mean=2.5, irregular interior (!=6): 0, irregular boundary (!=4): 4\n"
+    ));
 }
 
 #[test]
@@ -129,6 +137,9 @@ fn post_hoc_report_matches_the_in_memory_report() {
     assert_eq!(post_hoc.radius_ratio, in_memory.radius_ratio);
     assert_eq!(post_hoc.quality_coefficient, in_memory.quality_coefficient);
     assert_eq!(post_hoc.edge_lengths, in_memory.edge_lengths);
+    assert_eq!(post_hoc.n_degenerate, in_memory.n_degenerate);
+    assert_eq!(post_hoc.gradation, in_memory.gradation);
+    assert_eq!(post_hoc.valence, in_memory.valence);
 }
 
 #[test]

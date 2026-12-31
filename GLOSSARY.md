@@ -128,3 +128,11 @@ _Avoid_: quality report, mesh metrics
 **Post-hoc assessment**:
 Evaluating an existing mesh from its result files without meshing (issue #82): the meshew-stats binary reads the .node and its derived .ele sibling into the interchange Mesh and feeds the same report path as -s. Steiner and jettisoned counts are not reconstructible from the file pair alone (n/a); an optional original-input argument reconstructs them by bit-exact coordinate matching, labeled (reconstructed) and unreliable after a -C clean run; unused vertices always are exact.
 _Avoid_: re-analysis, offline statistics
+
+**Size gradation**:
+Per interior edge, the ratio of the larger to the smaller longest edge of the two adjacent triangles (issue #86, ADR 0023); the report shows max/mean ratio and pairs above 2, and the quality score's gradation term grants full credit up to 2x growth, decaying linearly to 0 at 4x.
+_Avoid_: size jump, growth ratio, element size transition
+
+**Vertex valence**:
+The number of unique edges meeting at a vertex, reported with irregular counts (interior != 6, boundary != 4); diagnostics only, never scored, because the average valence is fixed by Euler's formula and geometric corners necessarily deviate.
+_Avoid_: node degree, vertex order

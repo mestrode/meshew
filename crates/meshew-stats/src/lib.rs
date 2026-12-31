@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-//! Mesh statistics (ADR 0022): the one read-only cross-section over the
-//! interchange [`Mesh`] behind the CLI's `-s` switch and the post-hoc
-//! `meshew-stats` binary (issue #82). meshew-native code with no
-//! vendor counterpart and no oracle path: the parity corpus never passes
-//! `-s` and never compares stderr.
+//! Mesh statistics (ADR 0022, extended by ADR 0023): the one read-only
+//! cross-section over the interchange [`Mesh`] behind the CLI's `-s`
+//! switch and the post-hoc `meshew-stats` binary (issue #82). meshew-
+//! native code with no vendor counterpart and no oracle path: the
+//! parity corpus never passes `-s` and never compares stderr.
 //!
-//! [`from_mesh`] is the single computation path. The report is a plain data
-//! type with `Option` sections, so the post-hoc path can report `n/a` for
-//! what result files cannot reconstruct.
+//! [`from_mesh`] is the single computation path. The report is a plain
+//! data type with `Option` sections, so the post-hoc path can report
+//! `n/a` for what result files cannot reconstruct. Issue #86 adds the
+//! degenerate-count, size-gradation and vertex-valence sections and
+//! the composite quality score (ADR 0023).
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
@@ -59,6 +61,37 @@ pub struct Violations {
     pub worst_metric: f64,
 }
 
+/// Size gradation over interior adjacent triangle pairs (issue #86,
+/// ADR 0023): per interior edge with exactly two incident live,
+/// non-degenerate triangles, the ratio of the larger to the smaller
+/// longest edge (h) of the two adjacent triangles. Pairs with a
+/// degenerate triangle are excluded (the quality score punishes
+/// degenerates through q = 0); `None` when no valid pair exists.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Gradation {
+    pub n_pairs: usize,
+    pub max_ratio: f64,
+    pub mean_ratio: f64,
+    pub n_above_2: usize,
+}
+
+/// Vertex valence cross-section (issue #86, ADR 0023): a vertex's
+/// degree is its number of incident unique edges, counted over used
+/// vertices. Interior ideal is 6, boundary ideal 4; geometric corners
+/// necessarily deviate, so the irregular counts are diagnostics, not
+/// scored quality (the mean valence is fixed by Euler's formula).
+/// Self-loops (a degenerate triangle with a repeated vertex) count
+/// twice toward the degree, matching the unique-edge walk.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Valence {
+    pub min: usize,
+    pub max: usize,
+    pub mean: f64,
+    pub n_boundary: usize,
+    pub irregular_interior: usize,
+    pub irregular_boundary: usize,
+}
+
 /// The mesh statistics report: counts plus optional metric sections.
 /// Sections are `None` when the mesh has no live (for the shape sections:
 /// no non-degenerate) triangle; `steiner` is `None` unless the caller
@@ -74,6 +107,10 @@ pub struct StatsReport {
     pub n_boundary_edges: usize,
     pub n_unused_vertices: usize,
     pub n_unique_edges: usize,
+    /// Live triangles with zero area or perimeter: the Jacobian
+    /// criterion for linear triangles (constant Jacobian 2A, positive
+    /// orientation enforced, so inverted elements cannot occur).
+    pub n_degenerate: usize,
     pub steiner: Option<usize>,
     pub jettisoned: Option<usize>,
     /// True when steiner/jettisoned were reconstructed by bit-exact
@@ -88,6 +125,8 @@ pub struct StatsReport {
     pub radius_ratio: Option<Summary>,
     pub quality_coefficient: Option<Summary>,
     pub edge_lengths: Option<Summary>,
+    pub gradation: Option<Gradation>,
+    pub valence: Option<Valence>,
     pub violations: Option<Violations>,
 }
 
@@ -102,8 +141,14 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
     };
 
     let mut used = vec![false; mesh.vertices.len()];
-    // Sorted vertex pair -> (incident live triangles, edge length).
-    let mut edges: BTreeMap<(i32, i32), (usize, f64)> = BTreeMap::new();
+    // Sorted vertex pair -> edge accumulator: incident live triangles,
+    // edge length, and the first two incident live triangles (issue
+    // #86: the gradation pairs need the adjacent triangles).
+    let mut edges: BTreeMap<(i32, i32), EdgeAcc> = BTreeMap::new();
+    // Per live triangle in walk order: longest edge (h) and degenerate
+    // flag, indexed by the ordinals stored in the edge accumulator.
+    let mut h_by_tri: Vec<f64> = Vec::new();
+    let mut degenerate_by_tri: Vec<bool> = Vec::new();
 
     let mut area_sum = 0.0;
     let mut angle_sum = 0.0;
@@ -131,6 +176,7 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
         for v in t.v {
             used[v as usize] = true;
         }
+        let live_index = h_by_tri.len();
         for j in 0..3 {
             let a = t.v[j];
             let b = t.v[(j + 1) % 3];
@@ -138,8 +184,14 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
             let p = &mesh.vertices[a as usize];
             let q = &mesh.vertices[b as usize];
             let length = ((q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)).sqrt();
-            let entry = edges.entry(key).or_insert((0, length));
-            entry.0 += 1;
+            let entry = edges.entry(key).or_default();
+            if entry.count == 0 {
+                entry.length = length;
+            }
+            entry.count += 1;
+            if entry.count <= 2 {
+                entry.tris[entry.count - 1] = live_index;
+            }
         }
 
         let a = &mesh.vertices[t.v[0] as usize];
@@ -159,7 +211,13 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
         area_max = area_max.max(area);
 
         let perimeter = la + lb + lc;
-        if area <= 0.0 || perimeter <= 0.0 {
+        let l_min = la.min(lb).min(lc);
+        let l_max = la.max(lb).max(lc);
+        h_by_tri.push(l_max);
+        let degenerate = area <= 0.0 || perimeter <= 0.0;
+        degenerate_by_tri.push(degenerate);
+        if degenerate {
+            report.n_degenerate += 1;
             continue; // degenerate: no meaningful angles or shape metrics
         }
         metric_count += 1;
@@ -175,8 +233,6 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
             report.angle_histogram.add(angle);
         }
 
-        let l_min = la.min(lb).min(lc);
-        let l_max = la.max(lb).max(lc);
         let aspect = l_max / l_min;
         aspect_sum += aspect;
         aspect_min = aspect_min.min(aspect);
@@ -197,7 +253,7 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
 
     report.n_unused_vertices = used.iter().filter(|used| !**used).count();
     report.n_unique_edges = edges.len();
-    report.n_boundary_edges = edges.values().filter(|(count, _)| *count == 1).count();
+    report.n_boundary_edges = edges.values().filter(|e| e.count == 1).count();
 
     if report.n_triangles > 0 {
         report.areas = Some(Summary {
@@ -232,15 +288,90 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
         let mut l_min = f64::INFINITY;
         let mut l_max = f64::NEG_INFINITY;
         let mut l_sum = 0.0;
-        for (_, length) in edges.values() {
-            l_min = l_min.min(*length);
-            l_max = l_max.max(*length);
-            l_sum += length;
+        for e in edges.values() {
+            l_min = l_min.min(e.length);
+            l_max = l_max.max(e.length);
+            l_sum += e.length;
         }
         report.edge_lengths = Some(Summary {
             min: l_min,
             max: l_max,
             mean: l_sum / edges.len() as f64,
+        });
+    }
+
+    // Size gradation (issue #86, ADR 0023): one pair per interior edge
+    // with exactly two incident live, non-degenerate triangles.
+    let mut pair_count = 0_usize;
+    let mut pair_ratio_sum = 0.0;
+    let mut pair_max_ratio = 0.0_f64;
+    let mut pairs_above_2 = 0_usize;
+    for e in edges.values() {
+        if e.count != 2 || degenerate_by_tri[e.tris[0]] || degenerate_by_tri[e.tris[1]] {
+            continue;
+        }
+        let (h_a, h_b) = (h_by_tri[e.tris[0]], h_by_tri[e.tris[1]]);
+        let ratio = if h_a >= h_b { h_a / h_b } else { h_b / h_a };
+        pair_count += 1;
+        pair_ratio_sum += ratio;
+        pair_max_ratio = pair_max_ratio.max(ratio);
+        if ratio > 2.0 {
+            pairs_above_2 += 1;
+        }
+    }
+    if pair_count > 0 {
+        report.gradation = Some(Gradation {
+            n_pairs: pair_count,
+            max_ratio: pair_max_ratio,
+            mean_ratio: pair_ratio_sum / pair_count as f64,
+            n_above_2: pairs_above_2,
+        });
+    }
+
+    // Vertex valence (issue #86, ADR 0023): degree over unique edges;
+    // boundary = endpoint of an edge with one incident triangle.
+    let mut degree = vec![0_usize; mesh.vertices.len()];
+    let mut boundary = vec![false; mesh.vertices.len()];
+    for (&(a, b), e) in &edges {
+        degree[a as usize] += 1;
+        degree[b as usize] += 1;
+        if e.count == 1 {
+            boundary[a as usize] = true;
+            boundary[b as usize] = true;
+        }
+    }
+    let mut valence_min = usize::MAX;
+    let mut valence_max = 0_usize;
+    let mut valence_sum = 0_usize;
+    let mut valence_count = 0_usize;
+    let mut n_boundary = 0_usize;
+    let mut irregular_interior = 0_usize;
+    let mut irregular_boundary = 0_usize;
+    for i in 0..mesh.vertices.len() {
+        if !used[i] {
+            continue;
+        }
+        valence_min = valence_min.min(degree[i]);
+        valence_max = valence_max.max(degree[i]);
+        valence_sum += degree[i];
+        valence_count += 1;
+        if boundary[i] {
+            n_boundary += 1;
+            if degree[i] != 4 {
+                irregular_boundary += 1;
+            }
+        } else if degree[i] != 6 {
+            irregular_interior += 1;
+        }
+    }
+    if valence_count > 0 {
+        report.valence = Some(Valence {
+            min: valence_min,
+            max: valence_max,
+            mean: valence_sum as f64 / valence_count as f64,
+            n_boundary,
+            irregular_interior,
+            irregular_boundary,
         });
     }
     report
@@ -302,6 +433,18 @@ pub fn reconstruct_counts(post_hoc: &Mesh, input: &Mesh) -> (usize, usize) {
     (steiner, jettisoned)
 }
 
+/// Per-edge accumulator of the unique-edge walk in [`from_mesh`]:
+/// incident live-triangle count, edge length, and the first two
+/// incident live triangles as ordinals into the per-triangle `h` and
+/// degenerate vectors (issue #86). The triangle ordinals are read only
+/// when `count == 2`, so the `Default` zeros are never observed.
+#[derive(Clone, Copy, Default)]
+struct EdgeAcc {
+    count: usize,
+    length: f64,
+    tris: [usize; 2],
+}
+
 fn dist2(p: &Point, q: &Point) -> f64 {
     (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)
 }
@@ -320,6 +463,7 @@ impl fmt::Display for StatsReport {
             self.n_boundary_edges,
             self.n_unused_vertices
         )?;
+        writeln!(f, "  Degenerate triangles: {}", self.n_degenerate)?;
         // Gated on angles, the strictest section: areas exists for every
         // live triangle, the shape sections only for non-degenerate ones,
         // so an all-degenerate mesh skips the block instead of tripping
@@ -369,6 +513,24 @@ impl fmt::Display for StatsReport {
                 f,
                 "  Edge lengths: min={} max={} mean={}",
                 edges.min, edges.max, edges.mean
+            )?;
+        }
+        if let Some(gradation) = self.gradation {
+            writeln!(
+                f,
+                "  Size gradation (adjacent h ratio): max={} mean={}, pairs above 2: {} of {}",
+                gradation.max_ratio, gradation.mean_ratio, gradation.n_above_2, gradation.n_pairs
+            )?;
+        }
+        if let Some(valence) = self.valence {
+            writeln!(
+                f,
+                "  Vertex valence: min={} max={} mean={}, irregular interior (!=6): {}, irregular boundary (!=4): {}",
+                valence.min,
+                valence.max,
+                valence.mean,
+                valence.irregular_interior,
+                valence.irregular_boundary
             )?;
         }
         match self.steiner {
