@@ -41,7 +41,7 @@ fn binary_prints_the_report_block_on_stdout() {
         "Statistics: 4 vertices, 2 triangles, 0 segments, 4 boundary edges, 0 unused vertices\n"
     ));
     assert!(stdout.contains("Steiner points: n/a\n"));
-    assert!(stdout.contains("  Areas: total=4 min=2 max=2 mean=2\n"));
+    assert!(stdout.contains("  Areas:                total=4                   min=2                   max=2                   mean=2\n"));
     assert!(stdout.contains("  Degenerate triangles: 0\n"));
     assert!(
         stdout

@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-//! Mesh statistics (ADR 0022, extended by ADR 0023): the one read-only
-//! cross-section over the interchange [`Mesh`] behind the CLI's `-s`
-//! switch and the post-hoc `meshew-stats` binary (issue #82). meshew-
-//! native code with no vendor counterpart and no oracle path: the
-//! parity corpus never passes `-s` and never compares stderr.
+//! Mesh statistics (ADR 0022, extended by ADRs 0023 and 0024): the one
+//! read-only cross-section over the interchange [`Mesh`] behind the
+//! CLI's `-s` switch and the post-hoc `meshew-stats` binary (issue
+//! #82). meshew-native code with no vendor counterpart and no oracle
+//! path: the parity corpus never passes `-s` and never compares
+//! stderr.
 //!
 //! [`from_mesh`] is the single computation path. The report is a plain
 //! data type with `Option` sections, so the post-hoc path can report
 //! `n/a` for what result files cannot reconstruct. Issue #86 adds the
 //! degenerate-count, size-gradation and vertex-valence sections and
-//! the composite quality score (ADR 0023).
+//! the composite quality score (ADR 0023); issue #88 aligns the
+//! summary lines in a right-aligned min/max/mean grid and adds the
+//! cargo-styled console variant behind [`write_report`] (ADR 0024).
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
@@ -539,124 +542,298 @@ fn dist2(p: &Point, q: &Point) -> f64 {
     (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)
 }
 
-impl fmt::Display for StatsReport {
-    /// The `-s` console block. Angles and the quality score's
-    /// sub-terms print with four decimals (derived values, ADR 0023);
-    /// every other number uses Rust's default formatting, because the
-    /// block has no oracle path (ADR 0022).
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(
-            f,
-            "Statistics: {} vertices, {} triangles, {} segments, {} boundary edges, {} unused vertices",
-            self.n_vertices,
-            self.n_triangles,
-            self.n_segments,
-            self.n_boundary_edges,
-            self.n_unused_vertices
-        )?;
-        writeln!(f, "  Degenerate triangles: {}", self.n_degenerate)?;
-        // Gated on angles, the strictest section: areas exists for every
-        // live triangle, the shape sections only for non-degenerate ones,
-        // so an all-degenerate mesh skips the block instead of tripping
-        // the expects below.
-        if let Some(angles) = self.angles {
-            let areas = self.areas.expect("areas exist when angles do");
-            let aspect = self.aspect_ratio.expect("aspect exists when areas do");
-            let radius = self.radius_ratio.expect("radius exists when areas do");
-            let q = self.quality_coefficient.expect("q exists when areas do");
-            let edges = self.edge_lengths.expect("edges exist when areas do");
-            writeln!(
-                f,
-                "  Areas: total={} min={} max={} mean={}",
-                self.total_area, areas.min, areas.max, areas.mean
-            )?;
-            writeln!(
-                f,
-                "  Angles (deg): min={:.4} max={:.4} mean={:.4}",
-                angles.min, angles.max, angles.mean
-            )?;
-            writeln!(
-                f,
-                "  Angle histogram (deg): [0,10):{} [10,20):{} [20,30):{} [30,45):{} [45,60):{} [60,90]:{}",
-                self.angle_histogram.0[0],
-                self.angle_histogram.0[1],
-                self.angle_histogram.0[2],
-                self.angle_histogram.0[3],
-                self.angle_histogram.0[4],
-                self.angle_histogram.0[5]
-            )?;
-            writeln!(
-                f,
-                "  Aspect ratio (longest/shortest edge): min={} max={} mean={}",
-                aspect.min, aspect.max, aspect.mean
-            )?;
-            writeln!(
-                f,
-                "  Radius ratio (2r/R): min={} max={} mean={}",
-                radius.min, radius.max, radius.mean
-            )?;
-            writeln!(
-                f,
-                "  Quality coefficient (4*sqrt(3)*A/sum(l^2)): min={} max={} mean={}",
-                q.min, q.max, q.mean
-            )?;
-            writeln!(
-                f,
-                "  Edge lengths: min={} max={} mean={}",
-                edges.min, edges.max, edges.mean
-            )?;
-        }
-        if let Some(gradation) = self.gradation {
-            writeln!(
-                f,
-                "  Size gradation (adjacent h ratio): max={} mean={}, pairs above 2: {} of {}",
-                gradation.max_ratio, gradation.mean_ratio, gradation.n_above_2, gradation.n_pairs
-            )?;
-        }
-        if let Some(valence) = self.valence {
-            writeln!(
-                f,
-                "  Vertex valence: min={} max={} mean={}, irregular interior (!=6): {}, irregular boundary (!=4): {}",
-                valence.min,
-                valence.max,
-                valence.mean,
-                valence.irregular_interior,
-                valence.irregular_boundary
-            )?;
-        }
-        match self.steiner {
-            Some(steiner) => {
-                if self.reconstructed {
-                    writeln!(f, "  Steiner points: {steiner} (reconstructed)")?;
-                } else {
-                    writeln!(f, "  Steiner points: {steiner}")?;
-                }
-            }
-            None => writeln!(f, "  Steiner points: n/a")?,
-        }
-        if let Some(jettisoned) = self.jettisoned {
-            if self.reconstructed {
-                writeln!(f, "  Jettisoned vertices: {jettisoned} (reconstructed)")?;
-            } else {
-                writeln!(f, "  Jettisoned vertices: {jettisoned}")?;
-            }
-        }
-        if let Some(violations) = self.violations {
-            writeln!(
-                f,
-                "  Constraint violations: {} below min angle, {} above area limit, worst severity {}",
-                violations.angle_violations, violations.area_violations, violations.worst_metric
-            )?;
-        }
-        if let Some(score) = self.quality_score {
-            writeln!(
-                f,
-                "  Quality score: {}/100 (shape mean {:.4}, shape p1 {:.4}, gradation {:.4})",
-                score.score, score.shape_mean, score.shape_p1, score.gradation
-            )?;
-        }
-        Ok(())
+/// One row of the min/max/mean grid (issue #88, ADR 0024): the section
+/// label and the pre-formatted value tokens; `total` exists only for
+/// the areas row.
+struct GridRow {
+    label: &'static str,
+    total: Option<String>,
+    min: String,
+    max: String,
+    mean: String,
+}
+
+impl GridRow {
+    /// Tokens for one default-formatted summary line.
+    fn plain(label: &'static str, summary: &Summary, total: Option<f64>) -> Self {
+        Self::tokens(label, summary, total, |v| format!("{v}"))
     }
+
+    /// Tokens for the angle line: four decimals, the acos-derived
+    /// precedent of ADR 0022.
+    fn angle(label: &'static str, summary: &Summary) -> Self {
+        Self::tokens(label, summary, None, |v| format!("{v:.4}"))
+    }
+
+    fn tokens(
+        label: &'static str,
+        summary: &Summary,
+        total: Option<f64>,
+        value: impl Fn(f64) -> String,
+    ) -> Self {
+        GridRow {
+            label,
+            total: total.map(|total| format!("total={total}")),
+            min: format!("min={}", value(summary.min)),
+            max: format!("max={}", value(summary.max)),
+            mean: format!("mean={}", value(summary.mean)),
+        }
+    }
+}
+
+/// The console block's styling palette (issue #88, ADR 0024):
+/// cargo-like — bold header and section labels, red degenerate and
+/// violation counts, the quality score colored by band.
+struct BlockStyles {
+    header: anstyle::Style,
+    label: anstyle::Style,
+    warn: anstyle::Style,
+    good: anstyle::Style,
+    mid: anstyle::Style,
+}
+
+impl BlockStyles {
+    fn new() -> Self {
+        Self {
+            header: anstyle::Style::new().bold(),
+            label: anstyle::Style::new().bold(),
+            warn: anstyle::AnsiColor::Red.on_default(),
+            good: anstyle::AnsiColor::Green.on_default(),
+            mid: anstyle::AnsiColor::Yellow.on_default(),
+        }
+    }
+}
+
+/// Writes `text` wrapped in `style`'s escape codes; plain when the
+/// block renders unstyled (the `Display` pin surface, ADR 0024).
+fn styled_span(w: &mut dyn fmt::Write, text: &str, style: Option<anstyle::Style>) -> fmt::Result {
+    match style {
+        Some(style) => write!(w, "{}{text}{}", style.render(), style.render_reset()),
+        None => write!(w, "{text}"),
+    }
+}
+
+/// The label style of the palette, absent in the plain variant.
+fn label_style(styles: Option<&BlockStyles>) -> Option<anstyle::Style> {
+    styles.map(|s| s.label)
+}
+
+/// The warn style when `warn` holds, absent otherwise and always in
+/// the plain variant.
+fn warn_style(styles: Option<&BlockStyles>, warn: bool) -> Option<anstyle::Style> {
+    warn.then(|| styles.map(|s| s.warn)).flatten()
+}
+
+/// Renders the block (issue #88, ADR 0024): one layout for both
+/// variants — `styles = None` is the plain `Display` block, `Some`
+/// the styled console block behind [`write_report`].
+fn render(
+    report: &StatsReport,
+    w: &mut dyn fmt::Write,
+    styles: Option<&BlockStyles>,
+) -> fmt::Result {
+    styled_span(w, "Statistics:", styles.map(|s| s.header))?;
+    writeln!(
+        w,
+        " {} vertices, {} triangles, {} segments, {} boundary edges, {} unused vertices",
+        report.n_vertices,
+        report.n_triangles,
+        report.n_segments,
+        report.n_boundary_edges,
+        report.n_unused_vertices
+    )?;
+    write!(w, "  ")?;
+    styled_span(w, "Degenerate triangles:", label_style(styles))?;
+    write!(w, " ")?;
+    styled_span(
+        w,
+        &report.n_degenerate.to_string(),
+        warn_style(styles, report.n_degenerate > 0),
+    )?;
+    writeln!(w)?;
+    render_grid(report, w, styles)?;
+    if report.angles.is_some() {
+        write!(w, "  ")?;
+        styled_span(w, "Angle histogram (deg):", label_style(styles))?;
+        writeln!(
+            w,
+            " [0,10):{} [10,20):{} [20,30):{} [30,45):{} [45,60):{} [60,90]:{}",
+            report.angle_histogram.0[0],
+            report.angle_histogram.0[1],
+            report.angle_histogram.0[2],
+            report.angle_histogram.0[3],
+            report.angle_histogram.0[4],
+            report.angle_histogram.0[5]
+        )?;
+    }
+    if let Some(gradation) = &report.gradation {
+        write!(w, "  ")?;
+        styled_span(w, "Size gradation (adjacent h ratio):", label_style(styles))?;
+        writeln!(
+            w,
+            " max={} mean={}, pairs above 2: {} of {}",
+            gradation.max_ratio, gradation.mean_ratio, gradation.n_above_2, gradation.n_pairs
+        )?;
+    }
+    if let Some(valence) = &report.valence {
+        write!(w, "  ")?;
+        styled_span(w, "Vertex valence:", label_style(styles))?;
+        writeln!(
+            w,
+            " min={} max={} mean={}, irregular interior (!=6): {}, irregular boundary (!=4): {}",
+            valence.min,
+            valence.max,
+            valence.mean,
+            valence.irregular_interior,
+            valence.irregular_boundary
+        )?;
+    }
+    write!(w, "  ")?;
+    styled_span(w, "Steiner points:", label_style(styles))?;
+    match report.steiner {
+        Some(steiner) => {
+            if report.reconstructed {
+                writeln!(w, " {steiner} (reconstructed)")?;
+            } else {
+                writeln!(w, " {steiner}")?;
+            }
+        }
+        None => writeln!(w, " n/a")?,
+    }
+    if let Some(jettisoned) = report.jettisoned {
+        write!(w, "  ")?;
+        styled_span(w, "Jettisoned vertices:", label_style(styles))?;
+        if report.reconstructed {
+            writeln!(w, " {jettisoned} (reconstructed)")?;
+        } else {
+            writeln!(w, " {jettisoned}")?;
+        }
+    }
+    if let Some(violations) = &report.violations {
+        write!(w, "  ")?;
+        styled_span(w, "Constraint violations:", label_style(styles))?;
+        write!(w, " ")?;
+        styled_span(
+            w,
+            &violations.angle_violations.to_string(),
+            warn_style(styles, violations.angle_violations > 0),
+        )?;
+        write!(w, " below min angle, ")?;
+        styled_span(
+            w,
+            &violations.area_violations.to_string(),
+            warn_style(styles, violations.area_violations > 0),
+        )?;
+        writeln!(
+            w,
+            " above area limit, worst severity {}",
+            violations.worst_metric
+        )?;
+    }
+    if let Some(score) = &report.quality_score {
+        write!(w, "  ")?;
+        styled_span(w, "Quality score:", label_style(styles))?;
+        write!(w, " ")?;
+        let band = if score.score >= 80 {
+            styles.map(|s| s.good)
+        } else if score.score >= 50 {
+            styles.map(|s| s.mid)
+        } else {
+            styles.map(|s| s.warn)
+        };
+        styled_span(w, &format!("{}/100", score.score), band)?;
+        writeln!(
+            w,
+            " (shape mean {:.4}, shape p1 {:.4}, gradation {:.4})",
+            score.shape_mean, score.shape_p1, score.gradation
+        )?;
+    }
+    Ok(())
+}
+
+/// Renders the min/max/mean grid (issue #88, ADR 0024): every row gates
+/// on its own section, so an all-degenerate mesh shows its zero areas
+/// row instead of skipping the grid. The value tokens are
+/// right-aligned per column, so the numbers stand under each other.
+fn render_grid(
+    report: &StatsReport,
+    w: &mut dyn fmt::Write,
+    styles: Option<&BlockStyles>,
+) -> fmt::Result {
+    let mut rows: Vec<GridRow> = Vec::new();
+    if let Some(areas) = report.areas {
+        rows.push(GridRow::plain("Areas:", &areas, Some(report.total_area)));
+    }
+    if let Some(angles) = report.angles {
+        rows.push(GridRow::angle("Angles (deg):", &angles));
+    }
+    if let Some(aspect) = report.aspect_ratio {
+        rows.push(GridRow::plain("Aspect ratio:", &aspect, None));
+    }
+    if let Some(radius) = report.radius_ratio {
+        rows.push(GridRow::plain("Radius ratio:", &radius, None));
+    }
+    if let Some(q) = report.quality_coefficient {
+        rows.push(GridRow::plain("Quality coefficient:", &q, None));
+    }
+    if let Some(edges) = report.edge_lengths {
+        rows.push(GridRow::plain("Edge lengths:", &edges, None));
+    }
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let label_w = rows.iter().map(|r| r.label.len()).max().expect("rows");
+    // The areas row always exists when any row does, so the total
+    // column is never empty and every other row pads it blank.
+    let total_w = rows
+        .iter()
+        .filter_map(|r| r.total.as_ref().map(String::len))
+        .max()
+        .expect("the areas row carries a total");
+    let min_w = rows.iter().map(|r| r.min.len()).max().expect("rows");
+    let max_w = rows.iter().map(|r| r.max.len()).max().expect("rows");
+    let mean_w = rows.iter().map(|r| r.mean.len()).max().expect("rows");
+    for row in &rows {
+        write!(w, "  ")?;
+        styled_span(w, &format!("{:<label_w$}", row.label), label_style(styles))?;
+        match &row.total {
+            Some(total) => write!(w, "  {:>total_w$}", total)?,
+            None => write!(w, "  {}", " ".repeat(total_w))?,
+        }
+        writeln!(
+            w,
+            "  {:>min_w$}  {:>max_w$}  {:>mean_w$}",
+            row.min, row.max, row.mean
+        )?;
+    }
+    Ok(())
+}
+
+impl fmt::Display for StatsReport {
+    /// The `-s` console block, plain variant (ADR 0024): the six
+    /// summary lines share one right-aligned min/max/mean grid so the
+    /// values stand under each other, every row gated on its own
+    /// section. Angles print with four decimals (they are
+    /// acos-derived) and the score sub-terms follow that precedent;
+    /// every other number uses Rust's default formatting, because the
+    /// block has no oracle path (ADR 0022). The styled console variant
+    /// is [`write_report`].
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        render(self, f, None)
+    }
+}
+
+/// Writes the styled statistics block (issue #88, ADR 0024): the same
+/// aligned layout as the plain `Display` block with the cargo-like
+/// palette. The caller owns the stripping: pass an `anstream`
+/// auto-stream (the CLI wraps stderr, the post-hoc binary stdout), so
+/// piped, redirected and NO_COLOR output stays byte-identical to the
+/// plain block.
+pub fn write_report(report: &StatsReport, out: &mut dyn std::io::Write) -> std::io::Result<()> {
+    let styles = BlockStyles::new();
+    let mut text = String::new();
+    render(report, &mut text, Some(&styles)).expect("String fmt writes cannot fail");
+    out.write_all(text.as_bytes())
 }
 
 #[cfg(test)]

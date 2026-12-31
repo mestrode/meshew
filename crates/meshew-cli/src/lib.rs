@@ -163,7 +163,12 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
             report.steiner = Some(mesh.vertices.len().saturating_sub(n_input_vertices));
         }
         report.violations = meshew_stats::violations_from_options(&mesh, &opts);
-        eprint!("{report}");
+        // The styled block (ADR 0024): anstream strips the palette when
+        // stderr is piped, redirected or NO_COLOR is set, so the plain
+        // block and every captured consumer stay byte-identical. A write
+        // failure leaves no working channel to report to.
+        let mut stderr = anstream::stderr();
+        let _ = meshew_stats::write_report(&report, &mut stderr);
     }
     TangleStatus::TangleOk
 }
