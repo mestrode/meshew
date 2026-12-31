@@ -539,9 +539,50 @@ fn dist2(p: &Point, q: &Point) -> f64 {
     (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)
 }
 
+/// One row of the min/max/mean grid (issue #88, ADR 0024): the section
+/// label and the pre-formatted value tokens; `total` exists only for
+/// the areas row.
+struct GridRow {
+    label: &'static str,
+    total: Option<String>,
+    min: String,
+    max: String,
+    mean: String,
+}
+
+impl GridRow {
+    /// Tokens for one summary line; `decimals` selects the four-decimal
+    /// angle formatting, every other section prints default-formatted.
+    fn new(label: &'static str, summary: &Summary, total: Option<f64>, decimals: bool) -> Self {
+        let (min, max, mean) = if decimals {
+            (
+                format!("min={:.4}", summary.min),
+                format!("max={:.4}", summary.max),
+                format!("mean={:.4}", summary.mean),
+            )
+        } else {
+            (
+                format!("min={}", summary.min),
+                format!("max={}", summary.max),
+                format!("mean={}", summary.mean),
+            )
+        };
+        GridRow {
+            label,
+            total: total.map(|total| format!("total={total}")),
+            min,
+            max,
+            mean,
+        }
+    }
+}
+
 impl fmt::Display for StatsReport {
-    /// The `-s` console block. Angles and the quality score's
-    /// sub-terms print with four decimals (derived values, ADR 0023);
+    /// The `-s` console block, plain variant (ADR 0024): the six
+    /// summary lines share one right-aligned min/max/mean grid so the
+    /// values stand under each other, every row gated on its own
+    /// section. Angles print with four decimals (they are
+    /// acos-derived) and the score sub-terms follow that precedent;
     /// every other number uses Rust's default formatting, because the
     /// block has no oracle path (ADR 0022).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -555,26 +596,54 @@ impl fmt::Display for StatsReport {
             self.n_unused_vertices
         )?;
         writeln!(f, "  Degenerate triangles: {}", self.n_degenerate)?;
-        // Gated on angles, the strictest section: areas exists for every
-        // live triangle, the shape sections only for non-degenerate ones,
-        // so an all-degenerate mesh skips the block instead of tripping
-        // the expects below.
+        // The min/max/mean grid (issue #88, ADR 0024): every row gates
+        // on its own section, so an all-degenerate mesh shows its zero
+        // areas row instead of skipping the grid.
+        let mut rows: Vec<GridRow> = Vec::new();
+        if let Some(areas) = self.areas {
+            rows.push(GridRow::new("Areas:", &areas, Some(self.total_area), false));
+        }
         if let Some(angles) = self.angles {
-            let areas = self.areas.expect("areas exist when angles do");
-            let aspect = self.aspect_ratio.expect("aspect exists when areas do");
-            let radius = self.radius_ratio.expect("radius exists when areas do");
-            let q = self.quality_coefficient.expect("q exists when areas do");
-            let edges = self.edge_lengths.expect("edges exist when areas do");
-            writeln!(
-                f,
-                "  Areas: total={} min={} max={} mean={}",
-                self.total_area, areas.min, areas.max, areas.mean
-            )?;
-            writeln!(
-                f,
-                "  Angles (deg): min={:.4} max={:.4} mean={:.4}",
-                angles.min, angles.max, angles.mean
-            )?;
+            rows.push(GridRow::new("Angles (deg):", &angles, None, true));
+        }
+        if let Some(aspect) = self.aspect_ratio {
+            rows.push(GridRow::new("Aspect ratio:", &aspect, None, false));
+        }
+        if let Some(radius) = self.radius_ratio {
+            rows.push(GridRow::new("Radius ratio:", &radius, None, false));
+        }
+        if let Some(q) = self.quality_coefficient {
+            rows.push(GridRow::new("Quality coefficient:", &q, None, false));
+        }
+        if let Some(edges) = self.edge_lengths {
+            rows.push(GridRow::new("Edge lengths:", &edges, None, false));
+        }
+        if !rows.is_empty() {
+            let label_w = rows.iter().map(|r| r.label.len()).max().expect("rows");
+            let total_w = rows
+                .iter()
+                .filter_map(|r| r.total.as_ref().map(String::len))
+                .max()
+                .unwrap_or(0);
+            let min_w = rows.iter().map(|r| r.min.len()).max().expect("rows");
+            let max_w = rows.iter().map(|r| r.max.len()).max().expect("rows");
+            let mean_w = rows.iter().map(|r| r.mean.len()).max().expect("rows");
+            for row in &rows {
+                write!(f, "  {:<label_w$}", row.label)?;
+                if total_w > 0 {
+                    match &row.total {
+                        Some(total) => write!(f, "  {:>total_w$}", total)?,
+                        None => write!(f, "  {:<total_w$}", "")?,
+                    }
+                }
+                writeln!(
+                    f,
+                    "  {:>min_w$}  {:>max_w$}  {:>mean_w$}",
+                    row.min, row.max, row.mean
+                )?;
+            }
+        }
+        if self.angles.is_some() {
             writeln!(
                 f,
                 "  Angle histogram (deg): [0,10):{} [10,20):{} [20,30):{} [30,45):{} [45,60):{} [60,90]:{}",
@@ -584,26 +653,6 @@ impl fmt::Display for StatsReport {
                 self.angle_histogram.0[3],
                 self.angle_histogram.0[4],
                 self.angle_histogram.0[5]
-            )?;
-            writeln!(
-                f,
-                "  Aspect ratio (longest/shortest edge): min={} max={} mean={}",
-                aspect.min, aspect.max, aspect.mean
-            )?;
-            writeln!(
-                f,
-                "  Radius ratio (2r/R): min={} max={} mean={}",
-                radius.min, radius.max, radius.mean
-            )?;
-            writeln!(
-                f,
-                "  Quality coefficient (4*sqrt(3)*A/sum(l^2)): min={} max={} mean={}",
-                q.min, q.max, q.mean
-            )?;
-            writeln!(
-                f,
-                "  Edge lengths: min={} max={} mean={}",
-                edges.min, edges.max, edges.mean
             )?;
         }
         if let Some(gradation) = self.gradation {

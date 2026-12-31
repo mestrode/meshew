@@ -246,16 +246,13 @@ fn display_renders_the_pinned_block_format() {
         concat!(
             "Statistics: 3 vertices, 1 triangles, 0 segments, 3 boundary edges, 0 unused vertices\n",
             "  Degenerate triangles: 0\n",
-            "  Areas: total=0.5 min=0.5 max=0.5 mean=0.5\n",
-            "  Angles (deg): min=45.0000 max=90.0000 mean=60.0000\n",
+            "  Areas:                total=0.5                 min=0.5                 max=0.5                 mean=0.5\n",
+            "  Angles (deg):                               min=45.0000             max=90.0000             mean=60.0000\n",
+            "  Aspect ratio:                    min=1.4142135623730951  max=1.4142135623730951  mean=1.4142135623730951\n",
+            "  Radius ratio:                    min=0.8284271247461901  max=0.8284271247461901  mean=0.8284271247461901\n",
+            "  Quality coefficient:             min=0.8660254037844386  max=0.8660254037844386  mean=0.8660254037844386\n",
+            "  Edge lengths:                                     min=1  max=1.4142135623730951  mean=1.1380711874576983\n",
             "  Angle histogram (deg): [0,10):0 [10,20):0 [20,30):0 [30,45):0 [45,60):2 [60,90]:1\n",
-            "  Aspect ratio (longest/shortest edge): min=1.4142135623730951 max=1.4142135623730951 mean=1.4142135623730951\n",
-            // 2r/R for the right isosceles triangle: closed form 2*sqrt(2)-2
-            // = 0.82842712474619029..; the A/s-then-divide path rounds one
-            // ulp below, which IEEE arithmetic makes deterministic.
-            "  Radius ratio (2r/R): min=0.8284271247461901 max=0.8284271247461901 mean=0.8284271247461901\n",
-            "  Quality coefficient (4*sqrt(3)*A/sum(l^2)): min=0.8660254037844386 max=0.8660254037844386 mean=0.8660254037844386\n",
-            "  Edge lengths: min=1 max=1.4142135623730951 mean=1.1380711874576983\n",
             "  Vertex valence: min=2 max=2 mean=2, irregular interior (!=6): 0, irregular boundary (!=4): 3\n",
             "  Steiner points: n/a\n",
             "  Quality score: 89/100 (shape mean 0.8660, shape p1 0.8660, gradation 1.0000)\n"
@@ -308,8 +305,8 @@ fn display_marks_reconstructed_counts() {
 #[test]
 fn all_degenerate_mesh_renders_without_panicking() {
     // Three collinear points: one live triangle with zero area. areas is
-    // Some, angles is not (no meaningful shape metrics) — the block must
-    // render instead of tripping the Display expects.
+    // Some, angles is not (no meaningful shape metrics) — the grid shows
+    // the zero areas row, the shape rows stay absent.
     let mut mesh = Mesh::default();
     mesh.vertices.push(point(0.0, 0.0));
     mesh.vertices.push(point(1.0, 0.0));
@@ -323,7 +320,7 @@ fn all_degenerate_mesh_renders_without_panicking() {
     assert!(text.starts_with(
         "Statistics: 3 vertices, 1 triangles, 0 segments, 3 boundary edges, 0 unused vertices\n"
     ));
-    assert!(!text.contains("  Areas:"));
+    assert!(text.contains("  Areas:         total=0  min=0  max=0                   mean=0\n"));
     assert!(text.contains("  Steiner points: n/a\n"));
 }
 
