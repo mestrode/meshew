@@ -10,14 +10,14 @@
 
 use std::process::ExitCode;
 
-use meshew_io::mesh::{Mesh, TangleError};
+use meshew_io::mesh::{Mesh, Options, TangleError};
 use meshew_stats::from_mesh;
 
-const USAGE: &str = "Usage: meshew-stats <mesh>.node\n\nReads the .node file and its .ele sibling (same base) and prints the mesh\nstatistics report on stdout: the same block the meshew CLI's -s switch\nprints after meshing.\n";
+const USAGE: &str = "Usage: meshew-stats <mesh>.node [original input]\n\nReads the .node file and its .ele sibling (same base) and prints the mesh\nstatistics report on stdout: the same block the meshew CLI's -s switch\nprints after meshing. With an original input file (.node or .poly), the\nSteiner and jettisoned counts are reconstructed by bit-exact coordinate\nmatching and labeled (reconstructed); after a -C clean PSLG run they are\nestimates only.\n";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.len() != 1 || !args[0].ends_with(".node") {
+    if args.is_empty() || args.len() > 2 || !args[0].ends_with(".node") {
         eprint!("{USAGE}");
         return ExitCode::from(1);
     }
@@ -35,7 +35,34 @@ fn main() -> ExitCode {
     if let Err(error) = meshew_io::ele_reader::read_ele_file(&ele, &mut mesh) {
         return fail(&error);
     }
-    print!("{}", from_mesh(&mesh));
+    let mut report = from_mesh(&mesh);
+    if let Some(input_path) = args.get(1) {
+        // The intake seam derives the format itself (ADR 0018); pslg only
+        // selects the .poly branch (and its default extension), anything
+        // else reads as .node or FEM.
+        let mut input_opts = Options {
+            pslg: input_path.ends_with(".poly"),
+            ..Options::default()
+        };
+        let resolved = meshew_io::intake::resolve_input(input_path, &input_opts);
+        let mut input_mesh = Mesh::default();
+        let mut n_attribs = 0;
+        let mut n_markers = 0;
+        if let Err(error) = meshew_io::intake::read_input(
+            &resolved.input_file,
+            &mut input_mesh,
+            &mut input_opts,
+            &mut n_attribs,
+            &mut n_markers,
+        ) {
+            return fail(&error);
+        }
+        let (steiner, jettisoned) = meshew_stats::reconstruct_counts(&mesh, &input_mesh);
+        report.steiner = Some(steiner);
+        report.jettisoned = Some(jettisoned);
+        report.reconstructed = true;
+    }
+    print!("{report}");
     ExitCode::SUCCESS
 }
 

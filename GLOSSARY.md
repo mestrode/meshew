@@ -126,5 +126,5 @@ The -s switch's quality report over a finished mesh (meshew-stats crate, ADR 002
 _Avoid_: quality report, mesh metrics
 
 **Post-hoc assessment**:
-Evaluating an existing mesh from its result files without meshing (issue #82, Rung 2): the meshew-stats binary reads the .node and its derived .ele sibling into the interchange Mesh and feeds the same report path as -s. Steiner and jettisoned counts are not reconstructible there (n/a); unused vertices are.
+Evaluating an existing mesh from its result files without meshing (issue #82): the meshew-stats binary reads the .node and its derived .ele sibling into the interchange Mesh and feeds the same report path as -s. Steiner and jettisoned counts are not reconstructible from the file pair alone (n/a); an optional original-input argument reconstructs them by bit-exact coordinate matching, labeled (reconstructed) and unreliable after a -C clean run; unused vertices always are exact.
 _Avoid_: re-analysis, offline statistics
