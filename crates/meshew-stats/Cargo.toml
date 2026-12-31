@@ -12,3 +12,8 @@ meshew-io = { path = "../meshew-io" }
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "meshew-stats"
+path = "src/main.rs"
+doc = false
