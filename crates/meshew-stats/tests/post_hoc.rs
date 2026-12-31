@@ -143,6 +143,9 @@ fn post_hoc_report_matches_the_in_memory_report() {
     assert_eq!(post_hoc.n_degenerate, in_memory.n_degenerate);
     assert_eq!(post_hoc.gradation, in_memory.gradation);
     assert_eq!(post_hoc.valence, in_memory.valence);
+    // The mesh-internal weak spots survive the file roundtrip (the
+    // constraint spots need options and stay absent on this path):
+    assert_eq!(post_hoc.weak_spots, in_memory.weak_spots);
     assert_eq!(post_hoc.quality_score, in_memory.quality_score);
     // The real pipeline output pins the reference point: the 2:1
     // rectangle fixture, two scalene triangles with q = 2*sqrt(3)/5
