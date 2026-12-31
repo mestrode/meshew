@@ -52,6 +52,7 @@ pub fn print_usage() {
             "  -Y    No Steiner points on boundary segments.\n",
             "  -n    Output .neigh file.\n",
             "  -R    Reorder nodes (reverse Cuthill-McKee).\n",
+            "  -s    Print mesh statistics (counts, areas, angles, quality) after meshing.\n",
             "  -g    Convert a FEMM file (.fem/.fee/.feh/.fec) to a standalone\n",
             "        <base>_pslg.poly and exit (no meshing).\n",
             "  -C    Clean PSLG: merge near-duplicate nodes, split intersecting\n",
@@ -83,6 +84,9 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
         return TangleStatus::TangleErrUsage;
     }
 
+    // meshew-native -s extension (ADR 0022): parsed adapter-locally, the
+    // core parser stays vendor-shaped and silently ignores the switch.
+    let stats_requested = switch_str.contains('s');
     let mut opts = parse_options(&switch_str);
     let resolved = resolve_input(&input_file, &opts);
     let input_file = resolved.input_file;
@@ -104,6 +108,8 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
             return error.status();
         }
     };
+
+    let n_input_vertices = mesh.vertices.len();
 
     if !opts.quiet {
         eprint!("Input: {} vertices", mesh.vertices.len());
@@ -141,6 +147,24 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
     }
 
     write_outputs(&base, &mesh, &opts, n_attribs, n_markers);
+
+    // The -s statistics block (ADR 0022): a modifier on the normal run,
+    // printed after the Wrote line and deliberately exempt from -Q, so
+    // -sQ reports only the block. -g exits before meshing, so -sg never
+    // reaches this point. The block has no oracle path.
+    if stats_requested {
+        let mut report = meshew_stats::from_mesh(&mesh);
+        // Exact only while no pipeline stage removed or merged input
+        // vertices: -j jettison drops unused ones, -C clean PSLG merges
+        // near-duplicates. Otherwise the count stays n/a.
+        if !opts.jettison && !opts.clean_pslg {
+            // saturating_sub: the guard makes a shrink impossible on the
+            // known pipeline stages; this is the belt for unknown ones.
+            report.steiner = Some(mesh.vertices.len().saturating_sub(n_input_vertices));
+        }
+        report.violations = meshew_stats::violations_from_options(&mesh, &opts);
+        eprint!("{report}");
+    }
     TangleStatus::TangleOk
 }
 

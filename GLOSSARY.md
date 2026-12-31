@@ -120,3 +120,11 @@ _Avoid_: node renumbering, sorting
 The -j switch's pipeline tail stage (upstream's jettison pass, Rust `jettison_unused` in the meshew core, ADR 0021): drops vertices that are on no triangle and compacts every index list; a segment or periodic pair that lost an endpoint is dropped, not kept with index -1. An AGE ring node on no element refuses the mesh (byte-stable error text).
 _Avoid_: pruning, compaction, cleanup
 
+
+**Mesh statistics**:
+The -s switch's quality report over a finished mesh (meshew-stats crate, ADR 0022): counts, areas, angles with a fixed-bin histogram, shape metrics and edge lengths, plus constraint violations recounted through the core's own quality detector. One report type with optional sections, computed from the interchange Mesh; the CLI prints it after meshing, the post-hoc binary (Rung 2) produces it from result files.
+_Avoid_: quality report, mesh metrics
+
+**Post-hoc assessment**:
+Evaluating an existing mesh from its result files without meshing (issue #82, Rung 2): the meshew-stats binary reads the .node and its derived .ele sibling into the interchange Mesh and feeds the same report path as -s. Steiner and jettisoned counts are not reconstructible there (n/a); unused vertices are.
+_Avoid_: re-analysis, offline statistics
