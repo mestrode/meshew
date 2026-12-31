@@ -1,0 +1,28 @@
+# unenforced-snap.poly - UNENFORCED refusal fixture for the cli_process
+# console pins (issue #79). Vertices 5 and 7 are a 1e-9 near-duplicate
+# pair; segments 7-6 and 6-5 converge on vertex 6 just outside the
+# bottom edge, so both cross edge 1-2 about 4e-14 apart. The PSLG
+# cleanup's second crossing snap lands on the first intersection
+# vertex - the start endpoint of the edge piece it splits - and leaves
+# a zero-length sub-segment behind (the degenerate-segment removal has
+# already run). The piece can never be enforced and cannot be
+# midpoint-split (the insertion is refused as a duplicate), so the
+# retry loop exhausts itself and the run refuses with the UNENFORCED
+# listing and exit code 4, without writing output files.
+7 2 0 0
+1 0 0
+2 10 0
+3 10 10
+4 0 10
+5 7.48 5.8
+6 0.001 -0.000245
+7 7.480000001 5.8
+6 0
+1 1 2 0
+2 2 3 0
+3 3 4 0
+4 4 1 0
+5 7 6 0
+6 6 5 0
+0
+0
