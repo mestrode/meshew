@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-//! Mesh statistics (ADR 0022, extended by ADRs 0023 and 0024): the one
+//! Mesh statistics (ADR 0022, extended by ADRs 0023, 0024 and 0025): the one
 //! read-only cross-section over the interchange [`Mesh`] behind the
 //! CLI's `-s` switch and the post-hoc `meshew-stats` binary (issue
 //! #82). meshew-native code with no vendor counterpart and no oracle
@@ -14,7 +14,9 @@
 //! degenerate-count, size-gradation and vertex-valence sections and
 //! the composite quality score (ADR 0023); issue #88 aligns the
 //! summary lines in a right-aligned min/max/mean grid and adds the
-//! cargo-styled console variant behind [`write_report`] (ADR 0024).
+//! cargo-styled console variant behind [`write_report`] (ADR 0024);
+//! issue #90 adds the weak spots section, located hints that say
+//! where the violators, degenerates and gradation pairs sit.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
@@ -56,12 +58,85 @@ impl AngleHistogram {
 /// Constraint violations of the finished mesh against the requested
 /// quality, recounted through the core's own [`tri_metric`] detector
 /// (no reimplementation). `cos_min_ang = -1.0` selects `tri_metric`'s
-/// exact per-triangle min-angle path instead of its cos-ratio fast path.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// exact per-triangle min-angle path instead of its cos-ratio fast
+/// path. Issue #90 adds the located spots: every violator carries its
+/// triangle centroid in document coordinates, so the weak spots
+/// section can say where to look. `Copy` is gone with the vectors.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Violations {
     pub angle_violations: usize,
     pub area_violations: usize,
     pub worst_metric: f64,
+    /// Located min-angle violators, worst first (issue #90).
+    pub angle_spots: Vec<AngleViolator>,
+    /// Located area violators, worst first (issue #90).
+    pub area_spots: Vec<AreaViolator>,
+}
+
+/// One located area violator (issue #90, ADR 0022 amendment): the
+/// triangle centroid in document coordinates, the violated effective
+/// limit, the carrying region attribute, and the severity
+/// (area / limit).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AreaViolator {
+    pub x: f64,
+    pub y: f64,
+    pub area: f64,
+    pub limit: f64,
+    pub region: f64,
+    pub severity: f64,
+}
+
+/// One located min-angle violator (issue #90, ADR 0022 amendment):
+/// the triangle centroid, the actual smallest angle in degrees, the
+/// requested target, and the severity ((target - angle) / target + 1,
+/// `tri_metric`'s exact-path key).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AngleViolator {
+    pub x: f64,
+    pub y: f64,
+    pub angle_deg: f64,
+    pub target_deg: f64,
+    pub severity: f64,
+}
+
+/// One degenerate triangle location (issue #90): the vertex mean, the
+/// only stable location of a triangle with no meaningful area.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DegenerateSpot {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// One gradation pair above 2 (issue #90): the midpoint of the shared
+/// edge, where the size jump happens, and the adjacent h ratio.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GradationSpot {
+    pub x: f64,
+    pub y: f64,
+    pub ratio: f64,
+}
+
+/// Per-region aggregate of the area violators (issue #90): how many
+/// violators one region attribute carries and how bad its worst one
+/// is, with the limit that worst violator was checked against.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RegionViolators {
+    pub region: f64,
+    pub limit: f64,
+    pub count: usize,
+    pub worst_severity: f64,
+}
+
+/// The mesh-internal weak spots (issue #90, ADR 0022 amendment):
+/// located degenerate triangles and gradation pairs above 2, computed
+/// by [`from_mesh`] and therefore also present on the post-hoc path.
+/// The constraint spots live in [`Violations`], because they need the
+/// requested options and exist only on the CLI path.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WeakSpots {
+    pub degenerate: Vec<DegenerateSpot>,
+    pub gradation: Vec<GradationSpot>,
 }
 
 /// Size gradation over interior adjacent triangle pairs (issue #86,
@@ -148,6 +223,9 @@ pub struct StatsReport {
     pub valence: Option<Valence>,
     pub quality_score: Option<QualityScore>,
     pub violations: Option<Violations>,
+    /// Located mesh-internal weak spots (issue #90): empty on a clean
+    /// mesh, and the section prints nothing.
+    pub weak_spots: WeakSpots,
 }
 
 /// Computes the report over every live triangle of the mesh. Dead triangle
@@ -241,6 +319,10 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
         });
         if degenerate {
             report.n_degenerate += 1;
+            report.weak_spots.degenerate.push(DegenerateSpot {
+                x: (a.x + b.x + c.x) / 3.0,
+                y: (a.y + b.y + c.y) / 3.0,
+            });
             continue; // degenerate: no meaningful angles or shape metrics
         }
         metric_count += 1;
@@ -324,8 +406,9 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
         });
     }
 
-    let (gradation, gradation_term) = gradation_section(&edges, &samples);
+    let (gradation, gradation_term, gradation_spots) = gradation_section(mesh, &edges, &samples);
     report.gradation = gradation;
+    report.weak_spots.gradation = gradation_spots;
     report.valence = valence_section(mesh, &used, &edges);
     report.quality_score = quality_score_section(&samples, gradation_term);
     report
@@ -334,18 +417,22 @@ pub fn from_mesh(mesh: &Mesh) -> StatsReport {
 /// Size gradation over interior adjacent triangle pairs (issue #86,
 /// ADR 0023): one pair per interior edge with exactly two incident
 /// live, non-degenerate triangles. Returns the report section (`None`
-/// without a valid pair) and the score's gradation term, the mean
-/// clamped credit that is vacuously 1.0 when no valid pair exists.
+/// without a valid pair), the score's gradation term (the mean
+/// clamped credit that is vacuously 1.0 when no valid pair exists),
+/// and the located pairs above 2 for the weak spots section (issue
+/// #90), worst first.
 fn gradation_section(
+    mesh: &Mesh,
     edges: &BTreeMap<(i32, i32), EdgeAcc>,
     samples: &[TriSample],
-) -> (Option<Gradation>, f64) {
+) -> (Option<Gradation>, f64, Vec<GradationSpot>) {
     let mut n_pairs = 0_usize;
     let mut ratio_sum = 0.0;
     let mut max_ratio = 0.0_f64;
     let mut above_2 = 0_usize;
     let mut term_sum = 0.0;
-    for e in edges.values() {
+    let mut spots: Vec<GradationSpot> = Vec::new();
+    for (&(va, vb), e) in edges {
         if e.count != 2 {
             continue;
         }
@@ -359,12 +446,23 @@ fn gradation_section(
         max_ratio = max_ratio.max(ratio);
         if ratio > 2.0 {
             above_2 += 1;
+            let p = &mesh.vertices[va as usize];
+            let q = &mesh.vertices[vb as usize];
+            spots.push(GradationSpot {
+                x: (p.x + q.x) / 2.0,
+                y: (p.y + q.y) / 2.0,
+                ratio,
+            });
         }
         term_sum += ((4.0 - ratio) / 2.0).clamp(0.0, 1.0);
     }
     if n_pairs == 0 {
-        return (None, 1.0);
+        return (None, 1.0, spots);
     }
+    // Worst first for the weak spots section (issue #90); the stable
+    // sort keeps the BTreeMap's edge order as the deterministic
+    // tie-break.
+    spots.sort_by(|a, b| b.ratio.total_cmp(&a.ratio));
     (
         Some(Gradation {
             n_pairs,
@@ -373,6 +471,7 @@ fn gradation_section(
             n_above_2: above_2,
         }),
         term_sum / n_pairs as f64,
+        spots,
     )
 }
 
@@ -454,7 +553,9 @@ fn quality_score_section(samples: &[TriSample], gradation_term: f64) -> Option<Q
 /// Recounts the mesh's constraint violations through the core's own
 /// [`tri_metric`] detector. `None` when the run requested neither quality
 /// (`-q`) nor an area limit (`-a`); region area limits count as constraints
-/// whenever a triangle carries one.
+/// whenever a triangle carries one. Issue #90 fills the located spot
+/// lists, worst first, with the triangle walk order as the
+/// deterministic tie-break.
 pub fn violations_from_options(mesh: &Mesh, opts: &Options) -> Option<Violations> {
     if !opts.quality && !opts.area_limit {
         return None;
@@ -471,13 +572,71 @@ pub fn violations_from_options(mesh: &Mesh, opts: &Options) -> Option<Violations
         let m = tri_metric(mesh, ti, min_ang, global_max_a, true, -1.0, &state);
         if m.ang_viol {
             violations.angle_violations += 1;
+            let (x, y) = centroid(mesh, ti);
+            let angle = tri_min_angle_deg(mesh, ti);
+            violations.angle_spots.push(AngleViolator {
+                x,
+                y,
+                angle_deg: angle,
+                target_deg: min_ang,
+                severity: (min_ang - angle) / min_ang + 1.0,
+            });
         }
         if m.area_viol {
             violations.area_violations += 1;
+            let (x, y) = centroid(mesh, ti);
+            violations.area_spots.push(AreaViolator {
+                x,
+                y,
+                area: m.area,
+                limit: m.effective_max_area,
+                region: mesh.triangles[ti as usize].region_attrib,
+                severity: m.area / m.effective_max_area,
+            });
         }
         violations.worst_metric = violations.worst_metric.max(m.metric);
     }
+    // Worst first (issue #90); the stable sort keeps the triangle walk
+    // order as the deterministic tie-break.
+    violations
+        .angle_spots
+        .sort_by(|a, b| b.severity.total_cmp(&a.severity));
+    violations
+        .area_spots
+        .sort_by(|a, b| b.severity.total_cmp(&a.severity));
     Some(violations)
+}
+
+/// The centroid of one live triangle in document coordinates (issue
+/// #90): the pipeline adds the bounding-box shift back at the end,
+/// so output coordinates are the input document's.
+fn centroid(mesh: &Mesh, ti: i32) -> (f64, f64) {
+    let t = &mesh.triangles[ti as usize];
+    let a = &mesh.vertices[t.v[0] as usize];
+    let b = &mesh.vertices[t.v[1] as usize];
+    let c = &mesh.vertices[t.v[2] as usize];
+    ((a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0)
+}
+
+/// The smallest interior angle of one triangle in degrees (issue #90),
+/// by the same cosine-rule formula the [`from_mesh`] walk uses for the
+/// angle summary. Display-only: violation detection stays with the
+/// core's [`tri_metric`]. A repeated-vertex degenerate has no finite
+/// angle and reports 0.
+fn tri_min_angle_deg(mesh: &Mesh, ti: i32) -> f64 {
+    let t = &mesh.triangles[ti as usize];
+    let a = &mesh.vertices[t.v[0] as usize];
+    let b = &mesh.vertices[t.v[1] as usize];
+    let c = &mesh.vertices[t.v[2] as usize];
+    let la2 = dist2(b, c);
+    let lb2 = dist2(a, c);
+    let lc2 = dist2(a, b);
+    let mut best = f64::INFINITY;
+    for (adj2_a, adj2_b, opp2) in [(lb2, lc2, la2), (la2, lc2, lb2), (la2, lb2, lc2)] {
+        let cos = ((adj2_a + adj2_b - opp2) / (2.0 * (adj2_a * adj2_b).sqrt())).clamp(-1.0, 1.0);
+        best = best.min(cos.acos() * 180.0 / std::f64::consts::PI);
+    }
+    if best.is_finite() { best } else { 0.0 }
 }
 
 /// Reconstructs the Steiner and jettisoned counts of a post-hoc mesh by
@@ -730,6 +889,7 @@ fn render(
             violations.worst_metric
         )?;
     }
+    render_weak_spots(report, w, styles)?;
     if let Some(score) = &report.quality_score {
         write!(w, "  ")?;
         styled_span(w, "Quality score:", label_style(styles))?;
@@ -805,6 +965,167 @@ fn render_grid(
             "  {:>min_w$}  {:>max_w$}  {:>mean_w$}",
             row.min, row.max, row.mean
         )?;
+    }
+    Ok(())
+}
+
+/// Maximum printed entries per weak spots list and per region
+/// aggregate (issue #90): the remainder is summarized in one
+/// `... and N more` line.
+const WEAK_SPOT_TOP: usize = 10;
+
+/// Per-region aggregate of the area violators (issue #90), a pure
+/// function of the located spots: grouped over the bit pattern of the
+/// region attribute (f64 is not Ord, and the bits order the attribute
+/// numbers deterministically), sorted by count desc, then region
+/// number.
+fn region_aggregates(area_spots: &[AreaViolator]) -> Vec<RegionViolators> {
+    let mut by_region: BTreeMap<u64, RegionViolators> = BTreeMap::new();
+    for spot in area_spots {
+        let entry = by_region
+            .entry(spot.region.to_bits())
+            .or_insert(RegionViolators {
+                region: spot.region,
+                limit: spot.limit,
+                count: 0,
+                worst_severity: f64::NEG_INFINITY,
+            });
+        entry.count += 1;
+        if spot.severity > entry.worst_severity {
+            entry.worst_severity = spot.severity;
+            entry.limit = spot.limit;
+        }
+    }
+    let mut regions: Vec<RegionViolators> = by_region.into_values().collect();
+    regions.sort_by(|a, b| {
+        b.count
+            .cmp(&a.count)
+            .then(a.region.to_bits().cmp(&b.region.to_bits()))
+    });
+    regions
+}
+
+/// Renders the weak spots section (issue #90, ADR 0022 amendment):
+/// located hints for the constraint violators, the degenerate
+/// triangles and the gradation pairs above 2, so the user can find
+/// and fix them instead of counting blind. Every criterion gates on
+/// its own data, so a clean mesh prints nothing. The constraint
+/// criteria exist only with options (the CLI path); the mesh-internal
+/// ones also print on the post-hoc path.
+fn render_weak_spots(
+    report: &StatsReport,
+    w: &mut dyn fmt::Write,
+    styles: Option<&BlockStyles>,
+) -> fmt::Result {
+    if let Some(violations) = &report.violations {
+        if !violations.area_spots.is_empty() {
+            let regions = region_aggregates(&violations.area_spots);
+            write!(w, "  ")?;
+            styled_span(w, "Weak spots (area limit):", label_style(styles))?;
+            write!(w, " ")?;
+            styled_span(
+                w,
+                &violations.area_spots.len().to_string(),
+                warn_style(styles, true),
+            )?;
+            writeln!(w, " triangles in {} regions", regions.len())?;
+            for region in regions.iter().take(WEAK_SPOT_TOP) {
+                writeln!(
+                    w,
+                    "    region {} (max area {}): {} violators, worst {:.2}x",
+                    region.region, region.limit, region.count, region.worst_severity
+                )?;
+            }
+            if regions.len() > WEAK_SPOT_TOP {
+                writeln!(
+                    w,
+                    "    ... and {} more regions",
+                    regions.len() - WEAK_SPOT_TOP
+                )?;
+            }
+            writeln!(w, "    top offenders:")?;
+            for spot in violations.area_spots.iter().take(WEAK_SPOT_TOP) {
+                writeln!(
+                    w,
+                    "      ({}, {}) area {} vs {} limit, {:.2}x, region {}",
+                    spot.x, spot.y, spot.area, spot.limit, spot.severity, spot.region
+                )?;
+            }
+            if violations.area_spots.len() > WEAK_SPOT_TOP {
+                writeln!(
+                    w,
+                    "      ... and {} more",
+                    violations.area_spots.len() - WEAK_SPOT_TOP
+                )?;
+            }
+        }
+        if !violations.angle_spots.is_empty() {
+            write!(w, "  ")?;
+            styled_span(w, "Weak spots (min angle):", label_style(styles))?;
+            write!(w, " ")?;
+            styled_span(
+                w,
+                &violations.angle_spots.len().to_string(),
+                warn_style(styles, true),
+            )?;
+            writeln!(w, " triangles")?;
+            for spot in violations.angle_spots.iter().take(WEAK_SPOT_TOP) {
+                writeln!(
+                    w,
+                    "    ({}, {}) angle {:.4} vs {} target",
+                    spot.x, spot.y, spot.angle_deg, spot.target_deg
+                )?;
+            }
+            if violations.angle_spots.len() > WEAK_SPOT_TOP {
+                writeln!(
+                    w,
+                    "    ... and {} more",
+                    violations.angle_spots.len() - WEAK_SPOT_TOP
+                )?;
+            }
+        }
+    }
+    if !report.weak_spots.degenerate.is_empty() {
+        write!(w, "  ")?;
+        styled_span(w, "Weak spots (degenerate):", label_style(styles))?;
+        write!(w, " ")?;
+        styled_span(
+            w,
+            &report.weak_spots.degenerate.len().to_string(),
+            warn_style(styles, true),
+        )?;
+        writeln!(w, " triangles")?;
+        for spot in report.weak_spots.degenerate.iter().take(WEAK_SPOT_TOP) {
+            writeln!(w, "    ({}, {})", spot.x, spot.y)?;
+        }
+        if report.weak_spots.degenerate.len() > WEAK_SPOT_TOP {
+            writeln!(
+                w,
+                "    ... and {} more",
+                report.weak_spots.degenerate.len() - WEAK_SPOT_TOP
+            )?;
+        }
+    }
+    if !report.weak_spots.gradation.is_empty() {
+        write!(w, "  ")?;
+        styled_span(w, "Weak spots (size gradation):", label_style(styles))?;
+        write!(w, " ")?;
+        styled_span(
+            w,
+            &report.weak_spots.gradation.len().to_string(),
+            warn_style(styles, true),
+        )?;
+        writeln!(w, " pairs above 2")?;
+        for spot in report.weak_spots.gradation.iter().take(WEAK_SPOT_TOP) {
+            writeln!(w, "    ({}, {}) h ratio {}", spot.x, spot.y, spot.ratio)?;
+        }
+        if report.weak_spots.gradation.len() > WEAK_SPOT_TOP {
+            writeln!(
+                w,
+                "    ... and {} more",
+                report.weak_spots.gradation.len() - WEAK_SPOT_TOP
+            )?;
+        }
     }
     Ok(())
 }
