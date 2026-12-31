@@ -46,6 +46,15 @@ one run without `-s`, and the usage pins are meshew-owned.
   updated with it.
 - Numbers print in Rust default formatting; angles use four decimals
   because they are acos-derived. The block has no oracle path.
+- Rung 3: the post-hoc binary takes an optional original-input argument
+  (.node or .poly). `reconstruct_counts` then derives the Steiner count
+  (output vertices whose (x, y) bit pattern is not among the input
+  vertices) and the jettisoned count (input vertices not among the
+  output vertices) by bit-exact coordinate matching — the pipeline copies
+  surviving input vertices unchanged, so any tolerance would hide real
+  differences — and the block labels both "(reconstructed)". Caveat: a
+  -C clean PSLG run merged near-duplicates and moved coordinates, so
+  after -C both counts are estimates; the tool cannot detect -C.
 
 ## Consequences
 
@@ -54,7 +63,7 @@ one run without `-s`, and the usage pins are meshew-owned.
 - `meshew-io` stays vendor-shaped in this rung; the `.ele` reader the
   post-hoc binary needs is Rung 2 and will be a clearly marked
   meshew-native extension module there.
-- Steiner/jettisoned reconstruction from an optional original-input
-  argument (bit-exact coordinate matching) is Rung 3 on the same issue.
+- The reconstruction labels make the post-hoc block honest about its
+  derivation; the in-memory CLI path keeps its exact, unlabeled counts.
 - Tests are hand-computed unit fixtures plus process-level CLI tests;
   no oracle is involved.

@@ -3,7 +3,7 @@
 
 //! Mesh statistics (ADR 0022): the one read-only cross-section over the
 //! interchange [`Mesh`] behind the CLI's `-s` switch and the post-hoc
-//! `meshew-stats` binary (issue #82, Rung 2). meshew-native code with no
+//! `meshew-stats` binary (issue #82). meshew-native code with no
 //! vendor counterpart and no oracle path: the parity corpus never passes
 //! `-s` and never compares stderr.
 //!
@@ -11,7 +11,7 @@
 //! type with `Option` sections, so the post-hoc path can report `n/a` for
 //! what result files cannot reconstruct.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 
 use meshew::{PipelineState, tri_metric};
@@ -60,9 +60,12 @@ pub struct Violations {
 }
 
 /// The mesh statistics report: counts plus optional metric sections.
-/// Sections are `None` when the mesh has no live triangle; `steiner` is
-/// `None` unless the caller can compute it exactly (the CLI can, unless
-/// `-j` jettison or `-C` clean PSLG removed or merged input vertices).
+/// Sections are `None` when the mesh has no live (for the shape sections:
+/// no non-degenerate) triangle; `steiner` is `None` unless the caller
+/// fills it — the CLI computes it exactly (unless `-j` jettison or `-C`
+/// clean PSLG removed or merged input vertices), the post-hoc path
+/// reconstructs it by bit-exact coordinate matching and sets
+/// [`StatsReport::reconstructed`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StatsReport {
     pub n_vertices: usize,
@@ -72,6 +75,11 @@ pub struct StatsReport {
     pub n_unused_vertices: usize,
     pub n_unique_edges: usize,
     pub steiner: Option<usize>,
+    pub jettisoned: Option<usize>,
+    /// True when steiner/jettisoned were reconstructed by bit-exact
+    /// coordinate matching against the original input (post-hoc path,
+    /// issue #82 Rung 3); the block labels them "(reconstructed)".
+    pub reconstructed: bool,
     pub total_area: f64,
     pub areas: Option<Summary>,
     pub angles: Option<Summary>,
@@ -267,6 +275,33 @@ pub fn violations_from_options(mesh: &Mesh, opts: &Options) -> Option<Violations
     Some(violations)
 }
 
+/// Reconstructs the Steiner and jettisoned counts of a post-hoc mesh by
+/// bit-exact coordinate matching against the original input mesh (issue
+/// #82, Rung 3). Steiner: output vertices whose (x, y) bit pattern is not
+/// among the input vertices; jettisoned: input vertices whose bit pattern
+/// is not among the output vertices. Bit-exact on purpose: the pipeline
+/// copies surviving input vertices unchanged (the bounding-box shift is
+/// added back at the end), so any tolerance would hide real differences.
+/// Caveat (ADR 0022): a -C clean PSLG run merged near-duplicates and moved
+/// coordinates, so after -C both counts are estimates; the report labels
+/// them "(reconstructed)".
+pub fn reconstruct_counts(post_hoc: &Mesh, input: &Mesh) -> (usize, usize) {
+    let bits = |p: &Point| (p.x.to_bits(), p.y.to_bits());
+    let input_bits: HashSet<(u64, u64)> = input.vertices.iter().map(bits).collect();
+    let output_bits: HashSet<(u64, u64)> = post_hoc.vertices.iter().map(bits).collect();
+    let steiner = post_hoc
+        .vertices
+        .iter()
+        .filter(|p| !input_bits.contains(&bits(p)))
+        .count();
+    let jettisoned = input
+        .vertices
+        .iter()
+        .filter(|p| !output_bits.contains(&bits(p)))
+        .count();
+    (steiner, jettisoned)
+}
+
 fn dist2(p: &Point, q: &Point) -> f64 {
     (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)
 }
@@ -285,8 +320,12 @@ impl fmt::Display for StatsReport {
             self.n_boundary_edges,
             self.n_unused_vertices
         )?;
-        if let Some(areas) = self.areas {
-            let angles = self.angles.expect("angles exist when areas do");
+        // Gated on angles, the strictest section: areas exists for every
+        // live triangle, the shape sections only for non-degenerate ones,
+        // so an all-degenerate mesh skips the block instead of tripping
+        // the expects below.
+        if let Some(angles) = self.angles {
+            let areas = self.areas.expect("areas exist when angles do");
             let aspect = self.aspect_ratio.expect("aspect exists when areas do");
             let radius = self.radius_ratio.expect("radius exists when areas do");
             let q = self.quality_coefficient.expect("q exists when areas do");
@@ -333,8 +372,21 @@ impl fmt::Display for StatsReport {
             )?;
         }
         match self.steiner {
-            Some(steiner) => writeln!(f, "  Steiner points: {steiner}")?,
+            Some(steiner) => {
+                if self.reconstructed {
+                    writeln!(f, "  Steiner points: {steiner} (reconstructed)")?;
+                } else {
+                    writeln!(f, "  Steiner points: {steiner}")?;
+                }
+            }
             None => writeln!(f, "  Steiner points: n/a")?,
+        }
+        if let Some(jettisoned) = self.jettisoned {
+            if self.reconstructed {
+                writeln!(f, "  Jettisoned vertices: {jettisoned} (reconstructed)")?;
+            } else {
+                writeln!(f, "  Jettisoned vertices: {jettisoned}")?;
+            }
         }
         if let Some(violations) = self.violations {
             writeln!(

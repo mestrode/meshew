@@ -226,3 +226,67 @@ fn display_renders_the_pinned_block_format() {
         )
     );
 }
+
+#[test]
+fn reconstruct_counts_matches_bit_exact_and_counts_both_sides() {
+    // Output: the input triangle plus one Steiner point at (5, 5).
+    let input = right_isosceles_mesh();
+    let mut output = right_isosceles_mesh();
+    output.vertices.push(point(5.0, 5.0));
+    let (steiner, jettisoned) = meshew_stats::reconstruct_counts(&output, &input);
+    assert_eq!(steiner, 1);
+    assert_eq!(jettisoned, 0);
+
+    // Output lost one input vertex: jettisoned, not Steiner.
+    let mut output = right_isosceles_mesh();
+    output.vertices.pop();
+    output.triangles.clear();
+    let (steiner, jettisoned) = meshew_stats::reconstruct_counts(&output, &input);
+    assert_eq!(steiner, 0);
+    assert_eq!(jettisoned, 1);
+}
+
+#[test]
+fn reconstruct_counts_is_bit_exact_not_tolerance_based() {
+    // 0.1 + 0.2 = 0.30000000000000004: one ulp off 0.3 must NOT match.
+    let mut input = right_isosceles_mesh();
+    input.vertices.push(point(0.3, 0.0));
+    let mut output = right_isosceles_mesh();
+    output.vertices.push(point(0.1 + 0.2, 0.0));
+    let (steiner, jettisoned) = meshew_stats::reconstruct_counts(&output, &input);
+    assert_eq!(steiner, 1);
+    assert_eq!(jettisoned, 1);
+}
+
+#[test]
+fn display_marks_reconstructed_counts() {
+    let mut report = from_mesh(&right_isosceles_mesh());
+    report.steiner = Some(1);
+    report.jettisoned = Some(0);
+    report.reconstructed = true;
+    let text = report.to_string();
+    assert!(text.contains("  Steiner points: 1 (reconstructed)\n"));
+    assert!(text.contains("  Jettisoned vertices: 0 (reconstructed)\n"));
+}
+
+#[test]
+fn all_degenerate_mesh_renders_without_panicking() {
+    // Three collinear points: one live triangle with zero area. areas is
+    // Some, angles is not (no meaningful shape metrics) — the block must
+    // render instead of tripping the Display expects.
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    mesh.vertices.push(point(1.0, 0.0));
+    mesh.vertices.push(point(2.0, 0.0));
+    mesh.triangles.push(tri(0, 1, 2));
+    let report = from_mesh(&mesh);
+    assert_eq!(report.n_triangles, 1);
+    assert!(report.areas.is_some());
+    assert!(report.angles.is_none());
+    let text = report.to_string();
+    assert!(text.starts_with(
+        "Statistics: 3 vertices, 1 triangles, 0 segments, 3 boundary edges, 0 unused vertices\n"
+    ));
+    assert!(!text.contains("  Areas:"));
+    assert!(text.contains("  Steiner points: n/a\n"));
+}

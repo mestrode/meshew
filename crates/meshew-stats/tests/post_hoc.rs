@@ -130,3 +130,29 @@ fn post_hoc_report_matches_the_in_memory_report() {
     assert_eq!(post_hoc.quality_coefficient, in_memory.quality_coefficient);
     assert_eq!(post_hoc.edge_lengths, in_memory.edge_lengths);
 }
+
+#[test]
+fn binary_with_input_argument_reconstructs_steiner_and_jettisoned() {
+    let dir = fixture_dir("reconstruct");
+    // Output: the input triangle plus one Steiner point at (5, 5).
+    std::fs::write(
+        dir.join("out.node"),
+        "4 2 0 0\n1 0 0\n2 1 0\n3 0 1\n4 5 5\n",
+    )
+    .expect("write out.node");
+    std::fs::write(dir.join("out.ele"), "1 3 0\n1 1 2 3\n").expect("write out.ele");
+    std::fs::write(dir.join("input.node"), "3 2 0 0\n1 0 0\n2 1 0\n3 0 1\n")
+        .expect("write input.node");
+    let output = Command::new(env!("CARGO_BIN_EXE_meshew-stats"))
+        .arg(dir.join("out.node"))
+        .arg(dir.join("input.node"))
+        .output()
+        .expect("run meshew-stats");
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8 stdout");
+    assert!(stdout.contains("  Steiner points: 1 (reconstructed)\n"));
+    assert!(stdout.contains("  Jettisoned vertices: 0 (reconstructed)\n"));
+    assert!(stdout.contains(
+        "Statistics: 4 vertices, 1 triangles, 0 segments, 3 boundary edges, 1 unused vertices\n"
+    ));
+}
