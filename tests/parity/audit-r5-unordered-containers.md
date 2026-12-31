@@ -99,3 +99,43 @@ fixture and no regression test are required, and none is added. The R5 risk is
 addressed by this completed audit together with the existing A4 stage and
 pipeline differentials that exercise the cavity, encroachment, and refinement
 paths. Reopen R5 only if an iterated unordered container is introduced.
+
+## Amendment 2027-01-01: lookup-only ordered-to-unordered swaps (issue #64 item 1)
+
+Two rungs on branch issue64 moved production sites that are lookup-only
+(contains/get/insert/remove/entry/len) from BTreeMap/BTreeSet to
+HashMap/HashSet, per the priced lever recorded in issue #64:
+
+- mesh.rs: pbc_twin, pbc_node_type (public struct fields; production use
+  is get/contains_key/insert/clear only)
+- pbc.rs: from_v0, degree, visited, pbc_edge_seg, cross_markers, seen
+- constraints.rs: used_edges, on_poly, edge_map2
+- clean.rs: seen
+- writers.rs: seg_edges
+- fem_reader.rs: age_arc_indices
+- capi convert.rs: seg_marker, edge_count
+
+The table rows above predate the swap; the lookup-only classification of
+these sites is unchanged, only the container type moved. The audit's
+headline finding still holds and is now stronger: every unordered
+container in production code is membership- or lookup-only and is never
+iterated.
+
+The only iteration of pbc_twin/pbc_node_type in the repository lived in
+the A3 harness dump (tests/a3_common/mod.rs). The harness now collects
+the entries and sorts by node id before writing, reproducing the previous
+BTreeMap byte order exactly; no pinned dump changes.
+
+Oracle correspondence amendment: the vendor uses std::map/std::set at the
+swapped sites; meshew now deliberately uses HashMap/HashSet there. The
+swap is byte-neutral because the containers are lookup-only, so vendor
+iteration order is never observable at these sites. The mechanical gate
+was extended accordingly: check_unordered_containers.py now also denies
+iterating uses of the swapped public field names (pbc_twin,
+pbc_node_type) in every production file, closing the same-file scope gap
+for cross-file field receivers. Mesh derives Debug; nothing formats a
+Mesh value, and Debug output of the swapped fields is not a stability
+surface.
+
+Corpus evidence: 130 cases / 522 invocations, default_repeat 2, ALL
+ACTIVE CASES MATCH, oracle 8d159af6, re-verified after each rung.

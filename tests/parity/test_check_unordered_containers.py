@@ -93,6 +93,27 @@ class GateRegressionTests(unittest.TestCase):
             write_production(root, body)
             self.assert_finding(root, "iterating use of unordered container 'seen'")
 
+    def test_swapped_field_for_in_iteration_fails(self):
+        body = LOOKUP_ONLY + "\nfn h(m: &Mesh) { for (k, v) in &m.pbc_twin {} }\n"
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, body)
+            self.assert_finding(root, "iterating use of swapped unordered field 'pbc_twin'")
+
+    def test_swapped_field_iter_fails_from_other_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            source = write_production(root, LOOKUP_ONLY)
+            (source / "other.rs").write_text(
+                "fn h(m: &Mesh) { m.pbc_node_type.iter(); }\n"
+            )
+            self.assert_finding(root, "iterating use of swapped unordered field 'pbc_node_type'")
+
+    def test_swapped_field_lookup_only_passes(self):
+        body = LOOKUP_ONLY + "\nfn h(m: &Mesh) { m.pbc_twin.get(&1); m.pbc_node_type.insert(1, 2); }\n"
+        with tempfile.TemporaryDirectory() as root:
+            write_production(root, body)
+            result = run_gate(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_btree_iteration_passes(self):
         with tempfile.TemporaryDirectory() as root:
             write_production(root, "\nuse std::collections::BTreeMap;\nfn g(m: &BTreeMap<i32, i32>) { for (k, v) in m {} }\n")

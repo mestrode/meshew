@@ -219,11 +219,23 @@ pub fn dump_mesh(out: &mut String, mesh: &Mesh, options: &Options, n_attribs: i3
         dump_pbc_pair(out, index, pair);
     }
     writeln!(out, "pbc_twin {}", mesh.pbc_twin.len()).expect("write twin count");
-    for (node, twin) in &mesh.pbc_twin {
+    let mut twins: Vec<(i32, i32)> = mesh
+        .pbc_twin
+        .iter()
+        .map(|(node, twin)| (*node, *twin))
+        .collect();
+    twins.sort_unstable_by_key(|&(node, _)| node);
+    for (node, twin) in &twins {
         writeln!(out, "pbc_twin {node} {twin}").expect("write twin");
     }
     writeln!(out, "pbc_node_type {}", mesh.pbc_node_type.len()).expect("write node type count");
-    for (node, type_) in &mesh.pbc_node_type {
+    let mut node_types: Vec<(i32, i32)> = mesh
+        .pbc_node_type
+        .iter()
+        .map(|(node, type_)| (*node, *type_))
+        .collect();
+    node_types.sort_unstable_by_key(|&(node, _)| node);
+    for (node, type_) in &node_types {
         writeln!(out, "pbc_node_type {node} {type_}").expect("write node type");
     }
     writeln!(out, "pbc_defs {}", mesh.pbc_defs.len()).expect("write PBC definition count");
