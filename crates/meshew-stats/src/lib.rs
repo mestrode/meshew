@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-//! Mesh statistics (ADR 0022, extended by ADRs 0023, 0024 and 0025): the one
+//! Mesh statistics (ADR 0022, extended by ADRs 0023, 0024, 0025 and
+//! 0027): the one
 //! read-only cross-section over the interchange [`Mesh`] behind the
 //! CLI's `-s` switch and the post-hoc `meshew-stats` binary (issue
 //! #82). meshew-native code with no vendor counterpart and no oracle
@@ -16,7 +17,9 @@
 //! summary lines in a right-aligned min/max/mean grid and adds the
 //! cargo-styled console variant behind [`write_report`] (ADR 0024);
 //! issue #90 adds the weak spots section, located hints that say
-//! where the violators, degenerates and gradation pairs sit.
+//! where the violators, degenerates and gradation pairs sit; issue
+//! #95 extends the angle histogram with obtuse bins up to 180
+//! degrees (ADR 0027).
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -37,22 +40,26 @@ pub struct Summary {
 }
 
 /// Angle histogram bin edges in degrees: \[0,10), \[10,20), \[20,30),
-/// \[30,45), \[45,60), \[60,90]; the last bin includes 90.
-pub const ANGLE_BIN_EDGES: [f64; 7] = [0.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0];
+/// \[30,45), \[45,60), \[60,90), \[90,120), \[120,150), \[150,180];
+/// the last bin is the catch-all and includes 180 (issue #95, ADR
+/// 0027). At most one angle per triangle exceeds 90 degrees, so the
+/// obtuse bins count triangles directly.
+pub const ANGLE_BIN_EDGES: [f64; 10] =
+    [0.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 150.0, 180.0];
 
 /// Counts per angle histogram bin (see [`ANGLE_BIN_EDGES`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct AngleHistogram(pub [usize; 6]);
+pub struct AngleHistogram(pub [usize; 9]);
 
 impl AngleHistogram {
     fn add(&mut self, angle_deg: f64) {
-        for i in 0..5 {
+        for i in 0..self.0.len() - 1 {
             if angle_deg < ANGLE_BIN_EDGES[i + 1] {
                 self.0[i] += 1;
                 return;
             }
         }
-        self.0[5] += 1;
+        self.0[self.0.len() - 1] += 1;
     }
 }
 

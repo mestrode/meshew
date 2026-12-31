@@ -122,7 +122,7 @@ _Avoid_: pruning, compaction, cleanup
 
 
 **Mesh statistics**:
-The -s switch's quality report over a finished mesh (meshew-stats crate, ADR 0022): counts, areas, angles with a fixed-bin histogram, shape metrics and edge lengths, plus constraint violations recounted through the core's own quality detector. One report type with optional sections, computed from the interchange Mesh; the CLI prints it after meshing, the post-hoc binary (Rung 2) produces it from result files. The summary lines print as a right-aligned min/max/mean grid; on a color terminal the block renders cargo-styled (anstyle/anstream), byte-identical to the plain block when piped or NO_COLOR (ADR 0024).
+The -s switch's quality report over a finished mesh (meshew-stats crate, ADR 0022): counts, areas, angles with a nine-bin histogram through 180 degrees (issue #95, ADR 0027), shape metrics and edge lengths, plus constraint violations recounted through the core's own quality detector. One report type with optional sections, computed from the interchange Mesh; the CLI prints it after meshing, the post-hoc binary (Rung 2) produces it from result files. The summary lines print as a right-aligned min/max/mean grid; on a color terminal the block renders cargo-styled (anstyle/anstream), byte-identical to the plain block when piped or NO_COLOR (ADR 0024).
 _Avoid_: quality report, mesh metrics
 
 **Post-hoc assessment**:

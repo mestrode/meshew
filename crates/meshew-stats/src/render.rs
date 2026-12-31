@@ -94,6 +94,39 @@ fn warn_style(styles: Option<&BlockStyles>, warn: bool) -> Option<anstyle::Style
     warn.then(|| styles.map(|s| s.warn)).flatten()
 }
 
+/// The mid style when `mid` holds, absent otherwise and always in
+/// the plain variant.
+fn mid_style(styles: Option<&BlockStyles>, mid: bool) -> Option<anstyle::Style> {
+    mid.then(|| styles.map(|s| s.mid)).flatten()
+}
+
+/// The histogram bin labels, parallel to the gaps between the
+/// [`crate::ANGLE_BIN_EDGES`]; the last bin is the catch-all and
+/// closes the bracket (issue #95, ADR 0027).
+const ANGLE_BIN_LABELS: [&str; 9] = [
+    "[0,10)",
+    "[10,20)",
+    "[20,30)",
+    "[30,45)",
+    "[45,60)",
+    "[60,90)",
+    "[90,120)",
+    "[120,150)",
+    "[150,180]",
+];
+
+/// The palette style of one histogram bin count (issue #95, ADR
+/// 0027): red in the disaster bins \[0,10) and \[150,180], yellow in
+/// the warning bins \[10,20) and \[120,150), each only with a
+/// nonzero count; the good bins never style.
+fn bin_style(styles: Option<&BlockStyles>, bin: usize, count: usize) -> Option<anstyle::Style> {
+    match bin {
+        0 | 8 => warn_style(styles, count > 0),
+        1 | 7 => mid_style(styles, count > 0),
+        _ => None,
+    }
+}
+
 /// Renders the block (issue #88, ADR 0024): one layout for both
 /// variants — `styles = None` is the plain `Display` block, `Some`
 /// the styled console block behind [`write_report`].
@@ -125,16 +158,12 @@ fn render(
     if report.angles.is_some() {
         write!(w, "  ")?;
         styled_span(w, "Angle histogram (deg):", label_style(styles))?;
-        writeln!(
-            w,
-            " [0,10):{} [10,20):{} [20,30):{} [30,45):{} [45,60):{} [60,90]:{}",
-            report.angle_histogram.0[0],
-            report.angle_histogram.0[1],
-            report.angle_histogram.0[2],
-            report.angle_histogram.0[3],
-            report.angle_histogram.0[4],
-            report.angle_histogram.0[5]
-        )?;
+        for (bin, label) in ANGLE_BIN_LABELS.iter().enumerate() {
+            write!(w, " {label}:")?;
+            let count = report.angle_histogram.0[bin];
+            styled_span(w, &count.to_string(), bin_style(styles, bin, count))?;
+        }
+        writeln!(w)?;
     }
     if let Some(gradation) = &report.gradation {
         write!(w, "  ")?;

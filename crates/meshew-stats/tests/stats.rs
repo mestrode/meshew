@@ -37,12 +37,28 @@ fn right_isosceles_mesh() -> Mesh {
 }
 
 /// (0,0), (2,0), (0,1): edges 2, 1, sqrt(5); angles 90, atan(1/2),
-/// atan(2). Every angle sits safely inside its histogram bin.
+/// atan(2). The right angle evaluates to exactly 90.0 (acos(0) is
+/// the f64 pi/2 and 180*pi/2/pi cancels), so it lands on the [a,b)
+/// boundary of [90,120) (issue #95).
 fn scalene_mesh() -> Mesh {
     let mut mesh = Mesh::default();
     mesh.vertices.push(point(0.0, 0.0));
     mesh.vertices.push(point(2.0, 0.0));
     mesh.vertices.push(point(0.0, 1.0));
+    mesh.triangles.push(tri(0, 1, 2));
+    mesh
+}
+
+/// (0,0), (1,0), (0.5,0.13): the sliver fixture for the obtuse bins
+/// (issue #95). Height 0.13 sits strictly between tan(14)/2 and
+/// tan(15)/2 = (2-sqrt(3))/2, so the base angles lie in (14, 15)
+/// degrees, inside [10,20), and the apex in (150, 152), inside
+/// [150,180] — all safely away from the bin edges.
+fn sliver_mesh() -> Mesh {
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    mesh.vertices.push(point(1.0, 0.0));
+    mesh.vertices.push(point(0.5, 0.13));
     mesh.triangles.push(tri(0, 1, 2));
     mesh
 }
@@ -134,9 +150,12 @@ fn right_isosceles_angles_and_shape_metrics_match_hand_computation() {
 
 #[test]
 fn scalene_histogram_bins_match_hand_computation() {
-    // Angles 26.565..., 63.434..., 90: bins [20,30), [60,90], [60,90].
+    // Angles 26.565..., 63.434..., 90: bins [20,30), [60,90), [90,120).
     let report = from_mesh(&scalene_mesh());
-    assert_eq!(report.angle_histogram, AngleHistogram([0, 0, 1, 0, 0, 2]));
+    assert_eq!(
+        report.angle_histogram,
+        AngleHistogram([0, 0, 1, 0, 0, 1, 1, 0, 0])
+    );
     let angles = report.angles.expect("angles");
     assert!((angles.min - 26.56505117707799).abs() < 1e-9); // atan(1/2) in degrees
     assert!((angles.max - 90.0).abs() < 1e-9);
@@ -155,6 +174,21 @@ fn scalene_histogram_bins_match_hand_computation() {
     assert!((edges.min - 1.0).abs() < 1e-12);
     assert!((edges.max - sqrt5).abs() < 1e-12);
     assert!((edges.mean - (3.0 + sqrt5) / 3.0).abs() < 1e-12);
+}
+
+#[test]
+fn sliver_histogram_bins_match_hand_computation() {
+    // The 0.13-height sliver: base angles in (14, 15) degrees, twice
+    // bin [10,20); the apex in (150, 152), bin [150,180] — the two
+    // bins the old [60,90] catch-all hid (issue #95).
+    let report = from_mesh(&sliver_mesh());
+    assert_eq!(
+        report.angle_histogram,
+        AngleHistogram([0, 2, 0, 0, 0, 0, 0, 0, 1])
+    );
+    let angles = report.angles.expect("one live triangle has angles");
+    assert!(angles.min > 14.0 && angles.min < 15.0);
+    assert!(angles.max > 150.0 && angles.max < 152.0);
 }
 
 #[test]
@@ -252,7 +286,7 @@ fn display_renders_the_pinned_block_format() {
             "  Radius ratio:                    min=0.8284271247461901  max=0.8284271247461901  mean=0.8284271247461901\n",
             "  Quality coefficient:             min=0.8660254037844386  max=0.8660254037844386  mean=0.8660254037844386\n",
             "  Edge lengths:                                     min=1  max=1.4142135623730951  mean=1.1380711874576983\n",
-            "  Angle histogram (deg): [0,10):0 [10,20):0 [20,30):0 [30,45):0 [45,60):2 [60,90]:1\n",
+            "  Angle histogram (deg): [0,10):0 [10,20):0 [20,30):0 [30,45):0 [45,60):2 [60,90):0 [90,120):1 [120,150):0 [150,180]:0\n",
             "  Vertex valence: min=2 max=2 mean=2, irregular interior (!=6): 0, irregular boundary (!=4): 3\n",
             "  Steiner points: n/a\n",
             "  Quality score: 89/100 (shape mean 0.8660, shape p1 0.8660, gradation 1.0000)\n"
@@ -479,12 +513,13 @@ fn stripped_styled_block_is_byte_identical_to_the_plain_block() {
     // in the palette; anstream with ColorChoice::Never strips it, so
     // every piped or NO_COLOR consumer sees the plain block. Every
     // layout shape: single triangle, square pair, all-degenerate,
-    // the 4:1 pair, and the empty mesh.
+    // the 4:1 pair, the obtuse sliver, and the empty mesh.
     for mesh in [
         right_isosceles_mesh(),
         square_pair_mesh(),
         collinear_mesh(),
         four_to_one_mesh(),
+        sliver_mesh(),
         Mesh::default(),
     ] {
         let report = from_mesh(&mesh);
@@ -534,4 +569,14 @@ fn styled_block_carries_the_warn_palette() {
     };
     report.violations = violations_from_options(&mesh, &opts);
     assert!(styled_always(&report).contains("[31m1[0m below min angle"));
+}
+
+#[test]
+fn styled_block_carries_the_histogram_bin_palette() {
+    // The sliver fixture (issue #95): yellow counts in [10,20), red
+    // in [150,180]; the good bins never style.
+    let text = styled_always(&from_mesh(&sliver_mesh()));
+    assert!(text.contains("[10,20):[33m2[0m"));
+    assert!(text.contains("[150,180]:[31m1[0m"));
+    assert!(!text.contains("[45,60):["));
 }
