@@ -136,3 +136,7 @@ _Avoid_: size jump, growth ratio, element size transition
 **Vertex valence**:
 The number of unique edges meeting at a vertex, reported with irregular counts (interior != 6, boundary != 4); diagnostics only, never scored, because the average valence is fixed by Euler's formula and geometric corners necessarily deviate.
 _Avoid_: node degree, vertex order
+
+**Quality score**:
+The composite 0..=100 number of the statistics block (issue #86, ADR 0023): 100 * (0.5*mean(q) + 0.3*p1(q) + 0.2*gradation), with q the quality coefficient over all live triangles (degenerates as 0), p1 its first percentile (the strict minimum below 100 triangles), and the gradation term over interior adjacent pairs; a heuristic summary, not a physical error bound, printed with its sub-terms so it stays explainable.
+_Avoid_: mesh grade, quality index

@@ -227,6 +227,7 @@ fn empty_mesh_reports_zero_counts_without_metrics() {
     assert!(report.edge_lengths.is_none());
     assert!(report.gradation.is_none());
     assert!(report.valence.is_none());
+    assert!(report.quality_score.is_none());
     let text = report.to_string();
     assert!(text.starts_with(
         "Statistics: 0 vertices, 0 triangles, 0 segments, 0 boundary edges, 0 unused vertices\n"
@@ -256,7 +257,8 @@ fn display_renders_the_pinned_block_format() {
             "  Quality coefficient (4*sqrt(3)*A/sum(l^2)): min=0.8660254037844386 max=0.8660254037844386 mean=0.8660254037844386\n",
             "  Edge lengths: min=1 max=1.4142135623730951 mean=1.1380711874576983\n",
             "  Vertex valence: min=2 max=2 mean=2, irregular interior (!=6): 0, irregular boundary (!=4): 3\n",
-            "  Steiner points: n/a\n"
+            "  Steiner points: n/a\n",
+            "  Quality score: 89/100 (shape mean 0.8660, shape p1 0.8660, gradation 1.0000)\n"
         )
     );
 }
@@ -399,4 +401,68 @@ fn single_triangle_has_no_gradation_pair_and_boundary_valence() {
     assert_eq!((valence.min, valence.max, valence.n_boundary), (2, 2, 3));
     assert_eq!(valence.irregular_interior, 0);
     assert_eq!(valence.irregular_boundary, 3);
+}
+
+#[test]
+fn equilateral_rhombus_scores_the_perfect_100() {
+    // Rhombus (0,0),(1,0),(1.5,sqrt(3)/2),(0.5,sqrt(3)/2) as two
+    // equilateral triangles over the diagonal (1,3): q = 1 everywhere,
+    // adjacent h ratio 1, so every term is full.
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    mesh.vertices.push(point(1.0, 0.0));
+    mesh.vertices.push(point(1.5, SQRT_3 / 2.0));
+    mesh.vertices.push(point(0.5, SQRT_3 / 2.0));
+    mesh.triangles.push(tri(0, 1, 3));
+    mesh.triangles.push(tri(1, 2, 3));
+    let report = from_mesh(&mesh);
+    let score = report.quality_score.expect("score with live triangles");
+    assert_eq!(score.score, 100);
+    assert!((score.shape_mean - 1.0).abs() < 1e-12);
+    assert!((score.shape_p1 - 1.0).abs() < 1e-12);
+    assert!((score.gradation - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn four_to_one_pair_scores_by_hand_computation() {
+    // The 4:1 gradation fixture: q_big = 4*sqrt(3)*sqrt(3)/(1+13+16)
+    // = 0.4, q_small = 4*sqrt(3)*0.05/(1+0.26+0.26); two samples, so
+    // p1 is the strict minimum (the smaller q); the gradation term is
+    // clamp((4-4)/2) = 0. 100*(0.5*mean + 0.3*p1) = 22.53... -> 23.
+    let report = from_mesh(&four_to_one_mesh());
+    let score = report.quality_score.expect("score with live triangles");
+    let q_big = 4.0 * SQRT_3 * SQRT_3 / 30.0; // area sqrt(3), sides 1, 13, 16
+    let q_small = 4.0 * SQRT_3 * 0.05 / 1.52; // area 0.05, sides 1, 0.26, 0.26
+    assert!((score.shape_mean - (q_big + q_small) / 2.0).abs() < 1e-12);
+    assert!((score.shape_p1 - q_small).abs() < 1e-12);
+    assert!(score.gradation.abs() < 1e-12);
+    assert_eq!(score.score, 23);
+}
+
+#[test]
+fn all_degenerate_mesh_scores_zero() {
+    let report = from_mesh(&collinear_mesh());
+    let score = report.quality_score.expect("score with live triangles");
+    assert_eq!(score.score, 0);
+    assert_eq!(score.shape_mean, 0.0);
+    assert_eq!(score.shape_p1, 0.0);
+    assert_eq!(score.gradation, 0.0);
+}
+
+#[test]
+fn single_equilateral_triangle_scores_100_with_vacuous_gradation() {
+    let report = from_mesh(&equilateral_mesh());
+    let score = report.quality_score.expect("score with live triangles");
+    // No interior pair: the gradation term is vacuously full.
+    assert_eq!(score.score, 100);
+    assert!((score.gradation - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn mesh_without_triangles_has_no_score() {
+    let mut mesh = Mesh::default();
+    mesh.vertices.push(point(0.0, 0.0));
+    let report = from_mesh(&mesh);
+    assert_eq!(report.n_triangles, 0);
+    assert!(report.quality_score.is_none());
 }

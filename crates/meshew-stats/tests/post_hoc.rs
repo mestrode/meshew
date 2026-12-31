@@ -50,6 +50,9 @@ fn binary_prints_the_report_block_on_stdout() {
     assert!(stdout.contains(
         "  Vertex valence: min=2 max=3 mean=2.5, irregular interior (!=6): 0, irregular boundary (!=4): 4\n"
     ));
+    assert!(stdout.contains(
+        "  Quality score: 89/100 (shape mean 0.8660, shape p1 0.8660, gradation 1.0000)\n"
+    ));
 }
 
 #[test]
@@ -140,6 +143,13 @@ fn post_hoc_report_matches_the_in_memory_report() {
     assert_eq!(post_hoc.n_degenerate, in_memory.n_degenerate);
     assert_eq!(post_hoc.gradation, in_memory.gradation);
     assert_eq!(post_hoc.valence, in_memory.valence);
+    assert_eq!(post_hoc.quality_score, in_memory.quality_score);
+    // The real pipeline output pins the reference point: the 2:1
+    // rectangle fixture, two scalene triangles with q = 2*sqrt(3)/5
+    // and one interior pair of ratio 1, so
+    // 100*(0.8*2*sqrt(3)/5 + 0.2) = 75.42... rounds to 75.
+    let score = in_memory.quality_score.expect("pipeline mesh scores");
+    assert_eq!(score.score, 75);
 }
 
 #[test]
