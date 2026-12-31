@@ -1,0 +1,60 @@
+# ADR 0022: mesh statistics in an own crate behind the -s switch
+
+Status: accepted
+
+## Context
+
+The vendored tangle has no mesh quality assessment, and meshew mirrors
+that: the per-triangle `tri_metric` drives `-q` refinement but is never
+reported, and the console lines carry counts only. Issue #82 settled a
+comprehensive statistics report behind two entry paths: a `-s` modifier
+on a normal CLI run, and post-hoc assessment of existing result files
+(Rung 2). Neither path may touch the oracle gates: the parity corpus
+never passes `-s` and never compares stderr, the stderr pin is scoped to
+one run without `-s`, and the usage pins are meshew-owned.
+
+## Decision
+
+- New workspace crate `meshew-stats` (`publish = false`, workspace lints,
+  `#![forbid(unsafe_code)]`): a read-only cross-section over the
+  interchange `Mesh` that reuses the core `tri_metric` detector instead
+  of reimplementing it (dependency `meshew-stats` -> `meshew` +
+  `meshew-io`). Amends the ADR 0007 workspace contents list.
+- One report type (`StatsReport`) with `Option` sections; `from_mesh` is
+  the single computation path, so the post-hoc binary can feed the same
+  path and report `n/a` for what result files cannot reconstruct.
+- Metric catalog: counts (vertices, triangles, segments, boundary
+  edges, unique edges, unused vertices), areas (total/min/max/mean),
+  angles (min/max/mean plus a fixed histogram with bins [0,10), [10,20),
+  [20,30), [30,45), [45,60), [60,90] degrees), shape metrics (aspect
+  ratio longest/shortest edge, radius ratio 2r/R, Triangle's quality
+  coefficient 4*sqrt(3)*A/sum(l^2)), and unique edge lengths.
+- Constraint violations are recounted through `tri_metric` with
+  `cos_min_ang = -1.0`, which selects its exact per-triangle min-angle
+  path; region area limits count as constraints. The section exists only
+  when the run requested `-q` or `-a`.
+- The CLI parses `-s` adapter-locally in `meshew-cli` (the core
+  `parse_options`/`Options` stay vendor-shaped; the capi never sees the
+  switch). `-s` is a modifier: output files and exit codes unchanged, the
+  block prints to stderr after the `Wrote` line, `-s` overrides `-Q`
+  for the block, `-g` never reaches it (it exits before meshing).
+- The CLI fills the Steiner count only while no pipeline stage removed
+  or merged input vertices (`-j` jettison, `-C` clean PSLG); otherwise
+  the report keeps `n/a`.
+- The usage text gains the `-s` line: a deliberate, documented
+  divergence from the C++ advisory; the meshew-owned usage pins were
+  updated with it.
+- Numbers print in Rust default formatting; angles use four decimals
+  because they are acos-derived. The block has no oracle path.
+
+## Consequences
+
+- No oracle surface is touched: corpus invocations, the pinned stderr
+  run, and the capi are unchanged; the existing gates stay binding.
+- `meshew-io` stays vendor-shaped in this rung; the `.ele` reader the
+  post-hoc binary needs is Rung 2 and will be a clearly marked
+  meshew-native extension module there.
+- Steiner/jettisoned reconstruction from an optional original-input
+  argument (bit-exact coordinate matching) is Rung 3 on the same issue.
+- Tests are hand-computed unit fixtures plus process-level CLI tests;
+  no oracle is involved.

@@ -11,7 +11,7 @@ fn run(arguments: &[&str]) -> Output {
 }
 
 #[test]
-fn no_arguments_prints_the_unmodified_advisory_usage() {
+fn no_arguments_prints_the_advisory_usage_with_the_meshew_s_extension() {
     let output = run(&[]);
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
@@ -34,6 +34,7 @@ fn no_arguments_prints_the_unmodified_advisory_usage() {
             "  -Y    No Steiner points on boundary segments.\n",
             "  -n    Output .neigh file.\n",
             "  -R    Reorder nodes (reverse Cuthill-McKee).\n",
+            "  -s    Print mesh statistics (counts, areas, angles, quality) after meshing.\n",
             "  -g    Convert a FEMM file (.fem/.fee/.feh/.fec) to a standalone\n",
             "        <base>_pslg.poly and exit (no meshing).\n",
             "  -C    Clean PSLG: merge near-duplicate nodes, split intersecting\n",
@@ -260,4 +261,48 @@ mod live_oracle {
         );
         fs::remove_dir_all(&base).expect("clean run directory");
     }
+}
+
+fn stats_fixture_dir(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("meshew-cli-stats-{tag}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create stats fixture dir");
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../meshew/tests/fixtures/a4/square.poly");
+    std::fs::copy(fixture, dir.join("square.poly")).expect("copy square.poly fixture");
+    dir
+}
+
+#[test]
+fn s_switch_prints_statistics_after_the_wrote_line() {
+    let dir = stats_fixture_dir("wrote");
+    let output = Command::new(env!("CARGO_BIN_EXE_meshew"))
+        .args(["-ps", "square.poly"])
+        .current_dir(&dir)
+        .output()
+        .expect("run meshew binary");
+    assert_eq!(output.status.code(), Some(0));
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8 stderr");
+    let wrote = stderr.find("Wrote ").expect("Wrote line");
+    let stats = stderr.find("Statistics: ").expect("statistics block");
+    assert!(wrote < stats);
+    assert!(stderr.contains("Steiner points: 0"));
+}
+
+#[test]
+fn s_switch_overrides_quiet_mode() {
+    let dir = stats_fixture_dir("quiet");
+    let output = Command::new(env!("CARGO_BIN_EXE_meshew"))
+        .args(["-psQ", "square.poly"])
+        .current_dir(&dir)
+        .output()
+        .expect("run meshew binary");
+    assert_eq!(output.status.code(), Some(0));
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8 stderr");
+    assert!(!stderr.contains("Input: "));
+    assert!(!stderr.contains("Wrote "));
+    assert!(stderr.contains(
+        "Statistics: 4 vertices, 2 triangles, 4 segments, 4 boundary edges, 0 unused vertices"
+    ));
+    assert!(stderr.contains("Steiner points: 0"));
 }
