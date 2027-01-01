@@ -6,7 +6,7 @@
 // Stage 0 preserves the C++ index loops for source-level diffing.
 #![allow(clippy::needless_range_loop)]
 
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::CLOSE_ENOUGH;
@@ -214,7 +214,7 @@ pub fn clean_pslg(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
     stats.removed_segs += old_len - mesh.segments.len();
 
     {
-        let mut seen = BTreeSet::new();
+        let mut seen = HashSet::new();
         let mut good = Vec::new();
         for s in &mesh.segments {
             let k = edge_key(s.v0, s.v1);

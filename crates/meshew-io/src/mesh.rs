@@ -3,7 +3,7 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Mesh data structures transliterated from `tangle.cpp`.
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -368,8 +368,8 @@ pub struct Mesh {
     pub edges: Vec<(i32, i32)>,
     pub edge_boundary: Vec<u8>,
     pub pbc_pairs: Vec<PBCNodePair>,
-    pub pbc_twin: BTreeMap<i32, i32>,
-    pub pbc_node_type: BTreeMap<i32, i32>,
+    pub pbc_twin: HashMap<i32, i32>,
+    pub pbc_node_type: HashMap<i32, i32>,
     pub pbc_defs: Vec<PBCDef>,
     pub age_defs: Vec<AGEDef>,
 }

@@ -18,7 +18,7 @@ Fixed ladder, one rung = one PR, each gated on the full active corpus byte-ident
 
 - R1 error flow: Result-based taxonomy mirroring TangleStatus; the "Error:" reason texts stay stable.
 - R2 module boundaries: the pipeline stages become modules, the tangle.cpp monolith dissolves.
-- R3 types and ownership: ids, bounds, container idioms; BTreeMap/BTreeSet and stable sorts stay, because ordering carries output.
+- R3 types and ownership: ids, bounds, container idioms; BTreeMap/BTreeSet and stable sorts stay, because ordering carries output (lookup-only exceptions recorded in ADR 0028).
 - R4 naming and API polish: free core names; upstream names live only in the compat layer.
 
 ## Phase C: compat surface (after CLI parity)

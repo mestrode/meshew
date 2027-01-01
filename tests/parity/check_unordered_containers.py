@@ -13,6 +13,10 @@ condition mechanically instead of relying on review discipline:
 - no iterating use (.iter(), .iter_mut(), .keys(), .values(), .values_mut(),
   .drain(), .into_iter(), for-in, extend) of an identifier that the same file
   declares as HashMap or HashSet;
+- no iterating use of a swapped public field name (pbc_twin, pbc_node_type)
+  in any production file, including qualified receivers like mesh.pbc_twin
+  (these fields are declared in meshew-io but used across crates, so the
+  same-file binding scan cannot see them);
 - no wall-clock or randomness source (RandomState, DefaultHasher, SystemTime,
   Instant, rand::, getrandom).
 
@@ -51,6 +55,9 @@ HASH_BINDING = re.compile(
     rf"|[:=]\s*{_HASH_TYPE}::"
     rf")"
 )
+
+# The method-name group shared by every iterating-use pattern.
+_ITERATING_METHODS = r"(?:iter|iter_mut|keys|values|values_mut|drain|into_iter)"
 
 WALL_CLOCK_OR_RANDOMNESS = [
     (r"\bRandomState\b", "RandomState"),
@@ -144,9 +151,29 @@ def hash_binding_names(code):
 
 def iterating_use(name, line):
     patterns = [
-        rf"\b{name}\s*\.\s*(?:iter|iter_mut|keys|values|values_mut|drain|into_iter)\s*\(",
+        rf"\b{name}\s*\.\s*{_ITERATING_METHODS}\s*\(",
         rf"\.extend\s*\(\s*&?\s*{name}\s*\)",
         rf"\bin\s+&?\s*(?:mut\s+)?{name}\b",
+    ]
+    for pattern in patterns:
+        if re.search(pattern, line):
+            return pattern
+    return None
+
+
+# Public struct fields swapped from ordered to unordered containers
+# (issue #64 item 1). They are declared in meshew-io/src/mesh.rs but used
+# from other crates, so the same-file binding scan cannot see them; their
+# iterating uses are denied in every production file, including qualified
+# receivers (mesh.pbc_twin).
+SWAPPED_FIELD_NAMES = ["pbc_node_type", "pbc_twin"]
+
+
+def swapped_field_iterating_use(name, line):
+    patterns = [
+        rf"\b{name}\s*\.\s*{_ITERATING_METHODS}\s*\(",
+        rf"\.extend\s*\(\s*&?\s*(?:{_IDENT}\s*\.\s*)*{name}\s*\)",
+        rf"\bin\s+&?\s*(?:mut\s+)?(?:{_IDENT}\s*\.\s*)*{name}\b",
     ]
     for pattern in patterns:
         if re.search(pattern, line):
@@ -164,6 +191,9 @@ def scan_file(path):
         for name in sorted(names):
             if iterating_use(name, line):
                 findings.append(f"{path}:{line_number}: iterating use of unordered container '{name}'")
+        for name in SWAPPED_FIELD_NAMES:
+            if swapped_field_iterating_use(name, line):
+                findings.append(f"{path}:{line_number}: iterating use of swapped unordered field '{name}'")
         for pattern, label in WALL_CLOCK_OR_RANDOMNESS:
             if re.search(pattern, line):
                 findings.append(f"{path}:{line_number}: wall-clock or randomness source '{label}'")

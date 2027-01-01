@@ -6,6 +6,7 @@ use meshew::{
     AGEDef, Hole, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
     Triangle, read_input,
 };
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -130,6 +131,12 @@ fn dump_triangle(out: &mut String, index: usize, triangle: &Triangle) {
     writeln!(out, " {} {}", triangle.marker, triangle.generation).expect("write triangle");
 }
 
+fn sorted_pbc_entries(map: &HashMap<i32, i32>) -> Vec<(i32, i32)> {
+    let mut entries: Vec<(i32, i32)> = map.iter().map(|(k, v)| (*k, *v)).collect();
+    entries.sort_unstable_by_key(|&(k, _)| k);
+    entries
+}
+
 fn dump_pbc_pair(out: &mut String, index: usize, pair: &PBCNodePair) {
     writeln!(
         out,
@@ -219,11 +226,11 @@ pub fn dump_mesh(out: &mut String, mesh: &Mesh, options: &Options, n_attribs: i3
         dump_pbc_pair(out, index, pair);
     }
     writeln!(out, "pbc_twin {}", mesh.pbc_twin.len()).expect("write twin count");
-    for (node, twin) in &mesh.pbc_twin {
+    for (node, twin) in &sorted_pbc_entries(&mesh.pbc_twin) {
         writeln!(out, "pbc_twin {node} {twin}").expect("write twin");
     }
     writeln!(out, "pbc_node_type {}", mesh.pbc_node_type.len()).expect("write node type count");
-    for (node, type_) in &mesh.pbc_node_type {
+    for (node, type_) in &sorted_pbc_entries(&mesh.pbc_node_type) {
         writeln!(out, "pbc_node_type {node} {type_}").expect("write node type");
     }
     writeln!(out, "pbc_defs {}", mesh.pbc_defs.len()).expect("write PBC definition count");

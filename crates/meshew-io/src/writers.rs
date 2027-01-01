@@ -6,7 +6,7 @@
 #![allow(clippy::needless_range_loop)]
 #![allow(clippy::assign_op_pattern)]
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{self, Write};
 
 use crate::fem_reader::age_ring_problem;
@@ -538,7 +538,7 @@ pub fn write_pslg_dump_file(filename: &str, mesh: &Mesh, opts: &Options) {
 /// input segments (vendor anchor: the stamp block in main,
 /// vendor/tangle/tangle.cpp). Returns the number of stamp edges written.
 pub fn write_stamp_file(filename: &str, mesh: &Mesh) -> usize {
-    let mut seg_edges = BTreeSet::new();
+    let mut seg_edges = HashSet::new();
     for segment in &mesh.segments {
         seg_edges.insert((segment.v0.min(segment.v1), segment.v0.max(segment.v1)));
     }
