@@ -7,7 +7,9 @@
 
 #![forbid(unsafe_code)]
 
+mod age;
 mod clean;
+mod compact;
 mod constraints;
 mod cpp_sort;
 mod delaunay;
@@ -22,6 +24,7 @@ mod predicates;
 mod refine;
 mod regions;
 mod reorder;
+mod shift;
 mod v2t;
 
 pub use clean::{CleanStats, clean_pslg};

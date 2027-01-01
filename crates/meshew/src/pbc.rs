@@ -9,7 +9,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
-use meshew_io::mesh::{Mesh, PBCNodePair};
+use meshew_io::mesh::{Mesh, PBCNodePair, TangleError};
 
 fn build_directed_chain(mesh: &Mesh, seg_indices: &[i32]) -> Vec<i32> {
     if seg_indices.is_empty() {
@@ -364,5 +364,95 @@ pub(crate) fn build_output_pairs(mesh: &mut Mesh) {
                 });
             }
         }
+    }
+}
+
+pub(crate) fn verify_pbc_pairs(mesh: &Mesh) -> Result<(), TangleError> {
+    let mut bad = 0;
+    for si in 0..mesh.segments.len() {
+        let s = &mesh.segments[si];
+        if s.pbc_type < 0 {
+            continue;
+        }
+        let ok = s.pbc_partner >= 0
+            && (s.pbc_partner as usize) < mesh.segments.len()
+            && mesh.segments[s.pbc_partner as usize].pbc_partner == si as i32
+            && mesh.pbc_twin.contains_key(&s.v0)
+            && mesh.pbc_twin.contains_key(&s.v1);
+        if !ok {
+            bad += 1;
+        }
+    }
+    if bad > 0 {
+        return Err(TangleError::Mesh(format!(
+            "Error: {} (anti)periodic boundary segment(s) have no matching partner after refinement: the two sides of a periodic boundary were not meshed identically, so the boundary cannot be paired.",
+            bad
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use meshew_io::mesh::{Segment, TangleStatus};
+
+    #[test]
+    fn mismatched_pbc_partners_refuse_with_the_byte_stable_text() {
+        // two periodic segments whose partner indices do not point back
+        // at each other: both count as bad
+        let mesh = Mesh {
+            segments: vec![
+                Segment {
+                    v0: 0,
+                    v1: 1,
+                    pbc_type: 0,
+                    pbc_partner: 1,
+                    ..Segment::default()
+                },
+                Segment {
+                    v0: 2,
+                    v1: 3,
+                    pbc_type: 0,
+                    pbc_partner: -1,
+                    ..Segment::default()
+                },
+            ],
+            ..Mesh::default()
+        };
+        let error = verify_pbc_pairs(&mesh).unwrap_err();
+        assert_eq!(
+            error.message(),
+            "Error: 2 (anti)periodic boundary segment(s) have no matching partner after refinement: the two sides of a periodic boundary were not meshed identically, so the boundary cannot be paired."
+        );
+        assert_eq!(error.status(), TangleStatus::TangleErrMesh);
+    }
+
+    #[test]
+    fn mutually_paired_segments_with_twins_pass() {
+        let mut mesh = Mesh {
+            segments: vec![
+                Segment {
+                    v0: 0,
+                    v1: 1,
+                    pbc_type: 0,
+                    pbc_partner: 1,
+                    ..Segment::default()
+                },
+                Segment {
+                    v0: 2,
+                    v1: 3,
+                    pbc_type: 0,
+                    pbc_partner: 0,
+                    ..Segment::default()
+                },
+            ],
+            ..Mesh::default()
+        };
+        mesh.pbc_twin.insert(0, 2);
+        mesh.pbc_twin.insert(1, 3);
+        mesh.pbc_twin.insert(2, 0);
+        mesh.pbc_twin.insert(3, 1);
+        assert!(verify_pbc_pairs(&mesh).is_ok());
     }
 }

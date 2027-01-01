@@ -1,6 +1,6 @@
 # ADR 0021: Pipeline tail stage modules and one segment-edge-set owner
 
-Status: accepted
+Status: accepted (amended 2027-01-01, issue #106)
 
 ## Context
 
@@ -62,3 +62,50 @@ sites under three names (seg_edges, constrained_edges, seg_set).
   are crate-internal seams behind doc(hidden).
 - Amends the ADR 0007 core contents (reorder, jettison modules); GLOSSARY
   gains "Node reordering" and "Jettison".
+
+## Amendment (2027-01-01, issue #106): compaction and split recovery become named stages
+
+The decision above kept compact_triangles and split_unenforced_segments
+in pipeline.rs: compaction was classified as orchestration glue, the
+split recovery as the retry loop around enforce_constraints (pipeline
+control flow, not a stage). This amendment reverses that placement. The
+maintainer approved the reversal explicitly on issue #106 before
+implementation (triage plus amendment-approval comment), so the reversal
+is a recorded decision, not silent drift.
+
+Revised decision:
+
+- compact_triangles moves verbatim (pure movement, normalized-line
+  verified) into the new module crates/meshew/src/compact.rs as
+  pub(crate); a direct unit test drives the seam (dead-triangle drop,
+  live order, neighbor remapping). No promotion: no integration test
+  drives it past the composed pipeline.
+- split_unenforced_segments moves verbatim into constraints.rs as
+  pub(crate), next to the enforce_constraints it retries. Signature,
+  retry order, console lines, insertion calls, the full-rebuild branch
+  (*state = build_delaunay(mesh), ADR 0012), and the enforce_constraints
+  calls are unchanged; run_mesh_pipeline keeps the miss > 0 refusal.
+- The coordinate shift round trip moves to the new module shift.rs
+  (apply_shift / undo_shift, pub(crate)) with the exact bounding-box
+  calculation and floating-point operation order (R7), the
+  age_ring_problem loop to the new module age.rs (validate_age_defs,
+  pub(crate)), and the PBC partner verification to pbc.rs
+  (verify_pbc_pairs, pub(crate)). Each carries a direct unit test.
+- run_mesh_pipeline remains an ordered composition of named stages and
+  stays the owner of the option gates, the stage order, and the
+  top-level guards. All new seams are pub(crate) with private modules;
+  nothing is promoted to doc(hidden) pub in this rung because no
+  integration test drives these seams past the composed pipeline.
+
+Rationale: uniform named stage boundaries with direct seam tests
+outweigh the orchestration-glue classification; the retry loop keeps
+its exact PipelineState plumbing and enforcement order, so the movement
+buys locality and testability without touching behavior.
+
+Evidence: the normalized old-vs-new line comparison accounts for every
+changed line (moved lines identical; the remainder is signatures,
+imports, visibility, and the state plumbing the issue allows); the full
+active parity corpus stays byte-identical (ALL ACTIVE CASES MATCH) and
+the quality gates (fmt, clippy -D warnings, test, doc -D warnings,
+reuse) stay green on the pinned toolchain.
+
