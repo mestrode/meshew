@@ -126,6 +126,65 @@ pub fn locate_triangle(mesh: &Mesh, px: f64, py: f64, hint: i32, state: &Pipelin
     -1
 }
 
+pub(crate) fn lower_bound(values: &[f64], value: f64) -> usize {
+    let mut first = 0;
+    let mut last = values.len();
+    while first < last {
+        let mid = first + (last - first) / 2;
+        if values[mid] < value {
+            first = mid + 1;
+        } else {
+            last = mid;
+        }
+    }
+    first
+}
+
+pub(crate) fn upper_bound(values: &[f64], value: f64) -> usize {
+    let mut first = 0;
+    let mut last = values.len();
+    while first < last {
+        let mid = first + (last - first) / 2;
+        if value < values[mid] {
+            last = mid;
+        } else {
+            first = mid + 1;
+        }
+    }
+    first
+}
+
+#[allow(clippy::needless_bool)]
+pub(crate) fn segs_cross(mesh: &Mesh, v1: i32, v2: i32, v3: i32, v4: i32) -> bool {
+    let d1 = orient2d(
+        &mesh.vertices[v1 as usize],
+        &mesh.vertices[v2 as usize],
+        &mesh.vertices[v3 as usize],
+    );
+    let d2 = orient2d(
+        &mesh.vertices[v1 as usize],
+        &mesh.vertices[v2 as usize],
+        &mesh.vertices[v4 as usize],
+    );
+    if d1 * d2 >= 0.0 {
+        return false;
+    }
+    let d3 = orient2d(
+        &mesh.vertices[v3 as usize],
+        &mesh.vertices[v4 as usize],
+        &mesh.vertices[v1 as usize],
+    );
+    let d4 = orient2d(
+        &mesh.vertices[v3 as usize],
+        &mesh.vertices[v4 as usize],
+        &mesh.vertices[v2 as usize],
+    );
+    if d3 * d4 >= 0.0 {
+        return false;
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,5 +232,52 @@ mod tests {
         let state = PipelineState::default();
         assert_eq!(locate_triangle(&mesh, 0.25, 0.75, 0, &state), 1);
         assert_eq!(locate_triangle(&mesh, 2.0, 2.0, 0, &state), -1);
+    }
+
+    #[test]
+    fn binary_searches_cover_empty_exact_duplicate_and_out_of_range() {
+        let empty: [f64; 0] = [];
+        assert_eq!(lower_bound(&empty, 1.0), 0);
+        assert_eq!(upper_bound(&empty, 1.0), 0);
+
+        let values = [1.0, 2.0, 3.0];
+        assert_eq!(lower_bound(&values, 2.0), 1);
+        assert_eq!(upper_bound(&values, 2.0), 2);
+
+        let duplicates = [1.0, 2.0, 2.0, 2.0, 3.0];
+        assert_eq!(lower_bound(&duplicates, 2.0), 1);
+        assert_eq!(upper_bound(&duplicates, 2.0), 4);
+
+        assert_eq!(lower_bound(&values, 0.5), 0);
+        assert_eq!(upper_bound(&values, 0.5), 0);
+        assert_eq!(lower_bound(&values, 3.5), 3);
+        assert_eq!(upper_bound(&values, 3.5), 3);
+    }
+
+    #[test]
+    fn segs_cross_covers_crossing_touching_collinear_and_disjoint() {
+        let mesh = Mesh {
+            vertices: vec![
+                point(0.0, 0.0),
+                point(4.0, 4.0),
+                point(0.0, 4.0),
+                point(4.0, 0.0),
+                point(2.0, 2.0),
+                point(1.0, 1.0),
+                point(3.0, 3.0),
+                point(5.0, 6.0),
+                point(6.0, 8.0),
+            ],
+            ..Mesh::default()
+        };
+        // Proper crossing: the two square diagonals intersect.
+        assert!(segs_cross(&mesh, 0, 1, 2, 3));
+        // Endpoint touching: a shared endpoint and a T-junction on the line.
+        assert!(!segs_cross(&mesh, 0, 1, 1, 3));
+        assert!(!segs_cross(&mesh, 0, 1, 4, 3));
+        // Collinear overlap never crosses under the strict-sign rule.
+        assert!(!segs_cross(&mesh, 0, 1, 5, 6));
+        // Disjoint segments strictly on one side of the tested line.
+        assert!(!segs_cross(&mesh, 0, 1, 7, 8));
     }
 }

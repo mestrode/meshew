@@ -13,6 +13,7 @@ mod compact;
 mod constraints;
 mod cpp_sort;
 mod delaunay;
+mod ear_clip;
 mod geometry;
 mod insertion;
 mod jettison;
