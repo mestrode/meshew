@@ -5,7 +5,7 @@ mod a3_common;
 mod a4_common;
 
 use a3_common::{MeshInput, repo_root};
-use meshew::{Mesh, Point, TangleStatus};
+use meshew::{Mesh, Point, TangleError, TangleStatus};
 use std::collections::HashSet;
 
 fn read(relative: &str) -> MeshInput {
@@ -244,14 +244,16 @@ fn pipeline_units_cover_every_refusal_and_the_coordinate_shift() {
 fn quality_limit_failure_reports_its_reason_at_the_source() {
     // The oracle prints the quality-refinement limit error inside the
     // refinement step, before the advisory summary. The port reports that
-    // reason at the failure site; the boundary recognizes it and never
-    // prints it twice (issue #33).
+    // reason at the failure site as the typed QualityLimit failure; the
+    // boundary recognizes the variant and never prints it twice (issue
+    // #33, issue #104).
     let input = read("crates/meshew/tests/fixtures/a4/square.poly");
     let mut mesh = input.mesh;
     let mut options = input.options;
     a4_common::apply_overrides(&mut options, &["quiet=1", "quality=1", "min_angle=61"]);
     let error = meshew::run_mesh_pipeline(&mut mesh, &options)
         .expect_err("min_angle=61 must hit the Steiner limit");
+    assert!(matches!(error, TangleError::QualityLimit(_)));
     assert_eq!(error.status(), TangleStatus::TangleErrMesh);
     assert!(error.reported_at_source());
     assert!(
@@ -259,6 +261,23 @@ fn quality_limit_failure_reports_its_reason_at_the_source() {
             .message()
             .starts_with("Error: quality refinement stopped at its limit of")
     );
+}
+
+#[test]
+fn quality_limit_classification_is_by_variant_not_by_message_text() {
+    // The typed variant alone marks the pre-reported failure (issue #104):
+    // an ordinary Mesh error carrying the identical old prefix text must
+    // print at the boundary, not be classified as pre-reported.
+    let quality_limit = TangleError::QualityLimit(String::from(
+        "Error: quality refinement stopped at its limit of 10000 added points with 1 triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
+    ));
+    assert!(quality_limit.reported_at_source());
+    assert_eq!(quality_limit.status(), TangleStatus::TangleErrMesh);
+
+    let mesh = TangleError::Mesh(quality_limit.message().to_owned());
+    assert_eq!(mesh.message(), quality_limit.message());
+    assert!(!mesh.reported_at_source());
+    assert_eq!(mesh.status(), TangleStatus::TangleErrMesh);
 }
 
 #[test]

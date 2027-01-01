@@ -23,24 +23,18 @@ pub enum TangleStatus {
 /// An empty message means the C++ original fails silently. The message is the
 /// programmatic error surface for the compat layer; the CLI boundary prints it
 /// unchanged where the C++ original prints its "Error:" lines. The one
-/// exception is the quality-refinement limit failure, whose reason the
-/// pipeline reports at the failure site (see [`TangleError::reported_at_source`]).
+/// exception is the quality-refinement limit failure
+/// ([`TangleError::QualityLimit`]), whose reason the pipeline reports at
+/// the failure site (see [`TangleError::reported_at_source`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TangleError {
     Usage(String),
     NoFile(String),
     Parse(String),
     Mesh(String),
+    QualityLimit(String),
     Option(String),
 }
-
-/// The pinned prefix of the quality-refinement limit reason: the one
-/// "Error:" line the C++ original prints inside the failing step, before
-/// that step's advisory "Quality refinement: ..." summary. The refinement
-/// step builds its message from this constant, and the reason texts are a
-/// permanent byte-stable invariant (issue #33), so recognizing this prefix
-/// identifies exactly that pre-reported failure.
-pub const QUALITY_LIMIT_REASON_PREFIX: &str = "Error: quality refinement stopped at its limit of";
 
 impl TangleError {
     /// The exit-status vocabulary this failure maps to.
@@ -50,6 +44,7 @@ impl TangleError {
             TangleError::NoFile(_) => TangleStatus::TangleErrNoFile,
             TangleError::Parse(_) => TangleStatus::TangleErrParse,
             TangleError::Mesh(_) => TangleStatus::TangleErrMesh,
+            TangleError::QualityLimit(_) => TangleStatus::TangleErrMesh,
             TangleError::Option(_) => TangleStatus::TangleErrOption,
         }
     }
@@ -61,6 +56,7 @@ impl TangleError {
             | TangleError::NoFile(message)
             | TangleError::Parse(message)
             | TangleError::Mesh(message)
+            | TangleError::QualityLimit(message)
             | TangleError::Option(message) => message,
         }
     }
@@ -71,13 +67,12 @@ impl TangleError {
     /// (refineQuality in vendor/tangle/tangle.cpp, `refine_quality` in the
     /// port); the port reports that
     /// reason at the failure site too, so the CLI boundary (and the future
-    /// compat layer) must not print it a second time. It is the only
-    /// pre-reported failure; every other reason prints at the boundary.
+    /// compat layer) must not print it a second time. The
+    /// [`TangleError::QualityLimit`] variant is the only pre-reported
+    /// failure; every other reason prints at the boundary, whatever its
+    /// text.
     pub fn reported_at_source(&self) -> bool {
-        matches!(
-            self,
-            TangleError::Mesh(reason) if reason.starts_with(QUALITY_LIMIT_REASON_PREFIX)
-        )
+        matches!(self, TangleError::QualityLimit(_))
     }
 }
 
