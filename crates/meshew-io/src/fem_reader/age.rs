@@ -5,7 +5,7 @@
 //! The FEMM reader's air-gap-element (AGE) machinery.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 
-use super::FemState;
+use super::{FemState, bdry_prop_index};
 use crate::mesh::{AGEDef, Point, Segment, TangleError, cpp_int_cast, cpp_max};
 use crate::number_format::defaultfloat6;
 use crate::strtod_impl::strtod;
@@ -97,18 +97,14 @@ pub(super) struct AGEInfo {
 pub(super) fn build_age_info(state: &FemState, pts: &[Point]) -> BTreeMap<i32, AGEInfo> {
     let mut age_info_map: BTreeMap<i32, AGEInfo> = BTreeMap::new();
     for (i, arc) in state.arcs.iter().enumerate() {
-        let bmark = arc.marker;
-        if bmark.as_raw() >= 0 {
+        let Some(bdry_idx) = bdry_prop_index(
+            state,
+            arc.marker,
+            state.fmt_periodic_age,
+            state.fmt_antiperiod_age,
+        ) else {
             continue;
-        }
-        let bdry_idx = bmark.boundary_index();
-        if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
-            continue;
-        }
-        let format = state.bdry_props[bdry_idx as usize].format;
-        if format != state.fmt_periodic_age && format != state.fmt_antiperiod_age {
-            continue;
-        }
+        };
         let info = age_info_map.entry(bdry_idx).or_default();
         info.bdry_idx = bdry_idx;
         info.arc_indices.push(i);
