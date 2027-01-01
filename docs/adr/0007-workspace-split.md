@@ -1,6 +1,6 @@
 # ADR 0007: Workspace split - meshew-io interchange crate and CLI surface in meshew-cli
 
-Status: accepted (amended 2027-01-01, issue #111)
+Status: accepted (amended 2027-01-01, issues #111 and #77)
 
 ## Context
 
@@ -33,3 +33,13 @@ removed forwarders, and consumers import from the owning crates directly.
 Rust-level module paths are outside the CLI, C ABI, and C++ shim compat
 surfaces (ADR 0017), every workspace crate is publish = false, and the
 parity corpus stays binding: zero behavior change.
+
+## Amendment (2027-01-01, issue #77): fem_reader is a module group
+
+ADR 0029 splits the fem_reader monolith into a directory module of private
+siblings behind the unchanged meshew_io::fem_reader paths. This refines the
+Decision bullet listing the meshew-io contents: fem_reader names a module
+group (mod.rs with the input-resolution seam, the shared parse state and
+read_fem_file; cursor, sections, age, emission as private siblings), not a
+single file. The zero-dependency, no-unsafe contract and the parity corpus
+stay binding.
