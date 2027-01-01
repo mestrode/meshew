@@ -5,7 +5,7 @@ mod a3_common;
 mod a4_common;
 
 use a3_common::{MeshInput, repo_root};
-use meshew::{Mesh, Point, TangleError, TangleStatus};
+use meshew_io::mesh::{Mesh, Point, TangleError, TangleStatus};
 use std::collections::HashSet;
 
 fn read(relative: &str) -> MeshInput {
@@ -91,7 +91,7 @@ fn lawson_insertion_and_metric_units_cover_accept_and_reject() {
     let constrained: HashSet<_> = mesh
         .segments
         .iter()
-        .map(|segment| meshew::edge_key(segment.v0, segment.v1))
+        .map(|segment| meshew_io::topology::edge_key(segment.v0, segment.v1))
         .collect();
 
     let original_len = mesh.vertices.len();

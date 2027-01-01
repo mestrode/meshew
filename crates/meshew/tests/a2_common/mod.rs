@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{append_defaultfloat, append_g17, append_int, strtod};
+use meshew_io::number_format::{append_defaultfloat, append_g17, append_int};
+use meshew_io::strtod_impl::strtod;
 
 fn hex_field(text: &str, line: usize) -> u64 {
     u64::from_str_radix(text, 16)

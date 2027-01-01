@@ -9,9 +9,10 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use a3_common::repo_root;
-use meshew::{
-    AGEDef, Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle, write_edge_file,
-    write_ele_file, write_neigh_file, write_node_file, write_pbc_file, write_poly_file,
+use meshew_io::mesh::{AGEDef, Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle};
+use meshew_io::writers::{
+    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
+    write_poly_file,
 };
 
 fn oracle_binary() -> &'static Path {

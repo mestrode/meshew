@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{Marker, Point, in_circle, orient2d, orient2d_xy};
+use meshew::{in_circle, orient2d, orient2d_xy};
+use meshew_io::mesh::{Marker, Point};
 
 fn point(x: f64, y: f64) -> Point {
     Point {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-pub use meshew::InputFormat;
-use meshew::{
-    AGEDef, Hole, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
-    Triangle, read_input,
+pub use meshew_io::intake::InputFormat;
+use meshew_io::intake::read_input;
+use meshew_io::mesh::{
+    AGEDef, Hole, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError, Triangle,
 };
 use std::collections::HashMap;
 use std::fmt::Write as _;
