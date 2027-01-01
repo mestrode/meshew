@@ -4,7 +4,7 @@
 
 //! The FEMM reader's segment/arc emission, PBC pairing and region defaults.
 
-use super::FemState;
+use super::{FemState, bdry_prop_index};
 use crate::mesh::{Marker, Point, Region, Segment, TangleError, cpp_int_cast, cpp_max, cpp_min};
 use std::collections::{BTreeMap, HashSet};
 
@@ -95,16 +95,12 @@ pub(super) fn build_arc_chord_overrides(state: &FemState) -> Vec<i32> {
     let mut arc_chord_override = vec![0_i32; state.arcs.len()];
     let mut per_arcs: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
     for (i, arc) in state.arcs.iter().enumerate() {
-        let bmark = arc.marker;
-        if bmark.as_raw() >= 0 {
-            continue;
-        }
-        let bdry_idx = bmark.boundary_index();
-        if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
-            continue;
-        }
-        let format = state.bdry_props[bdry_idx as usize].format;
-        if format == state.fmt_periodic || format == state.fmt_antiperiodic {
+        if let Some(bdry_idx) = bdry_prop_index(
+            state,
+            arc.marker,
+            state.fmt_periodic,
+            state.fmt_antiperiodic,
+        ) {
             per_arcs.entry(bdry_idx).or_default().push(i);
         }
     }
@@ -248,30 +244,22 @@ pub(super) fn pair_periodic_boundaries(
     let mut pbc_fem_segs: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
     let mut pbc_fem_arcs: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
     for (i, segment) in state.fem_segs.iter().enumerate() {
-        let bmark = segment.marker;
-        if bmark.as_raw() >= 0 {
-            continue;
-        }
-        let bdry_idx = bmark.boundary_index();
-        if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
-            continue;
-        }
-        let format = state.bdry_props[bdry_idx as usize].format;
-        if format == state.fmt_periodic || format == state.fmt_antiperiodic {
+        if let Some(bdry_idx) = bdry_prop_index(
+            state,
+            segment.marker,
+            state.fmt_periodic,
+            state.fmt_antiperiodic,
+        ) {
             pbc_fem_segs.entry(bdry_idx).or_default().push(i);
         }
     }
     for (i, arc) in state.arcs.iter().enumerate() {
-        let bmark = arc.marker;
-        if bmark.as_raw() >= 0 {
-            continue;
-        }
-        let bdry_idx = bmark.boundary_index();
-        if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
-            continue;
-        }
-        let format = state.bdry_props[bdry_idx as usize].format;
-        if format == state.fmt_periodic || format == state.fmt_antiperiodic {
+        if let Some(bdry_idx) = bdry_prop_index(
+            state,
+            arc.marker,
+            state.fmt_periodic,
+            state.fmt_antiperiodic,
+        ) {
             pbc_fem_arcs.entry(bdry_idx).or_default().push(i);
         }
     }

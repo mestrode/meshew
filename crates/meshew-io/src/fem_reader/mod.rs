@@ -132,6 +132,25 @@ struct FemState {
     fem_segs: Vec<FemSeg>,
 }
 
+/// The boundary-property index a negative segment/arc marker maps to, when
+/// the boundary property's format is one of the two accepted formats.
+/// None on a non-boundary marker, an out-of-range boundary index, or a
+/// foreign format: the shared filter of the AGE and PBC collection loops.
+fn bdry_prop_index(state: &FemState, marker: Marker, fmt_a: i32, fmt_b: i32) -> Option<i32> {
+    if marker.as_raw() >= 0 {
+        return None;
+    }
+    let bdry_idx = marker.boundary_index();
+    if bdry_idx < 0 || bdry_idx >= state.bdry_props.len() as i32 {
+        return None;
+    }
+    let format = state.bdry_props[bdry_idx as usize].format;
+    if format != fmt_a && format != fmt_b {
+        return None;
+    }
+    Some(bdry_idx)
+}
+
 /// Reads one FEMM input file (`.fem`/`.fee`/`.feh`/`.fec`) into the
 /// interchange [`Mesh`] and forces the FEMM option matrix on `opts`
 /// (ADR 0017): the caller hands over the same `Mesh` that the pipeline and
