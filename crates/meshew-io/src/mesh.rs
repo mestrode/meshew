@@ -25,7 +25,9 @@ pub enum TangleStatus {
 /// unchanged where the C++ original prints its "Error:" lines. The one
 /// exception is the quality-refinement limit failure
 /// ([`TangleError::QualityLimit`]), whose reason the pipeline reports at
-/// the failure site (see [`TangleError::reported_at_source`]).
+/// the failure site (see [`TangleError::reported_at_source`]); it maps to
+/// the same `TangleErrMesh` status as [`TangleError::Mesh`], so the
+/// taxonomy mirrors `TangleStatus` many-to-one at the `status()` boundary.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TangleError {
     Usage(String),

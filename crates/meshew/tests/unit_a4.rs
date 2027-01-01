@@ -266,15 +266,16 @@ fn quality_limit_failure_reports_its_reason_at_the_source() {
 #[test]
 fn quality_limit_classification_is_by_variant_not_by_message_text() {
     // The typed variant alone marks the pre-reported failure (issue #104):
-    // an ordinary Mesh error carrying the identical old prefix text must
-    // print at the boundary, not be classified as pre-reported.
-    let quality_limit = TangleError::QualityLimit(String::from(
-        "Error: quality refinement stopped at its limit of 10000 added points with 1 triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
-    ));
+    // an ordinary Mesh error whose text starts with the old prefix must
+    // print at the boundary, not be classified as pre-reported. The live
+    // message bytes stay pinned by the pipeline test above, so this test
+    // needs only the old prefix text, not the full reason.
+    let text = "Error: quality refinement stopped at its limit of 10000 added points";
+    let quality_limit = TangleError::QualityLimit(String::from(text));
     assert!(quality_limit.reported_at_source());
     assert_eq!(quality_limit.status(), TangleStatus::TangleErrMesh);
 
-    let mesh = TangleError::Mesh(quality_limit.message().to_owned());
+    let mesh = TangleError::Mesh(String::from(text));
     assert_eq!(mesh.message(), quality_limit.message());
     assert!(!mesh.reported_at_source());
     assert_eq!(mesh.status(), TangleStatus::TangleErrMesh);
