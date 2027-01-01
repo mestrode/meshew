@@ -22,8 +22,8 @@ use crate::predicates::orient2d_xy;
 use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{
-    Marker, Mesh, Options, Point, QUALITY_LIMIT_REASON_PREFIX, Segment, TangleError, cpp_int_cast,
-    cpp_max, cpp_min, report_error,
+    Marker, Mesh, Options, Point, Segment, TangleError, cpp_int_cast, cpp_max, cpp_min,
+    report_error,
 };
 use meshew_io::number_format::defaultfloat6;
 
@@ -1461,15 +1461,15 @@ impl<'a> Refiner<'a> {
                 }
             }
             if left > 0 {
-                let error = TangleError::Mesh(format!(
-                    "{QUALITY_LIMIT_REASON_PREFIX} {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
+                let error = TangleError::QualityLimit(format!(
+                    "Error: quality refinement stopped at its limit of {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
                     self.max_steiner, left
                 ));
                 // The C++ original prints this reason inside the refinement
                 // step, before the advisory summary below (refineQuality in
                 // vendor/tangle/tangle.cpp). Report it at the failure site so
                 // the console order matches the oracle; the CLI boundary
-                // recognizes the pre-reported reason
+                // recognizes the pre-reported variant
                 // (TangleError::reported_at_source) and does not print it twice.
                 report_error(&error);
                 stopped_short = Some(error);
