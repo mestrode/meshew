@@ -36,7 +36,7 @@ sites under three names (seg_edges, constrained_edges, seg_set).
   compaction is orchestration glue (19 LOC), the split recovery is the retry
   loop around enforce_constraints (pipeline control flow, not a stage).
 - meshew-io: Mesh::segment_edge_set(&self) -> HashSet<(i32, i32)> in
-  geometry.rs next to rebuild_adjacency (same #[doc(hidden)]
+  topology.rs next to rebuild_adjacency (same #[doc(hidden)]
   inherent-method form) is the one owner of the derived cache; the five
   production sites convert (pipeline.rs, regions.rs twice, refine.rs,
   constraints.rs). The a4_common mirror site stays verbatim: it mirrors the

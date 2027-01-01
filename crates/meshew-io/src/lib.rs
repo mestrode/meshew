@@ -13,7 +13,6 @@
 pub mod ele_reader;
 pub mod fem_reader;
 pub mod file_io;
-pub mod geometry;
 pub mod intake;
 pub mod mesh;
 pub mod number_format;
@@ -21,4 +20,5 @@ pub mod outputs;
 pub mod poly_reader;
 #[path = "strtod.rs"]
 pub mod strtod_impl;
+pub mod topology;
 pub mod writers;

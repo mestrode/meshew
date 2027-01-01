@@ -5,8 +5,8 @@ use super::Refiner;
 use crate::cpp_sort::cpp_sort_by;
 use crate::insertion::insert_point_lawson;
 use crate::metric::{TriMetricResult, tri_metric};
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Marker, Point, TangleError, cpp_int_cast, cpp_min, report_error};
+use meshew_io::topology::edge_key;
 
 pub(super) const NBUCK: i32 = 2048;
 const BUCKETS_PER_OCTAVE: f64 = 16.0;
@@ -34,29 +34,29 @@ impl<'a> Refiner<'a> {
 
     fn pqpush(&mut self, item: PQItem) {
         let b = self.bucket_of(item.0);
-        self.buckets[b as usize].push(item);
-        self.n_q += 1;
-        if b < self.cur_b {
-            self.cur_b = b;
+        self.queue.buckets[b as usize].push(item);
+        self.queue.n_q += 1;
+        if b < self.queue.cur_b {
+            self.queue.cur_b = b;
         }
     }
 
     fn pqpop(&mut self) -> PQItem {
-        while self.cur_b < NBUCK && self.buckets[self.cur_b as usize].is_empty() {
-            self.cur_b += 1;
+        while self.queue.cur_b < NBUCK && self.queue.buckets[self.queue.cur_b as usize].is_empty() {
+            self.queue.cur_b += 1;
         }
-        let item = self.buckets[self.cur_b as usize]
+        let item = self.queue.buckets[self.queue.cur_b as usize]
             .pop()
             .expect("nonempty PQ bucket");
-        self.n_q -= 1;
+        self.queue.n_q -= 1;
         item
     }
 
     pub(super) fn quality_pass(&mut self) -> (i32, i32, i32, i32) {
-        let offconst = if self.min_ang > 0.0 {
+        let offconst = if self.quality.min_ang > 0.0 {
             0.475
-                * ((1.0 + (self.min_ang * std::f64::consts::PI / 180.0).cos())
-                    / (1.0 - (self.min_ang * std::f64::consts::PI / 180.0).cos()))
+                * ((1.0 + (self.quality.min_ang * std::f64::consts::PI / 180.0).cos())
+                    / (1.0 - (self.quality.min_ang * std::f64::consts::PI / 180.0).cos()))
                 .sqrt()
         } else {
             0.0
@@ -66,10 +66,10 @@ impl<'a> Refiner<'a> {
             let mr = tri_metric(
                 self.mesh,
                 i,
-                self.min_ang,
-                self.global_max_a,
-                self.use_region_area,
-                self.cos_min_ang,
+                self.quality.min_ang,
+                self.quality.global_max_a,
+                self.quality.use_region_area,
+                self.quality.cos_min_ang,
                 self.state,
             );
             if mr.metric > 0.0 {
@@ -87,7 +87,7 @@ impl<'a> Refiner<'a> {
         let mut dbg_skip = 0;
         let mut dbg_fail = 0;
 
-        'refine: while self.n_q > 0 && self.steiner_count < self.max_steiner {
+        'refine: while self.queue.n_q > 0 && self.steiner.steiner_count < self.steiner.max_steiner {
             let (_metric, bad_idx, r#gen, retry) = self.pqpop();
             if bad_idx >= self.mesh.triangles.len() as i32 {
                 continue;
@@ -102,10 +102,10 @@ impl<'a> Refiner<'a> {
             let tmr = tri_metric(
                 self.mesh,
                 bad_idx,
-                self.min_ang,
-                self.global_max_a,
-                self.use_region_area,
-                self.cos_min_ang,
+                self.quality.min_ang,
+                self.quality.global_max_a,
+                self.quality.use_region_area,
+                self.quality.cos_min_ang,
                 self.state,
             );
             if tmr.metric <= 0.0 {
@@ -130,15 +130,17 @@ impl<'a> Refiner<'a> {
                 let va = bt.v[min_v];
                 let vb = bt.v[(min_v + 1) % 3];
                 let vc = bt.v[(min_v + 2) % 3];
-                if self.constrained_edges.contains(&edge_key(va, vb))
-                    && self.constrained_edges.contains(&edge_key(va, vc))
+                if self.encroach.constrained_edges.contains(&edge_key(va, vb))
+                    && self.encroach.constrained_edges.contains(&edge_key(va, vc))
                 {
                     dbg_skip += 1;
                     continue;
                 }
-                if va < self.shell_apex.len() as i32 && self.shell_apex[va as usize] >= 0 {
-                    if self.constrained_edges.contains(&edge_key(va, vb))
-                        || self.constrained_edges.contains(&edge_key(va, vc))
+                if va < self.encroach.shell_apex.len() as i32
+                    && self.encroach.shell_apex[va as usize] >= 0
+                {
+                    if self.encroach.constrained_edges.contains(&edge_key(va, vb))
+                        || self.encroach.constrained_edges.contains(&edge_key(va, vc))
                     {
                         dbg_skip += 1;
                         continue;
@@ -237,10 +239,10 @@ impl<'a> Refiner<'a> {
                         let mrb = tri_metric(
                             self.mesh,
                             bad_idx,
-                            self.min_ang,
-                            self.global_max_a,
-                            self.use_region_area,
-                            self.cos_min_ang,
+                            self.quality.min_ang,
+                            self.quality.global_max_a,
+                            self.quality.use_region_area,
+                            self.quality.cos_min_ang,
                             self.state,
                         );
                         if mrb.metric > 0.0 {
@@ -256,10 +258,10 @@ impl<'a> Refiner<'a> {
                             let mr2 = tri_metric(
                                 self.mesh,
                                 ti2,
-                                self.min_ang,
-                                self.global_max_a,
-                                self.use_region_area,
-                                self.cos_min_ang,
+                                self.quality.min_ang,
+                                self.quality.global_max_a,
+                                self.quality.use_region_area,
+                                self.quality.cos_min_ang,
                                 self.state,
                             );
                             if mr2.metric > 0.0 {
@@ -272,10 +274,10 @@ impl<'a> Refiner<'a> {
                                     let mr2 = tri_metric(
                                         self.mesh,
                                         nb,
-                                        self.min_ang,
-                                        self.global_max_a,
-                                        self.use_region_area,
-                                        self.cos_min_ang,
+                                        self.quality.min_ang,
+                                        self.quality.global_max_a,
+                                        self.quality.use_region_area,
+                                        self.quality.cos_min_ang,
                                         self.state,
                                     );
                                     if mr2.metric > 0.0 {
@@ -306,7 +308,7 @@ impl<'a> Refiner<'a> {
                 self.mesh,
                 &np,
                 bad_idx,
-                &self.constrained_edges,
+                &self.encroach.constrained_edges,
                 &mut affected,
                 Some(&mut flip_buf),
                 guard_dist2,
@@ -317,7 +319,7 @@ impl<'a> Refiner<'a> {
                 continue;
             }
             self.note_tris(&affected);
-            self.steiner_count += 1;
+            self.steiner.steiner_count += 1;
             dbg_insert += 1;
 
             to_check.clear();
@@ -331,10 +333,10 @@ impl<'a> Refiner<'a> {
                 let mr = tri_metric(
                     self.mesh,
                     ti,
-                    self.min_ang,
-                    self.global_max_a,
-                    self.use_region_area,
-                    self.cos_min_ang,
+                    self.quality.min_ang,
+                    self.quality.global_max_a,
+                    self.quality.use_region_area,
+                    self.quality.cos_min_ang,
                     self.state,
                 );
                 if mr.metric > 0.0 {
@@ -354,7 +356,7 @@ impl<'a> Refiner<'a> {
         dbg_fail: i32,
     ) -> Result<(), TangleError> {
         let mut stopped_short: Option<TangleError> = None;
-        if self.steiner_count >= self.max_steiner && self.n_q > 0 {
+        if self.steiner.steiner_count >= self.steiner.max_steiner && self.queue.n_q > 0 {
             let mut left = 0i64;
             for i in 0..self.mesh.triangles.len() as i32 {
                 if self.mesh.triangles[i as usize].v[0] < 0 {
@@ -363,10 +365,10 @@ impl<'a> Refiner<'a> {
                 let m = tri_metric(
                     self.mesh,
                     i,
-                    self.min_ang,
-                    self.global_max_a,
-                    self.use_region_area,
-                    self.cos_min_ang,
+                    self.quality.min_ang,
+                    self.quality.global_max_a,
+                    self.quality.use_region_area,
+                    self.quality.cos_min_ang,
                     self.state,
                 );
                 if m.ang_viol || m.area_viol {
@@ -376,7 +378,7 @@ impl<'a> Refiner<'a> {
             if left > 0 {
                 let error = TangleError::QualityLimit(format!(
                     "Error: quality refinement stopped at its limit of {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
-                    self.max_steiner, left
+                    self.steiner.max_steiner, left
                 ));
                 // The C++ original prints this reason inside the refinement
                 // step, before the advisory summary below (refineQuality in

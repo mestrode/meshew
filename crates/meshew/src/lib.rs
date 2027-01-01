@@ -52,7 +52,6 @@ pub use meshew_io::fem_reader::{
     read_fem_file, resolve_fem_input, starts_with_ignore_ascii_case, strip_key,
 };
 pub use meshew_io::file_io::{OpenMode, file_exists, fs_path, open_with_retry};
-pub use meshew_io::geometry::edge_key;
 pub use meshew_io::intake::{InputFormat, ResolvedInput, read_input, resolve_input};
 pub use meshew_io::mesh::{
     AGEDef, Hole, Marker, Mesh, Options, PBCDef, PBCNodePair, Point, Region, Segment, TangleError,
@@ -64,6 +63,7 @@ pub use meshew_io::number_format::{
 pub use meshew_io::outputs::{OutputSet, write_outputs, write_pslg_dump};
 pub use meshew_io::poly_reader::{TokScan, read_node_file, read_poly_file};
 pub use meshew_io::strtod_impl::strtod;
+pub use meshew_io::topology::edge_key;
 pub use meshew_io::writers::{
     write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
     write_poly_file, write_pslg_dump_file, write_stamp_file,

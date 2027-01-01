@@ -24,17 +24,20 @@ use meshew_io::mesh::{Mesh, Options, TangleError};
 use self::encroach::{SegBounds, SegCellKey, SegLevel};
 use self::quality::{NBUCK, PQItem};
 
-struct Refiner<'a> {
-    mesh: &'a mut Mesh,
-    opts: &'a Options,
-    state: &'a PipelineState,
+struct QualityParams {
     min_ang: f64,
     cos_min_ang: f64,
     global_max_a: f64,
     use_region_area: bool,
-    n_input_verts: i32,
+}
+
+struct SteinerBudget {
     max_steiner: i32,
     steiner_count: i32,
+}
+
+struct EncroachGrid {
+    n_input_verts: i32,
     acute_apices: HashSet<i32>,
     shell_apex: Vec<i32>,
     constrained_edges: HashSet<(i32, i32)>,
@@ -51,14 +54,27 @@ struct Refiner<'a> {
     qscale: f64,
     q_xmax: i64,
     q_ymax: i64,
-    vert_tri: Vec<i32>,
+    tri_hint: Vec<i32>,
     seg_bounds: Vec<SegBounds>,
     edge_to_seg: HashMap<(i32, i32), i32>,
     seg_side: Vec<u8>,
     seg_adj: Vec<Vec<i32>>,
+}
+
+struct PriorityQueue {
     buckets: Vec<Vec<PQItem>>,
     n_q: i64,
     cur_b: i32,
+}
+
+struct Refiner<'a> {
+    mesh: &'a mut Mesh,
+    opts: &'a Options,
+    state: &'a PipelineState,
+    quality: QualityParams,
+    steiner: SteinerBudget,
+    encroach: EncroachGrid,
+    queue: PriorityQueue,
 }
 
 impl<'a> Refiner<'a> {
@@ -83,37 +99,45 @@ impl<'a> Refiner<'a> {
             mesh,
             opts,
             state,
-            min_ang,
-            cos_min_ang,
-            global_max_a,
-            use_region_area,
-            n_input_verts,
-            max_steiner: 0,
-            steiner_count: 0,
-            acute_apices: HashSet::new(),
-            shell_apex: vec![-1; vertex_count],
-            constrained_edges,
-            levels: (0..40).map(|_| SegLevel::new()).collect(),
-            active_levels: vec![],
-            seg_next: vec![-1; seg_count],
-            seg_prev: vec![-1; seg_count],
-            seg_lev: vec![-1; seg_count],
-            seg_cell: vec![SegCellKey::default(); seg_count],
-            ibx0: 1e300,
-            iby0: 1e300,
-            ibx1: -1e300,
-            iby1: -1e300,
-            qscale: 1.0,
-            q_xmax: 0,
-            q_ymax: 0,
-            vert_tri: vec![-1; vertex_count],
-            seg_bounds: vec![SegBounds::default(); seg_count],
-            edge_to_seg: HashMap::new(),
-            seg_side: vec![0; seg_count],
-            seg_adj: vec![vec![]; vertex_count],
-            buckets: (0..NBUCK).map(|_| vec![]).collect(),
-            n_q: 0,
-            cur_b: NBUCK,
+            quality: QualityParams {
+                min_ang,
+                cos_min_ang,
+                global_max_a,
+                use_region_area,
+            },
+            steiner: SteinerBudget {
+                max_steiner: 0,
+                steiner_count: 0,
+            },
+            encroach: EncroachGrid {
+                n_input_verts,
+                acute_apices: HashSet::new(),
+                shell_apex: vec![-1; vertex_count],
+                constrained_edges,
+                levels: (0..40).map(|_| SegLevel::new()).collect(),
+                active_levels: vec![],
+                seg_next: vec![-1; seg_count],
+                seg_prev: vec![-1; seg_count],
+                seg_lev: vec![-1; seg_count],
+                seg_cell: vec![SegCellKey::default(); seg_count],
+                ibx0: 1e300,
+                iby0: 1e300,
+                ibx1: -1e300,
+                iby1: -1e300,
+                qscale: 1.0,
+                q_xmax: 0,
+                q_ymax: 0,
+                tri_hint: vec![-1; vertex_count],
+                seg_bounds: vec![SegBounds::default(); seg_count],
+                edge_to_seg: HashMap::new(),
+                seg_side: vec![0; seg_count],
+                seg_adj: vec![vec![]; vertex_count],
+            },
+            queue: PriorityQueue {
+                buckets: (0..NBUCK).map(|_| vec![]).collect(),
+                n_q: 0,
+                cur_b: NBUCK,
+            },
         }
     }
 
