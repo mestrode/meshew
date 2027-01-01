@@ -81,7 +81,7 @@ The boundary/conductor label carried by interchange points, segments and PBC def
 _Avoid_: bc flag, boundary flag, attribute
 
 **AGE**:
-The air-gap-element definition (upstream `AGEDef`, "air gap element definitions"): a FEMM boundary property of the periodic/anti-periodic AGE formats on two concentric arc rings around one center. The FEM reader collects the arcs per property, tunes them to one uniform chord count, discretizes them and emits the two ordered node rings with radii and angle span; AGE chord segments must stay uniformly spaced (no-split). Upstream rejects any span that cannot tile a full circle as a ring (`ageRingProblem`).
+The air-gap-element definition (upstream `AGEDef`, "air gap element definitions"): a FEMM boundary property of the periodic/anti-periodic AGE formats on two concentric arc rings around one center. The FEM reader collects the arcs per property, tunes them to one uniform chord count, discretizes them and emits the two ordered node rings with radii and angle span; AGE chord segments must stay uniformly spaced (no-split). Upstream rejects any span that cannot tile a full circle as a ring (`ageRingProblem`); the pipeline runs that rejection as its pre-Delaunay validation stage (Rust `validate_age_defs` in the meshew core, ADR 0021 amendment).
 _Avoid_: air gap (ambiguous), sliding band
 
 **LFS**:
@@ -122,7 +122,15 @@ _Avoid_: node renumbering, sorting
 
 **Jettison**:
 The -j switch's pipeline tail stage (upstream's jettison pass, Rust `jettison_unused` in the meshew core, ADR 0021): drops vertices that are on no triangle and compacts every index list; a segment or periodic pair that lost an endpoint is dropped, not kept with index -1. An AGE ring node on no element refuses the mesh (byte-stable error text).
-_Avoid_: pruning, compaction, cleanup
+_Avoid_: pruning, vertex compaction, cleanup
+
+**Coordinate shift**:
+The pipeline's leading coordinate round trip (Rust `apply_shift`/`undo_shift` in the meshew core, ADR 0021 amendment): the bounding-box midpoint shift applied to vertices, holes and regions before meshing, added back to the vertices before output; bit-exact on the vertices it carries.
+_Avoid_: centering, normalization, coordinate transform
+
+**Triangle compaction**:
+The pipeline's post-refinement stage (Rust `compact_triangles` in the meshew core, ADR 0021 amendment): drops the dead triangles constraint enforcement left behind and squeezes the live ones to the front, remapping neighbor references. Not Jettison: it removes triangles, not unused vertices.
+_Avoid_: triangle pruning, dead-triangle cleanup, garbage collection
 
 
 **Mesh statistics**:

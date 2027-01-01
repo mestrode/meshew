@@ -13,11 +13,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::cpp_sort::cpp_sort_by;
+use crate::delaunay::build_delaunay;
 use crate::geometry::{EPS_SCALE, PipelineState};
+use crate::insertion::insert_point_lawson;
 use crate::predicates::orient2d;
 use crate::v2t::V2t;
 use meshew_io::geometry::edge_key;
-use meshew_io::mesh::{Mesh, Segment, cpp_max, cpp_min};
+use meshew_io::mesh::{Mesh, Options, Point, Segment, cpp_max, cpp_min};
 use meshew_io::number_format::defaultfloat6;
 
 fn ear_clip(mesh: &Mesh, poly: &[i32]) -> Vec<[i32; 3]> {
@@ -791,4 +793,125 @@ pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) 
         );
     }
     miss
+}
+
+pub(crate) fn split_unenforced_segments(
+    mesh: &mut Mesh,
+    opts: &Options,
+    miss: &mut i32,
+    state: &mut PipelineState,
+) {
+    for _split_round in 0..10 {
+        if *miss <= 0 {
+            break;
+        }
+        let v2t = V2t::build(mesh);
+        let mut to_split = Vec::new();
+        for i in 0..mesh.segments.len() {
+            if v2t.has_edge(mesh, mesh.segments[i].v0, mesh.segments[i].v1) {
+                continue;
+            }
+            to_split.push(i);
+        }
+        if to_split.is_empty() {
+            break;
+        }
+
+        let mut seg_edges = mesh.segment_edge_set();
+        let mut full_rebuild = false;
+        let mut ins_affected = Vec::new();
+        for ii in (0..to_split.len()).rev() {
+            let si = to_split[ii];
+            let seg = mesh.segments[si].clone();
+            let mx = (mesh.vertices[seg.v0 as usize].x + mesh.vertices[seg.v1 as usize].x) / 2.0;
+            let my = (mesh.vertices[seg.v0 as usize].y + mesh.vertices[seg.v1 as usize].y) / 2.0;
+            let bm = mesh.vertices[seg.v0 as usize]
+                .marker
+                .max(mesh.vertices[seg.v1 as usize].marker);
+            let mut mid_idx = -1;
+            if !full_rebuild {
+                let mid = Point {
+                    x: mx,
+                    y: my,
+                    id: mesh.vertices.len() as i32,
+                    marker: bm,
+                    attribs: vec![],
+                    lfs: -1.0,
+                };
+                ins_affected.clear();
+                mid_idx = insert_point_lawson(
+                    mesh,
+                    &mid,
+                    -1,
+                    &seg_edges,
+                    &mut ins_affected,
+                    None,
+                    0.0,
+                    state,
+                );
+            }
+            if mid_idx < 0 {
+                full_rebuild = true;
+                mid_idx = mesh.vertices.len() as i32;
+                mesh.vertices.push(Point {
+                    x: mx,
+                    y: my,
+                    id: mid_idx,
+                    marker: bm,
+                    attribs: vec![],
+                    lfs: -1.0,
+                });
+            }
+            let v0 = seg.v0;
+            let v1 = seg.v1;
+            let mk = seg.marker;
+            let slfs = seg.lfs;
+            let spt = seg.pbc_type;
+            let sps = seg.pbc_side;
+            mesh.segments[si] = Segment {
+                v0,
+                v1: mid_idx,
+                marker: mk,
+                lfs: slfs,
+                pbc_type: spt,
+                no_split: false,
+                pbc_side: sps,
+                pbc_partner: -1,
+            };
+            mesh.segments.insert(
+                si + 1,
+                Segment {
+                    v0: mid_idx,
+                    v1,
+                    marker: mk,
+                    lfs: slfs,
+                    pbc_type: spt,
+                    no_split: false,
+                    pbc_side: sps,
+                    pbc_partner: -1,
+                },
+            );
+            seg_edges.remove(&edge_key(v0, v1));
+            seg_edges.insert(edge_key(v0, mid_idx));
+            seg_edges.insert(edge_key(mid_idx, v1));
+        }
+        if !opts.quiet {
+            eprintln!(
+                "  Split {} unenforced segments, {}",
+                to_split.len(),
+                if full_rebuild {
+                    "rebuilding..."
+                } else {
+                    "re-enforcing..."
+                }
+            );
+        }
+
+        if full_rebuild {
+            mesh.triangles.clear();
+            *state = build_delaunay(mesh);
+            mesh.rebuild_adjacency();
+        }
+        *miss = enforce_constraints(mesh, opts.quiet, state);
+    }
 }
