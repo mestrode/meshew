@@ -69,7 +69,7 @@ An explicit decision that replaces the oracle pin, the toolchain, or the parity 
 _Avoid_: routine update, drift
 
 **Lookup-only container**:
-A hash container whose complete production use is contains/get/insert/remove/entry/len — never iterated, so its order is unobservable and its results deterministic. The R5 gate enforces this mechanically; the swap policy is ADR 0028.
+A hash container whose complete production use is contains/get/insert/remove/entry/len. Never iterated, so its order is unobservable and its results deterministic. The R5 gate enforces this mechanically; the swap policy is ADR 0028.
 _Avoid_: order-free container, safe container
 
 **Interchange crate**:

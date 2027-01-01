@@ -139,3 +139,4 @@ surface.
 
 Corpus evidence: 130 cases / 522 invocations, default_repeat 2, ALL
 ACTIVE CASES MATCH, oracle 8d159af6, re-verified after each rung.
+The recorded decision for these swaps is ADR 0028 (amends ADR 0008).
