@@ -113,6 +113,7 @@ class GateRegressionTests(unittest.TestCase):
             write_production(root, body)
             result = run_gate(root)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("clean", result.stdout)
 
     def test_btree_iteration_passes(self):
         with tempfile.TemporaryDirectory() as root:

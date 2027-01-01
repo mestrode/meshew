@@ -56,6 +56,9 @@ HASH_BINDING = re.compile(
     rf")"
 )
 
+# The method-name group shared by every iterating-use pattern.
+_ITERATING_METHODS = r"(?:iter|iter_mut|keys|values|values_mut|drain|into_iter)"
+
 WALL_CLOCK_OR_RANDOMNESS = [
     (r"\bRandomState\b", "RandomState"),
     (r"\bDefaultHasher\b", "DefaultHasher"),
@@ -148,7 +151,7 @@ def hash_binding_names(code):
 
 def iterating_use(name, line):
     patterns = [
-        rf"\b{name}\s*\.\s*(?:iter|iter_mut|keys|values|values_mut|drain|into_iter)\s*\(",
+        rf"\b{name}\s*\.\s*{_ITERATING_METHODS}\s*\(",
         rf"\.extend\s*\(\s*&?\s*{name}\s*\)",
         rf"\bin\s+&?\s*(?:mut\s+)?{name}\b",
     ]
@@ -168,7 +171,7 @@ SWAPPED_FIELD_NAMES = ["pbc_node_type", "pbc_twin"]
 
 def swapped_field_iterating_use(name, line):
     patterns = [
-        rf"\b{name}\s*\.\s*(?:iter|iter_mut|keys|values|values_mut|drain|into_iter)\s*\(",
+        rf"\b{name}\s*\.\s*{_ITERATING_METHODS}\s*\(",
         rf"\.extend\s*\(\s*&?\s*(?:{_IDENT}\s*\.\s*)*{name}\s*\)",
         rf"\bin\s+&?\s*(?:mut\s+)?(?:{_IDENT}\s*\.\s*)*{name}\b",
     ]
