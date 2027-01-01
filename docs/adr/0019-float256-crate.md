@@ -1,6 +1,6 @@
 # ADR 0019: float256 in its own unpublished workspace crate
 
-Status: accepted
+Status: accepted (amended 2027-01-01, issue #111)
 
 ## Context
 
@@ -38,3 +38,12 @@ contract its own crate boundary, unpublished, ahead of any second consumer.
 - `coverage/baseline.md` is a dated measurement record and is not
   rewritten; future coverage measurements attribute `float256.rs` to the
   new crate.
+
+## Amendment (2027-01-01, issue #111): meshew_float256::Float256 is canonical
+
+The maintainer approved the final architecture rung P4. This reverses the
+re-export guarantee of the third Decision bullet: the core forwarder
+pub use meshew_float256::Float256 is removed, meshew_float256::Float256 is
+the canonical and only import route, and no compatibility alias replaces
+the forwarder. The crate boundary, its C++-mirror semantics, and the
+differential and parity gates are unchanged.

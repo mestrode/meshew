@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
-use meshew::{Float256, Marker, Point, in_circle, orient2d, orient2d_xy};
+use meshew::{in_circle, orient2d, orient2d_xy};
+use meshew_float256::Float256;
+use meshew_io::mesh::{Marker, Point};
 
 const EXPECTED_ARITHMETIC_LINES: usize = 1572;
 const EXPECTED_PREDICATE_LINES: usize = 1041;

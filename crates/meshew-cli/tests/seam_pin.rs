@@ -27,12 +27,16 @@ mod seam_common;
 use std::collections::BTreeSet;
 use std::fs;
 
-use meshew::{
-    AGEDef, Mesh, Options, TangleStatus, read_fem_file, read_poly_file, run_mesh_pipeline,
-    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_outputs,
-    write_pbc_file, write_poly_file,
-};
+use meshew::run_mesh_pipeline;
 use meshew_cli::{parse_options, tangle_main};
+use meshew_io::fem_reader::read_fem_file;
+use meshew_io::mesh::{AGEDef, Mesh, Options, TangleStatus};
+use meshew_io::outputs::write_outputs;
+use meshew_io::poly_reader::read_poly_file;
+use meshew_io::writers::{
+    write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
+    write_poly_file,
+};
 use seam_common::OutputManifest;
 use seam_common::sha256::sha256_hex;
 use seam_common::{ScratchDir, load_output_manifest, repo_root, seam_argv};

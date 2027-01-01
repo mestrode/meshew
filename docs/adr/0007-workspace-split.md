@@ -1,6 +1,6 @@
 # ADR 0007: Workspace split - meshew-io interchange crate and CLI surface in meshew-cli
 
-Status: accepted
+Status: accepted (amended 2027-01-01, issue #111)
 
 ## Context
 
@@ -19,3 +19,17 @@ Rung R2 of the idiomatization ladder (ADR 0001) dissolves the tangle.cpp monolit
 - The seam-pin tests split accordingly: the reader pins stay with meshew (crates/meshew/tests/seam_pin.rs); the tangleMain-driven oracle pins, the writer pins, and the option-parser pin live in crates/meshew-cli/tests/seam_pin.rs with the shared test support and the output manifests (crates/meshew-cli/tests/output-manifests/seam-pin), because they drive the CLI surface (tangleMain, parseOptions) that moved to meshew-cli. (Rebase note onto post-#32 main: the checked-out golden blobs were already superseded by the SHA-256 output manifests there.)
 - The femm-qt compat layer (Phase C) builds on meshew-io types plus the core; upstream symbol names remain confined to the compat layer.
 - The parity corpus and the quality gates stay binding; this rung is pure restructuring with zero behavior change.
+
+## Amendment (2027-01-01, issue #111): the core no longer re-exports the interchange surface
+
+The maintainer approved the final architecture rung P4. This reverses the
+Decision bullet that had the meshew crate re-export the interchange surface
+so the public meshew API stays the same: the owning-crate module paths are
+canonical (meshew_io::... for the readers, writers, file access, intake,
+interchange types, number formatting, strtod, and the topology helpers;
+meshew_float256::Float256 per ADR 0019). The core crate root keeps only
+its own stage and numeric re-exports; no compatibility aliases replace the
+removed forwarders, and consumers import from the owning crates directly.
+Rust-level module paths are outside the CLI, C ABI, and C++ shim compat
+surfaces (ADR 0017), every workspace crate is publish = false, and the
+parity corpus stays binding: zero behavior change.

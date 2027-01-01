@@ -131,11 +131,12 @@ fn post_hoc_report_matches_the_in_memory_report() {
         pslg: true,
         ..Options::default()
     };
-    let resolved = meshew::resolve_input(dir.join("square.poly").to_str().unwrap(), &opts);
+    let resolved =
+        meshew_io::intake::resolve_input(dir.join("square.poly").to_str().unwrap(), &opts);
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    meshew::read_input(
+    meshew_io::intake::read_input(
         &resolved.input_file,
         &mut mesh,
         &mut opts,
@@ -145,7 +146,7 @@ fn post_hoc_report_matches_the_in_memory_report() {
     .expect("read fixture");
     meshew::run_mesh_pipeline(&mut mesh, &opts).expect("pipeline");
     let in_memory = from_mesh(&mesh);
-    meshew::write_outputs(&resolved.base, &mesh, &opts, n_attribs, n_markers);
+    meshew_io::outputs::write_outputs(&resolved.base, &mesh, &opts, n_attribs, n_markers);
 
     let mut remesh = Mesh::default();
     let mut na = 0;

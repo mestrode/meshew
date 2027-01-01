@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Reader-seam characterization pins (issue #32), kept in the meshew crate
-//! per ADR 0007: the readers are interchange surface (meshew-io, re-exported
-//! by meshew), not CLI surface. The tangle_main-driven oracle pins, the
+//! per ADR 0007: the readers are interchange surface (meshew-io), not CLI
+//! surface. The tangle_main-driven oracle pins, the
 //! writer pins, and the option-parser pin live in
 //! crates/meshew-cli/tests/seam_pin.rs with the shared test support
 //! (seam_common) and the output manifests, because they drive the CLI
@@ -15,7 +15,9 @@
 
 use std::path::PathBuf;
 
-use meshew::{Mesh, Options, read_fem_file, read_node_file, read_poly_file};
+use meshew_io::fem_reader::read_fem_file;
+use meshew_io::mesh::{Mesh, Options};
+use meshew_io::poly_reader::{read_node_file, read_poly_file};
 
 /// Repository root, derived from the crate manifest directory.
 fn repo_root() -> PathBuf {

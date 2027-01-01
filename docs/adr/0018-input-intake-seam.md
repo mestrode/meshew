@@ -49,6 +49,9 @@ ADR 0017 settled the fill-in-place shape for `read_fem_file`
   extension-to-format mapping (`a4_common::input_kind`) stays
   deliberately independent of the intake's derivation: a divergence
   between the two must fail the tests, not follow silently.
+  (Historical record: the core re-export of `InputFormat` was removed on
+  2027-01-01 by the issue #111 API decision, recorded in the ADR 0007
+  amendment; the harness uses meshew_io::intake::InputFormat directly.)
 - The capi femm path (`femm_inner`) stays on `resolve_fem_input` +
   `read_fem_file`: its contract is FEMM-only with its own error text
   ("Could not find .fem file for: ..."), not the three-format intake.

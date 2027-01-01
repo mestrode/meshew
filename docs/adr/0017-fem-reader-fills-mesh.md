@@ -45,6 +45,9 @@ keeps applying to the section seam, not to this outer seam.
   the seam; leverage: one interface, nine call sites shrink to
   one-liners.
 - The meshew core re-export (crates/meshew/src/lib.rs) is unchanged:
-  the function name is the same.
+  the function name is the same. (Historical record: this core re-export
+  was removed on 2027-01-01 by the issue #111 API decision, recorded in
+  the ADR 0007 amendment; the readers are imported from meshew_io::...
+  directly.)
 - Gates unchanged: full active corpus byte-identical plus the quality
   job (fmt --check, clippy -D warnings, test, doc -D warnings).

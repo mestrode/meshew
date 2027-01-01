@@ -10,7 +10,8 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use crate::a3_common::{InputFormat, MeshInput, read_mesh, repo_root};
-use meshew::{Marker, Mesh, Options, PipelineState, Point};
+use meshew::PipelineState;
+use meshew_io::mesh::{Marker, Mesh, Options, Point};
 
 /// The format the harness itself derives from the fixture extension.
 /// Deliberately independent of the intake's derivation: the case
@@ -390,7 +391,7 @@ pub fn render_insertion(case: &str, path: &Path, overrides: &[&str]) -> String {
         mesh.rebuild_adjacency();
         let mut constrained = HashSet::new();
         for segment in &mesh.segments {
-            constrained.insert(meshew::edge_key(segment.v0, segment.v1));
+            constrained.insert(meshew_io::topology::edge_key(segment.v0, segment.v1));
         }
         let point = if insert_index >= 0 {
             mesh.vertices[insert_index as usize].clone()
