@@ -10,8 +10,8 @@ use std::collections::HashSet;
 use crate::delaunay::dead_triangle;
 use crate::geometry::{PipelineState, locate_triangle};
 use crate::predicates::{in_circle, orient2d_xy};
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Mesh, Point, Triangle, cpp_max};
+use meshew_io::topology::edge_key;
 
 fn tri_ccw(mesh: &Mesh, a: i32, b: i32, c: i32) -> bool {
     orient2d_xy(

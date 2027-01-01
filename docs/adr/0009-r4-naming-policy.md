@@ -1,6 +1,6 @@
 # ADR 0009: R4 naming policy - mechanical rustc conversion, cpp_ semantics prefix, free core names
 
-Status: accepted
+Status: accepted (amended 2027-01-01, issue #110)
 
 ## Context
 
@@ -93,3 +93,16 @@ freed into idiomatic Rust names.
   allowances (`non_snake_case`, `non_camel_case_types`) are removed in this
   rung.
 - No deviation from the oracle is introduced; the corpus is the arbiter.
+
+
+## Amendment (2027-01-01, issue #110): `vert_tri` -> `tri_hint`
+
+Decision 3 (free core names beyond the mechanical conversion) gains one
+more entry. The refine state field `vert_tri` (upstream `vertTri`,
+mechanically converted in rung R4) becomes `tri_hint`: the mechanical
+name describes storage (one triangle index per vertex), not purpose. The
+field is a point-location hint seed, not the `V2t` vertex-to-triangle
+adjacency (ADR 0011), and a storage-describing name invites exactly that
+confusion. The rename rides the issue #110 concern-struct rung, which
+groups the field into the refiner's encroach-grid state; the corpus and
+the seam pins stay byte-identical.

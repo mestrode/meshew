@@ -11,9 +11,9 @@ use std::io::{self, Write};
 
 use crate::fem_reader::age_ring_problem;
 use crate::file_io::{OpenMode, open_with_retry};
-use crate::geometry::edge_key;
 use crate::mesh::{Marker, Mesh, Options, Point, cpp_int_cast};
 use crate::number_format::{append_defaultfloat, append_g17, append_int, flush_if_big};
+use crate::topology::edge_key;
 
 /// Opens an output stream under the shared writer failure policy: the C++
 /// bounded lock retry, the "Cannot open output file" note, and a sink so the

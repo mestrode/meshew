@@ -13,7 +13,7 @@ insertion.rs, clean.rs lead), i32 ids with -1 sentinels (roughly 210 `< 0` and
 `HashSet`/`HashMap` next to ordered `BTreeMap`/`BTreeSet`, and three packed
 encodings: the FEMM marker packing (fem_reader.rs `packedMarker` and
 `boundaryIndex`, vendor anchor tangle.cpp:3964-4018), the packed edge key
-`((mn as i64) << 32) | (mx as u32 as i64)` (geometry.rs, vendor anchor
+`((mn as i64) << 32) | (mx as u32 as i64)` (topology.rs, vendor anchor
 tangle.cpp:439), and the segment cell key `((ix as u64) << 32) | iy`
 (refine.rs, vendor anchor tangle.cpp:2271/2306). The float256/strtod/
 number_format bit mechanics are numerics, not packed domain values, and stay

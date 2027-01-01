@@ -8,8 +8,8 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::v2t::V2t;
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Mesh, PBCNodePair, TangleError};
+use meshew_io::topology::edge_key;
 
 fn build_directed_chain(mesh: &Mesh, seg_indices: &[i32]) -> Vec<i32> {
     if seg_indices.is_empty() {

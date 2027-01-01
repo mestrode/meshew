@@ -5,8 +5,8 @@
 use std::collections::VecDeque;
 
 use crate::geometry::{PipelineState, locate_triangle};
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Mesh, Options, Triangle};
+use meshew_io::topology::edge_key;
 
 #[doc(hidden)]
 pub fn remove_holes(mesh: &mut Mesh, opts: &Options, state: &PipelineState) {

@@ -7,9 +7,9 @@ use super::Refiner;
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::tri_area;
 use crate::v2t::V2t;
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Point, cpp_int_cast, cpp_max, cpp_min};
 use meshew_io::number_format::defaultfloat6;
+use meshew_io::topology::edge_key;
 
 impl<'a> Refiner<'a> {
     pub(super) fn compute_lfs(&mut self, nv: i32, nt: i32) -> (Vec<f64>, Vec<f64>) {
@@ -63,8 +63,8 @@ impl<'a> Refiner<'a> {
 
         let mut bg_size = vec![1e30; nv as usize];
         for vi in 0..nv as usize {
-            let mut amax = self.global_max_a;
-            if self.use_region_area {
+            let mut amax = self.quality.global_max_a;
+            if self.quality.use_region_area {
                 for &ti in v2t.tris_at(vi) {
                     let t = &self.mesh.triangles[ti as usize];
                     if t.v[0] < 0 {
@@ -116,7 +116,7 @@ impl<'a> Refiner<'a> {
     pub(super) fn estimate_steiner_cap(&mut self, nv: i32, nt: i32, lfs: &[f64], bg_size: &[f64]) {
         let alpha = 3.0f64.sqrt() / 4.0;
         let pi_over_alpha = std::f64::consts::PI / alpha;
-        let cos_min_angle = (self.min_ang * std::f64::consts::PI / 180.0).cos();
+        let cos_min_angle = (self.quality.min_ang * std::f64::consts::PI / 180.0).cos();
         let mut est_background = 0.0;
         let mut n_cdt = 0;
         let mut n_bad_cdt = 0;
@@ -239,7 +239,7 @@ impl<'a> Refiner<'a> {
         }
 
         let est_total_tris = est_background + est_seeds + est_seg_lfs;
-        self.max_steiner = cpp_int_cast(cpp_min(
+        self.steiner.max_steiner = cpp_int_cast(cpp_min(
             2.0e9,
             cpp_max(10000.0, (est_total_tris + est_gaps) * 5.0),
         ));
@@ -258,12 +258,12 @@ impl<'a> Refiner<'a> {
             if est_gaps > 0.0 {
                 eprint!(" + {} for thin gaps", est_gaps as i64);
             }
-            eprintln!(", Steiner limit: {}", self.max_steiner);
+            eprintln!(", Steiner limit: {}", self.steiner.max_steiner);
         }
-        self.steiner_count = 0;
+        self.steiner.steiner_count = 0;
 
         {
-            let est_cap = cpp_min(est_total_tris, self.max_steiner as f64);
+            let est_cap = cpp_min(est_total_tris, self.steiner.max_steiner as f64);
             if est_cap > 0.0 {
                 self.mesh.triangles.reserve((est_cap * 1.3) as usize + 64);
                 self.mesh.vertices.reserve((est_cap * 0.7) as usize + 64);

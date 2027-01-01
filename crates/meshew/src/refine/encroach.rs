@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use super::Refiner;
 use crate::insertion::insert_point_lawson;
 use crate::predicates::orient2d_xy;
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Point, Segment, cpp_max, cpp_min};
+use meshew_io::topology::edge_key;
 
 const DENSE_CELL_CAP: i64 = 2_000_000;
 const QMAX: f64 = 2_147_483_000.0;
@@ -70,7 +70,7 @@ pub(super) struct SegBounds {
 
 impl<'a> Refiner<'a> {
     fn quant(&self, v: f64, v0: f64) -> i64 {
-        let t = (v - v0) * self.qscale;
+        let t = (v - v0) * self.encroach.qscale;
         if !(t > 0.0) {
             return 0;
         }
@@ -81,24 +81,24 @@ impl<'a> Refiner<'a> {
     }
 
     fn rebuild_levels(&mut self) {
-        self.active_levels.clear();
-        for k in 0..self.levels.len() {
-            if self.levels[k].count > 0 {
-                self.active_levels.push(k as i32);
+        self.encroach.active_levels.clear();
+        for k in 0..self.encroach.levels.len() {
+            if self.encroach.levels[k].count > 0 {
+                self.encroach.active_levels.push(k as i32);
             }
         }
     }
 
     fn grid_add_seg(&mut self, si: i32) {
         let si = si as usize;
-        if self.seg_lev.len() <= si {
-            self.seg_lev.resize(si + 1, -1);
-            self.seg_next.resize(si + 1, -1);
-            self.seg_prev.resize(si + 1, -1);
-            self.seg_cell.resize(si + 1, SegCellKey::default());
+        if self.encroach.seg_lev.len() <= si {
+            self.encroach.seg_lev.resize(si + 1, -1);
+            self.encroach.seg_next.resize(si + 1, -1);
+            self.encroach.seg_prev.resize(si + 1, -1);
+            self.encroach.seg_cell.resize(si + 1, SegCellKey::default());
         }
         let s = self.mesh.segments[si].clone();
-        self.seg_lev[si] = -1;
+        self.encroach.seg_lev[si] = -1;
         if s.no_split {
             return;
         }
@@ -108,22 +108,22 @@ impl<'a> Refiner<'a> {
         if !(d > 0.0) {
             return;
         }
-        let need = 2.0 * d * self.qscale + 9.0;
+        let need = 2.0 * d * self.encroach.qscale + 9.0;
         let mut sft = 4;
         while sft < 39 && ((1i64 << sft) as f64) < need {
             sft += 2;
         }
-        let mx = self.quant((sa.x + sb.x) * 0.5, self.ibx0);
-        let my = self.quant((sa.y + sb.y) * 0.5, self.iby0);
+        let mx = self.quant((sa.x + sb.x) * 0.5, self.encroach.ibx0);
+        let my = self.quant((sa.y + sb.y) * 0.5, self.encroach.iby0);
         let ix = mx >> sft;
         let iy = my >> sft;
         {
-            let l = &mut self.levels[sft as usize];
+            let l = &mut self.encroach.levels[sft as usize];
             if l.sft == 0 {
                 l.sft = sft;
                 l.quarter = (1i64 << sft) / 4;
-                l.nx = (self.q_xmax >> sft) + 1;
-                l.ny = (self.q_ymax >> sft) + 1;
+                l.nx = (self.encroach.q_xmax >> sft) + 1;
+                l.ny = (self.encroach.q_ymax >> sft) + 1;
                 l.dense = l.nx * l.ny <= DENSE_CELL_CAP;
                 if l.dense {
                     l.head = vec![-1; (l.nx * l.ny) as usize];
@@ -131,20 +131,20 @@ impl<'a> Refiner<'a> {
             }
         }
         let old_head = {
-            let l = &mut self.levels[sft as usize];
+            let l = &mut self.encroach.levels[sft as usize];
             let h = head_ref(l, ix, iy);
             let old = *h;
             *h = si as i32;
             old
         };
-        self.seg_next[si] = old_head;
-        self.seg_prev[si] = -1;
+        self.encroach.seg_next[si] = old_head;
+        self.encroach.seg_prev[si] = -1;
         if old_head >= 0 {
-            self.seg_prev[old_head as usize] = si as i32;
+            self.encroach.seg_prev[old_head as usize] = si as i32;
         }
-        self.seg_lev[si] = sft;
-        self.seg_cell[si] = SegCellKey::from_parts(ix, iy);
-        let l = &mut self.levels[sft as usize];
+        self.encroach.seg_lev[si] = sft;
+        self.encroach.seg_cell[si] = SegCellKey::from_parts(ix, iy);
+        let l = &mut self.encroach.levels[sft as usize];
         l.count += 1;
         let rebuild = l.count == 1;
         if rebuild {
@@ -154,31 +154,31 @@ impl<'a> Refiner<'a> {
 
     fn grid_remove_seg(&mut self, si: i32) {
         let si = si as usize;
-        if si >= self.seg_lev.len() {
+        if si >= self.encroach.seg_lev.len() {
             return;
         }
-        let sft = self.seg_lev[si];
+        let sft = self.encroach.seg_lev[si];
         if sft < 0 {
             return;
         }
-        let nx_ = self.seg_next[si];
-        let pv = self.seg_prev[si];
+        let nx_ = self.encroach.seg_next[si];
+        let pv = self.encroach.seg_prev[si];
         if pv >= 0 {
-            self.seg_next[pv as usize] = nx_;
+            self.encroach.seg_next[pv as usize] = nx_;
         } else {
-            let cell = self.seg_cell[si];
+            let cell = self.encroach.seg_cell[si];
             let ix = cell.ix();
             let iy = cell.iy();
-            let l = &mut self.levels[sft as usize];
+            let l = &mut self.encroach.levels[sft as usize];
             *head_ref(l, ix, iy) = nx_;
         }
         if nx_ >= 0 {
-            self.seg_prev[nx_ as usize] = pv;
+            self.encroach.seg_prev[nx_ as usize] = pv;
         }
-        self.seg_next[si] = -1;
-        self.seg_prev[si] = -1;
-        self.seg_lev[si] = -1;
-        let l = &mut self.levels[sft as usize];
+        self.encroach.seg_next[si] = -1;
+        self.encroach.seg_prev[si] = -1;
+        self.encroach.seg_lev[si] = -1;
+        let l = &mut self.encroach.levels[sft as usize];
         l.count -= 1;
         let rebuild = l.count == 0;
         if rebuild {
@@ -187,8 +187,8 @@ impl<'a> Refiner<'a> {
     }
 
     pub(super) fn note_tris(&mut self, tl: &[i32]) {
-        if self.vert_tri.len() < self.mesh.vertices.len() {
-            self.vert_tri.resize(self.mesh.vertices.len(), -1);
+        if self.encroach.tri_hint.len() < self.mesh.vertices.len() {
+            self.encroach.tri_hint.resize(self.mesh.vertices.len(), -1);
         }
         for &ti in tl {
             if ti < 0 || ti >= self.mesh.triangles.len() as i32 {
@@ -199,7 +199,7 @@ impl<'a> Refiner<'a> {
                 continue;
             }
             for j in 0..3 {
-                self.vert_tri[tr.v[j] as usize] = ti;
+                self.encroach.tri_hint[tr.v[j] as usize] = ti;
             }
         }
     }
@@ -209,10 +209,10 @@ impl<'a> Refiner<'a> {
             self.mesh.segments[si as usize].v0,
             self.mesh.segments[si as usize].v1,
         ] {
-            if v < 0 || v >= self.vert_tri.len() as i32 {
+            if v < 0 || v >= self.encroach.tri_hint.len() as i32 {
                 continue;
             }
-            let ti = self.vert_tri[v as usize];
+            let ti = self.encroach.tri_hint[v as usize];
             if ti >= 0
                 && ti < self.mesh.triangles.len() as i32
                 && self.mesh.triangles[ti as usize].v[0] >= 0
@@ -225,24 +225,26 @@ impl<'a> Refiner<'a> {
 
     fn update_seg_bounds(&mut self, si: i32) {
         let si = si as usize;
-        if self.seg_bounds.len() <= si {
-            self.seg_bounds.resize(si + 1, SegBounds::default());
+        if self.encroach.seg_bounds.len() <= si {
+            self.encroach
+                .seg_bounds
+                .resize(si + 1, SegBounds::default());
         }
         let s = self.mesh.segments[si].clone();
         if s.no_split {
-            self.seg_bounds[si].r2 = -1.0;
+            self.encroach.seg_bounds[si].r2 = -1.0;
             return;
         }
         let sa = self.mesh.vertices[s.v0 as usize].clone();
         let sb = self.mesh.vertices[s.v1 as usize].clone();
-        self.seg_bounds[si].cx = (sa.x + sb.x) * 0.5;
-        self.seg_bounds[si].cy = (sa.y + sb.y) * 0.5;
-        self.seg_bounds[si].r2 =
+        self.encroach.seg_bounds[si].cx = (sa.x + sb.x) * 0.5;
+        self.encroach.seg_bounds[si].cy = (sa.y + sb.y) * 0.5;
+        self.encroach.seg_bounds[si].r2 =
             ((sb.x - sa.x) * (sb.x - sa.x) + (sb.y - sa.y) * (sb.y - sa.y)) * 0.25;
     }
 
     fn split_fraction(&self, si: i32) -> f64 {
-        if self.min_ang <= 0.0 {
+        if self.quality.min_ang <= 0.0 {
             return 0.5;
         }
         let seg = &self.mesh.segments[si as usize];
@@ -259,14 +261,14 @@ impl<'a> Refiner<'a> {
         for side in 0..2 {
             let e = if side != 0 { seg.v1 } else { seg.v0 };
             let far = if side != 0 { seg.v0 } else { seg.v1 };
-            if e >= self.seg_adj.len() as i32 {
+            if e >= self.encroach.seg_adj.len() as i32 {
                 continue;
             }
             let pe = self.mesh.vertices[e as usize].clone();
             let pf = self.mesh.vertices[far as usize].clone();
             let dx = pf.x - pe.x;
             let dy = pf.y - pe.y;
-            for &n in &self.seg_adj[e as usize] {
+            for &n in &self.encroach.seg_adj[e as usize] {
                 if n == far {
                     continue;
                 }
@@ -279,10 +281,10 @@ impl<'a> Refiner<'a> {
                 }
                 let dot = dx * ox + dy * oy;
                 let co = dot / (l2seg * r2).sqrt();
-                if co > self.cos_min_ang {
+                if co > self.quality.cos_min_ang {
                     continue;
                 }
-                if co < 1.0 - 2.0 * self.cos_min_ang * self.cos_min_ang {
+                if co < 1.0 - 2.0 * self.quality.cos_min_ang * self.quality.cos_min_ang {
                     continue;
                 }
                 {
@@ -298,9 +300,9 @@ impl<'a> Refiner<'a> {
                         let c = c2.sqrt();
                         let cos_a = (1.0 + c2 - rho * rho) / (2.0 * c);
                         let cos_b = (rho * rho + c2 - 1.0) / (2.0 * rho * c);
-                        if co <= self.cos_min_ang
-                            && cos_a <= self.cos_min_ang
-                            && cos_b <= self.cos_min_ang
+                        if co <= self.quality.cos_min_ang
+                            && cos_a <= self.quality.cos_min_ang
+                            && cos_b <= self.quality.cos_min_ang
                         {
                             continue;
                         }
@@ -349,15 +351,15 @@ impl<'a> Refiner<'a> {
             lfs: mid_lfs,
         };
         let ek = edge_key(seg.v0, seg.v1);
-        self.constrained_edges.remove(&ek);
-        self.edge_to_seg.remove(&ek);
+        self.encroach.constrained_edges.remove(&ek);
+        self.encroach.edge_to_seg.remove(&ek);
         self.grid_remove_seg(si);
 
         let mut mid_idx = insert_point_lawson(
             self.mesh,
             &mid,
             hint_tri,
-            &self.constrained_edges,
+            &self.encroach.constrained_edges,
             out_affected,
             None,
             0.0,
@@ -387,7 +389,7 @@ impl<'a> Refiner<'a> {
                     self.mesh,
                     &mid,
                     edge_tri,
-                    &self.constrained_edges,
+                    &self.encroach.constrained_edges,
                     out_affected,
                     None,
                     0.0,
@@ -396,43 +398,47 @@ impl<'a> Refiner<'a> {
             }
         }
         if mid_idx < 0 {
-            self.constrained_edges.insert(ek);
-            self.edge_to_seg.insert(ek, si);
+            self.encroach.constrained_edges.insert(ek);
+            self.encroach.edge_to_seg.insert(ek, si);
             self.grid_add_seg(si);
             return -1;
         }
-        self.steiner_count += 1;
+        self.steiner.steiner_count += 1;
         self.note_tris(out_affected);
-        self.shell_apex.resize(self.mesh.vertices.len(), -1);
+        self.encroach
+            .shell_apex
+            .resize(self.mesh.vertices.len(), -1);
         {
-            let a0 = if seg.v0 < self.n_input_verts {
+            let a0 = if seg.v0 < self.encroach.n_input_verts {
                 seg.v0
             } else {
-                self.shell_apex[seg.v0 as usize]
+                self.encroach.shell_apex[seg.v0 as usize]
             };
-            let a1 = if seg.v1 < self.n_input_verts {
+            let a1 = if seg.v1 < self.encroach.n_input_verts {
                 seg.v1
             } else {
-                self.shell_apex[seg.v1 as usize]
+                self.encroach.shell_apex[seg.v1 as usize]
             };
-            if a0 >= 0 && self.acute_apices.contains(&a0) {
-                self.shell_apex[mid_idx as usize] = a0;
-            } else if a1 >= 0 && self.acute_apices.contains(&a1) {
-                self.shell_apex[mid_idx as usize] = a1;
+            if a0 >= 0 && self.encroach.acute_apices.contains(&a0) {
+                self.encroach.shell_apex[mid_idx as usize] = a0;
+            } else if a1 >= 0 && self.encroach.acute_apices.contains(&a1) {
+                self.encroach.shell_apex[mid_idx as usize] = a1;
             }
         }
-        self.seg_adj.resize(self.mesh.vertices.len(), vec![]);
-        for nb in &mut self.seg_adj[seg.v0 as usize] {
+        self.encroach
+            .seg_adj
+            .resize(self.mesh.vertices.len(), vec![]);
+        for nb in &mut self.encroach.seg_adj[seg.v0 as usize] {
             if *nb == seg.v1 {
                 *nb = mid_idx;
             }
         }
-        for nb in &mut self.seg_adj[seg.v1 as usize] {
+        for nb in &mut self.encroach.seg_adj[seg.v1 as usize] {
             if *nb == seg.v0 {
                 *nb = mid_idx;
             }
         }
-        self.seg_adj[mid_idx as usize] = vec![seg.v0, seg.v1];
+        self.encroach.seg_adj[mid_idx as usize] = vec![seg.v0, seg.v1];
         let s1 = Segment {
             v0: seg.v0,
             v1: mid_idx,
@@ -456,14 +462,20 @@ impl<'a> Refiner<'a> {
         self.mesh.segments[si as usize] = s1.clone();
         let new_si = self.mesh.segments.len() as i32;
         self.mesh.segments.push(s2.clone());
-        if self.seg_side.len() <= new_si as usize {
-            self.seg_side.resize(new_si as usize + 1, 0);
+        if self.encroach.seg_side.len() <= new_si as usize {
+            self.encroach.seg_side.resize(new_si as usize + 1, 0);
         }
-        self.seg_side[new_si as usize] = self.seg_side[si as usize];
-        self.constrained_edges.insert(edge_key(s1.v0, s1.v1));
-        self.constrained_edges.insert(edge_key(s2.v0, s2.v1));
-        self.edge_to_seg.insert(edge_key(s1.v0, s1.v1), si);
-        self.edge_to_seg.insert(edge_key(s2.v0, s2.v1), new_si);
+        self.encroach.seg_side[new_si as usize] = self.encroach.seg_side[si as usize];
+        self.encroach
+            .constrained_edges
+            .insert(edge_key(s1.v0, s1.v1));
+        self.encroach
+            .constrained_edges
+            .insert(edge_key(s2.v0, s2.v1));
+        self.encroach.edge_to_seg.insert(edge_key(s1.v0, s1.v1), si);
+        self.encroach
+            .edge_to_seg
+            .insert(edge_key(s2.v0, s2.v1), new_si);
         self.grid_add_seg(si);
         self.grid_add_seg(new_si);
         self.update_seg_bounds(si);
@@ -512,10 +524,10 @@ impl<'a> Refiner<'a> {
 
     pub(super) fn find_encroached(&self, px: f64, py: f64) -> i32 {
         let mut best = -1;
-        let x = self.quant(px, self.ibx0);
-        let y = self.quant(py, self.iby0);
-        for &sft in &self.active_levels {
-            let l = &self.levels[sft as usize];
+        let x = self.quant(px, self.encroach.ibx0);
+        let y = self.quant(py, self.encroach.iby0);
+        for &sft in &self.encroach.active_levels {
+            let l = &self.encroach.levels[sft as usize];
             let x0 = (if x > l.quarter { x - l.quarter } else { 0 }) >> sft;
             let mut x1 = (x + l.quarter) >> sft;
             let y0 = (if y > l.quarter { y - l.quarter } else { 0 }) >> sft;
@@ -536,13 +548,13 @@ impl<'a> Refiner<'a> {
                     };
                     while si >= 0 {
                         if best >= 0 && si > best {
-                            si = self.seg_next[si as usize];
+                            si = self.encroach.seg_next[si as usize];
                             continue;
                         }
-                        let b = self.seg_bounds[si as usize];
+                        let b = self.encroach.seg_bounds[si as usize];
                         let dd2 = (px - b.cx) * (px - b.cx) + (py - b.cy) * (py - b.cy);
                         if dd2 < b.r2 {
-                            let side = self.seg_side[si as usize];
+                            let side = self.encroach.seg_side[si as usize];
                             if side == 1 || side == 2 {
                                 let sg = &self.mesh.segments[si as usize];
                                 let o = orient2d_xy(
@@ -554,13 +566,13 @@ impl<'a> Refiner<'a> {
                                     py,
                                 );
                                 if (side == 1 && o < 0.0) || (side == 2 && o > 0.0) {
-                                    si = self.seg_next[si as usize];
+                                    si = self.encroach.seg_next[si as usize];
                                     continue;
                                 }
                             }
                             best = si;
                         }
-                        si = self.seg_next[si as usize];
+                        si = self.encroach.seg_next[si as usize];
                     }
                 }
             }
@@ -600,8 +612,9 @@ impl<'a> Refiner<'a> {
             }
             let va = t.v[exit_edge as usize];
             let vb = t.v[(exit_edge as usize + 1) % 3];
-            if self.constrained_edges.contains(&edge_key(va, vb)) {
+            if self.encroach.constrained_edges.contains(&edge_key(va, vb)) {
                 return self
+                    .encroach
                     .edge_to_seg
                     .get(&edge_key(va, vb))
                     .copied()
@@ -616,43 +629,46 @@ impl<'a> Refiner<'a> {
     }
 
     pub(super) fn init_encroach_grid(&mut self) {
-        self.acute_apices = HashSet::new();
-        self.shell_apex = vec![-1; self.mesh.vertices.len()];
+        self.encroach.acute_apices = HashSet::new();
+        self.encroach.shell_apex = vec![-1; self.mesh.vertices.len()];
         for v in &self.mesh.vertices {
-            self.ibx0 = cpp_min(self.ibx0, v.x);
-            self.ibx1 = cpp_max(self.ibx1, v.x);
-            self.iby0 = cpp_min(self.iby0, v.y);
-            self.iby1 = cpp_max(self.iby1, v.y);
+            self.encroach.ibx0 = cpp_min(self.encroach.ibx0, v.x);
+            self.encroach.ibx1 = cpp_max(self.encroach.ibx1, v.x);
+            self.encroach.iby0 = cpp_min(self.encroach.iby0, v.y);
+            self.encroach.iby1 = cpp_max(self.encroach.iby1, v.y);
         }
-        let qext = cpp_max(self.ibx1 - self.ibx0, self.iby1 - self.iby0);
-        self.qscale = if qext > 0.0 { QMAX / qext } else { 1.0 };
-        self.q_xmax = self.quant(self.ibx1, self.ibx0);
-        self.q_ymax = self.quant(self.iby1, self.iby0);
+        let qext = cpp_max(
+            self.encroach.ibx1 - self.encroach.ibx0,
+            self.encroach.iby1 - self.encroach.iby0,
+        );
+        self.encroach.qscale = if qext > 0.0 { QMAX / qext } else { 1.0 };
+        self.encroach.q_xmax = self.quant(self.encroach.ibx1, self.encroach.ibx0);
+        self.encroach.q_ymax = self.quant(self.encroach.iby1, self.encroach.iby0);
         let initial_segs = self.mesh.segments.len() as i32;
         for si in 0..initial_segs {
             self.grid_add_seg(si);
         }
 
-        self.vert_tri = vec![-1; self.mesh.vertices.len()];
+        self.encroach.tri_hint = vec![-1; self.mesh.vertices.len()];
         for ti in 0..self.mesh.triangles.len() as i32 {
             let tr = &self.mesh.triangles[ti as usize];
             if tr.v[0] < 0 {
                 continue;
             }
             for j in 0..3 {
-                self.vert_tri[tr.v[j] as usize] = ti;
+                self.encroach.tri_hint[tr.v[j] as usize] = ti;
             }
         }
         let initial_segs = self.mesh.segments.len() as i32;
         for si in 0..initial_segs {
             self.update_seg_bounds(si);
         }
-        self.edge_to_seg = HashMap::new();
+        self.encroach.edge_to_seg = HashMap::new();
         for si in 0..self.mesh.segments.len() as i32 {
             let s = &self.mesh.segments[si as usize];
-            self.edge_to_seg.insert(edge_key(s.v0, s.v1), si);
+            self.encroach.edge_to_seg.insert(edge_key(s.v0, s.v1), si);
         }
-        self.seg_side = vec![0; self.mesh.segments.len()];
+        self.encroach.seg_side = vec![0; self.mesh.segments.len()];
         for ti in 0..self.mesh.triangles.len() {
             let tr = self.mesh.triangles[ti].clone();
             if tr.v[0] < 0 {
@@ -661,19 +677,20 @@ impl<'a> Refiner<'a> {
             for j in 0..3 {
                 let a = tr.v[j];
                 let b = tr.v[(j + 1) % 3];
-                if let Some(&si) = self.edge_to_seg.get(&edge_key(a, b)) {
-                    self.seg_side[si as usize] |= if self.mesh.segments[si as usize].v0 == a {
-                        1
-                    } else {
-                        2
-                    };
+                if let Some(&si) = self.encroach.edge_to_seg.get(&edge_key(a, b)) {
+                    self.encroach.seg_side[si as usize] |=
+                        if self.mesh.segments[si as usize].v0 == a {
+                            1
+                        } else {
+                            2
+                        };
                 }
             }
         }
-        self.seg_adj = vec![vec![]; self.mesh.vertices.len()];
+        self.encroach.seg_adj = vec![vec![]; self.mesh.vertices.len()];
         for s in &self.mesh.segments {
-            self.seg_adj[s.v0 as usize].push(s.v1);
-            self.seg_adj[s.v1 as usize].push(s.v0);
+            self.encroach.seg_adj[s.v0 as usize].push(s.v1);
+            self.encroach.seg_adj[s.v1 as usize].push(s.v0);
         }
     }
 
@@ -686,7 +703,7 @@ impl<'a> Refiner<'a> {
                 vert_segs.entry(s.v1).or_default().push(si);
             }
             for (&vi, slist) in &vert_segs {
-                if vi >= self.n_input_verts || slist.len() < 2 {
+                if vi >= self.encroach.n_input_verts || slist.len() < 2 {
                     continue;
                 }
                 for i in 0..slist.len() {
@@ -714,7 +731,7 @@ impl<'a> Refiner<'a> {
                         let dot = dix * djx + diy * djy;
                         let cross = dix * djy - diy * djx;
                         if dot > 0.0 && cross.abs() < dot * 1.15 {
-                            self.acute_apices.insert(vi);
+                            self.encroach.acute_apices.insert(vi);
                         }
                     }
                 }

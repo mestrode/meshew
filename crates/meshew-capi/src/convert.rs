@@ -12,8 +12,8 @@ use crate::abi::TANGLE_ERR_INTERNAL;
 use crate::abi::TANGLE_ERR_PARSE;
 use crate::abi::TANGLE_ERR_USAGE;
 use crate::abi::c_int;
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Marker, Mesh, Options, TangleError};
+use meshew_io::topology::edge_key;
 use std::collections::HashMap;
 use std::ffi::CString;
 

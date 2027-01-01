@@ -14,9 +14,9 @@ use crate::geometry::{EPS_SCALE, PipelineState, lower_bound, segs_cross, upper_b
 use crate::insertion::insert_point_lawson;
 use crate::predicates::orient2d;
 use crate::v2t::V2t;
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Mesh, Options, Point, Segment, cpp_max, cpp_min};
 use meshew_io::number_format::defaultfloat6;
+use meshew_io::topology::edge_key;
 
 fn consider(
     mesh: &Mesh,

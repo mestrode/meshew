@@ -10,8 +10,8 @@ use std::collections::HashSet;
 
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::CLOSE_ENOUGH;
-use meshew_io::geometry::edge_key;
 use meshew_io::mesh::{Marker, Mesh, Point, cpp_max, cpp_min};
+use meshew_io::topology::edge_key;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CleanStats {
