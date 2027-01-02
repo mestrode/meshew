@@ -1,6 +1,6 @@
 # ADR 0007: Workspace split - meshew-io interchange crate and CLI surface in meshew-cli
 
-Status: accepted (amended 2027-01-01, issues #111 and #77)
+Status: accepted (amended 2027-01-01, issues #111 and #77; amended 2027-01-02, issue #136)
 
 ## Context
 
@@ -43,3 +43,18 @@ group (mod.rs with the input-resolution seam, the shared parse state and
 read_fem_file; cursor, sections, age, emission as private siblings), not a
 single file. The zero-dependency, no-unsafe contract and the parity corpus
 stay binding.
+
+## Amendment (2027-01-02, issue #136): Mesh impl block in mesh.rs
+
+The Decision bullet listing the meshew-io interchange-side topology helpers
+(`edgeKey`, `Mesh::rebuildAdjacency`, `Mesh::hasEdge`) is refined:
+`Mesh::rebuildAdjacency` (and `Mesh::segment_edge_set`, per ADR 0021)
+now live in the inherent `impl Mesh` block in `mesh.rs`, alongside the
+`Mesh` struct, not in `topology.rs`. `edge_key` and `EdgeKey`
+stay in `topology.rs`. The zero-dependency, no-unsafe contract and the
+parity corpus stay binding.
+
+Correction to the original bullet: `Mesh::hasEdge` never existed as an
+inherent method on `Mesh`. The edge-membership query is `V2t::has_edge`
+in the meshew core (ADR 0011), not an interchange-side helper. The original
+listing was inaccurate; this amendment records the correction.

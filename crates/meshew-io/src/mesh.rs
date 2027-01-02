@@ -3,10 +3,11 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Mesh data structures transliterated from `tangle.cpp`.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::number_format::defaultfloat6;
+use crate::topology::{EdgeKey, edge_key};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(i32)]
@@ -417,4 +418,84 @@ pub struct Mesh {
     pub pbc_node_type: HashMap<i32, i32>,
     pub pbc_defs: Vec<PBCDef>,
     pub age_defs: Vec<AGEDef>,
+}
+
+impl Mesh {
+    #[doc(hidden)]
+    pub fn rebuild_adjacency(&mut self) {
+        let nt = self.triangles.len() as i32;
+        let mut edge_to_tri_edge: HashMap<EdgeKey, i32> = HashMap::with_capacity(nt as usize * 2);
+        for t in &mut self.triangles {
+            t.neighbors = [-1, -1, -1];
+        }
+        for i in 0..nt {
+            if self.triangles[i as usize].v[0] < 0 {
+                continue;
+            }
+            for j in 0..3 {
+                let a = self.triangles[i as usize].v[j];
+                let b = self.triangles[i as usize].v[(j + 1) % 3];
+                let key = EdgeKey::from_pair(a, b);
+                if let Some(packed) = edge_to_tri_edge.remove(&key) {
+                    let ot = packed >> 2;
+                    let oe = (packed & 3) as usize;
+                    self.triangles[i as usize].neighbors[j] = ot;
+                    self.triangles[ot as usize].neighbors[oe] = i;
+                } else {
+                    edge_to_tri_edge.insert(key, (i << 2) | j as i32);
+                }
+            }
+        }
+    }
+
+    /// The undirected edge set of the current segments: the derived cache the
+    /// pipeline stages re-derive (ADR 0021). One owner for the loop that
+    /// previously lived at five call sites.
+    #[doc(hidden)]
+    pub fn segment_edge_set(&self) -> HashSet<(i32, i32)> {
+        let mut set = HashSet::new();
+        for s in &self.segments {
+            set.insert(edge_key(s.v0, s.v1));
+        }
+        set
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::mesh::{Mesh, Point, Triangle};
+
+    fn point(x: f64, y: f64) -> Point {
+        Point {
+            x,
+            y,
+            ..Point::default()
+        }
+    }
+
+    #[test]
+    fn adjacency_covers_boundaries() {
+        let mut mesh = Mesh {
+            vertices: vec![
+                point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(1.0, 1.0),
+                point(0.0, 1.0),
+            ],
+            triangles: vec![
+                Triangle {
+                    v: [0, 1, 2],
+                    ..Triangle::default()
+                },
+                Triangle {
+                    v: [0, 2, 3],
+                    ..Triangle::default()
+                },
+            ],
+            ..Mesh::default()
+        };
+        mesh.rebuild_adjacency();
+        assert_eq!(mesh.triangles[0].neighbors, [-1, -1, 1]);
+        assert_eq!(mesh.triangles[1].neighbors, [0, -1, -1]);
+    }
 }

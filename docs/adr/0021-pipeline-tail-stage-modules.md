@@ -1,6 +1,6 @@
 # ADR 0021: Pipeline tail stage modules and one segment-edge-set owner
 
-Status: accepted (amended 2027-01-01, issue #106; amended 2027-01-02, issue #132)
+Status: accepted (amended 2027-01-01, issue #106; amended 2027-01-02, issues #132 and #136)
 
 ## Context
 
@@ -115,3 +115,17 @@ The `age_ring_problem` loop referenced above now calls the inherent
 method `AGEDef::ring_problem` in `meshew-io::mesh` (ADR 0032). The
 stage module `age.rs` (`validate_age_defs`) is unchanged apart from
 that call; the historical text above is preserved.
+
+## Amendment (2027-01-02, issue #136): Mesh impl block reunited in mesh.rs
+
+The inherent `impl Mesh` block (`rebuild_adjacency` and
+`segment_edge_set`) moves from `topology.rs` to `mesh.rs`, alongside
+the `Mesh` struct definition. Every other type in `mesh.rs`
+(`TangleError`, `Options`, `Marker`, `Point`, `Segment`,
+`Triangle`, `AGEDef`) already carries its `impl` inline; only
+`Mesh` was split across files. The reversal of the placement recorded in
+the Decision above (`segment_edge_set` "in topology.rs next to
+rebuild_adjacency") is a recorded maintainer decision, not silent drift.
+`topology.rs` keeps `edge_key` and `EdgeKey`: edge identity is
+genuinely topological. Pure movement; the corpus gate and normalized line
+comparison stay binding.
