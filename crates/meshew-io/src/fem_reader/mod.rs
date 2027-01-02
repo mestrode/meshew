@@ -24,7 +24,6 @@ mod cursor;
 mod emission;
 mod sections;
 
-pub use self::age::age_ring_problem;
 pub use self::cursor::{parse_nums, starts_with_ignore_ascii_case, strip_key};
 
 use self::age::{build_age_defs, build_age_info, collect_age_arc_indices, tune_age_arcs};

@@ -10,7 +10,6 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{self, Write};
 
 use crate::console::{ConsoleSink, LineEvent};
-use crate::fem_reader::age_ring_problem;
 use crate::file_io::{OpenMode, open_with_retry};
 use crate::mesh::{Marker, Mesh, Options, Point, cpp_int_cast};
 use crate::number_format::{append_defaultfloat, append_g17, append_int, flush_if_big};
@@ -315,7 +314,7 @@ pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options, sink: &mut dy
 
     let mut n_age_out = 0_usize;
     for age in &mesh.age_defs {
-        if age.n >= 1 && age_ring_problem(age).is_empty() {
+        if age.n >= 1 && age.ring_problem().is_empty() {
             n_age_out += 1;
         }
     }
@@ -324,7 +323,7 @@ pub fn write_pbc_file(filename: &str, mesh: &Mesh, opts: &Options, sink: &mut dy
     let _ = flush_if_big(&mut f, &mut out);
     for age in &mesh.age_defs {
         let n = age.n;
-        if n < 1 || !age_ring_problem(age).is_empty() {
+        if n < 1 || !age.ring_problem().is_empty() {
             continue;
         }
         let dtta = age.total_arc_length / f64::from(n);

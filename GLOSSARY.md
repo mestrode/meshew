@@ -81,7 +81,7 @@ The boundary/conductor label carried by interchange points, segments and PBC def
 _Avoid_: bc flag, boundary flag, attribute
 
 **AGE**:
-The air-gap-element definition (upstream `AGEDef`, "air gap element definitions"): a FEMM boundary property of the periodic/anti-periodic AGE formats on two concentric arc rings around one center. The FEM reader collects the arcs per property, tunes them to one uniform chord count, discretizes them and emits the two ordered node rings with radii and angle span; AGE chord segments must stay uniformly spaced (no-split). Upstream rejects any span that cannot tile a full circle as a ring (`ageRingProblem`); the pipeline runs that rejection as its pre-Delaunay validation stage (Rust `validate_age_defs` in the meshew core, ADR 0021 amendment).
+The air-gap-element definition (upstream `AGEDef`, "air gap element definitions"): a FEMM boundary property of the periodic/anti-periodic AGE formats on two concentric arc rings around one center. The FEM reader collects the arcs per property, tunes them to one uniform chord count, discretizes them and emits the two ordered node rings with radii and angle span; AGE chord segments must stay uniformly spaced (no-split). Upstream rejects any span that cannot tile a full circle as a ring (`ageRingProblem`); in Rust this validation lives as the inherent method `AGEDef::ring_problem` in `mesh.rs` (ADR 0032), called by the FEM reader, the writers and the core pre-Delaunay validation stage (`validate_age_defs`, ADR 0021 amendment).
 _Avoid_: air gap (ambiguous), sliding band
 
 **LFS**:

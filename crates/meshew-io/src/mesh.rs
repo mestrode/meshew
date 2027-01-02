@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::fmt;
 
+use crate::number_format::defaultfloat6;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(i32)]
 pub enum TangleStatus {
@@ -104,6 +106,18 @@ pub fn cpp_int_cast(value: f64) -> i32 {
         i32::MIN
     } else {
         value.trunc() as i32
+    }
+}
+
+fn cpp_lround(value: f64) -> i64 {
+    let rounded = value.round();
+    if !rounded.is_finite()
+        || rounded < -9_223_372_036_854_775_808.0
+        || rounded >= 9_223_372_036_854_775_808.0
+    {
+        i64::MIN
+    } else {
+        rounded as i64
     }
 }
 
@@ -356,6 +370,37 @@ pub struct AGEDef {
     pub n: i32,
     pub inner_nodes: Vec<i32>,
     pub outer_nodes: Vec<i32>,
+}
+
+impl AGEDef {
+    /// Validates that the inner and outer node rings can form a sliding
+    /// band: equal node counts, a positive angle span, and a span that
+    /// tiles the full circle. Returns an empty string when valid, otherwise
+    /// the reason text (byte-identical to the upstream ageRingProblem).
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    pub fn ring_problem(&self) -> String {
+        let ni = self.inner_nodes.len();
+        let no = self.outer_nodes.len();
+        if ni < 1 || ni != no || self.n != ni as i32 {
+            return format!(
+                "its inner and outer arcs carry different numbers of nodes ({ni} vs {no})"
+            );
+        }
+        if !(self.total_arc_length > 0.0) {
+            return "it spans no angle".to_string();
+        }
+        let n = self.n;
+        let dtta = self.total_arc_length / n as f64;
+        let n0 = cpp_lround(360.0 / dtta);
+        let n1 = cpp_lround(360.0 / self.total_arc_length);
+        if n1 < 1 || n1.wrapping_mul(i64::from(n)) != n0 {
+            return format!(
+                "it spans {} degrees, which does not tile a full circle (360 / span must be a whole number of copies)",
+                defaultfloat6(self.total_arc_length)
+            );
+        }
+        String::new()
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -1,6 +1,6 @@
 # ADR 0021: Pipeline tail stage modules and one segment-edge-set owner
 
-Status: accepted (amended 2027-01-01, issue #106)
+Status: accepted (amended 2027-01-01, issue #106; amended 2027-01-02, issue #132)
 
 ## Context
 
@@ -109,3 +109,9 @@ active parity corpus stays byte-identical (ALL ACTIVE CASES MATCH) and
 the quality gates (fmt, clippy -D warnings, test, doc -D warnings,
 reuse) stay green on the pinned toolchain.
 
+## Amendment (2027-01-02, issue #132): ring validation renamed
+
+The `age_ring_problem` loop referenced above now calls the inherent
+method `AGEDef::ring_problem` in `meshew-io::mesh` (ADR 0032). The
+stage module `age.rs` (`validate_age_defs`) is unchanged apart from
+that call; the historical text above is preserved.

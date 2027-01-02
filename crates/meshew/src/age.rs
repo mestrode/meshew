@@ -2,16 +2,15 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! Air-gap boundary (AGE) validation transliterated from 'tangle.cpp'
-//! (the pipeline's age_ring_problem loop before the initial Delaunay;
+//! (the pipeline's AGEDef::ring_problem loop before the initial Delaunay;
 //! ADR 0021 amendment, issue #106). Pure movement out of pipeline.rs;
 //! the body is unchanged.
 
-use meshew_io::fem_reader::age_ring_problem;
 use meshew_io::mesh::{Mesh, TangleError};
 
 pub(crate) fn validate_age_defs(mesh: &Mesh) -> Result<(), TangleError> {
     for age in &mesh.age_defs {
-        let why = age_ring_problem(age);
+        let why = age.ring_problem();
         if !why.is_empty() {
             return Err(TangleError::Mesh(format!(
                 "Error: air-gap boundary '{}' cannot form a sliding band after merging near-duplicate nodes: {}.",
