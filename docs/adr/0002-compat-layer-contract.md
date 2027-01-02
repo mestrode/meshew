@@ -45,7 +45,7 @@ tangle_c.h is in-memory only and femm-qt never calls it; the FEMM path needs a f
 
 ### Sequencing
 
-The design is fixed now; implementation follows after CLI parity per ADR 0001, in its own tickets. The Rust side stays confined to the capi crate's single documented unsafe ffi module.
+The design is fixed now; implementation follows after CLI parity per ADR 0001, in its own tickets. The Rust side stays confined to the capi crate's documented unsafe ffi module group (the facade plus its private siblings, ADR 0030).
 
 ## Considered options
 

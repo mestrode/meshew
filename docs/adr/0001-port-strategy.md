@@ -15,7 +15,7 @@ meshew ports the vendored tangle 0.4.30 (vendor/tangle @ 8d6adc3) to idiomatic R
 - Slices, one PR each, in fixed order: (1) float256 plus the predicates orient2d/inCircle, (2) both number-formatter families, (3) the readers (.node/.poly/.fem/.fee/.feh/.fec), (4) pipeline stages 0-12, (5) the CLI entry.
 - The interim gate per slice is unit and golden tests. The full corpus gate becomes binding at stage-0 completion and stays binding from then on.
 - Stage 0 targets the CLI path only. It covers all of tangle.cpp except tangle_mesh_fem; the FEMM option set is corpus-covered through .feh/.fee fixtures. tangle_mesh_fem, the capi crate and the C++ shim follow after parity, designed in their own tickets.
-- unsafe_code = "forbid" holds in the core and cli crates. The capi crate is the single documented exception: unsafe is confined to one ffi module, because a C ABI cannot be written without it.
+- unsafe_code = "forbid" holds in the core and cli crates. The capi crate is the single documented exception: unsafe is confined to the ffi module group (the facade plus its private siblings, ADR 0030), because a C ABI cannot be written without it.
 
 ### Verification workflow
 
