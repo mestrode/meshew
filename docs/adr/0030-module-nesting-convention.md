@@ -1,6 +1,6 @@
 # ADR 0030: module nesting convention
 
-Status: accepted (issue #115)
+Status: accepted (amended 2027-01-02, issue #131)
 
 ## Context
 
@@ -38,7 +38,7 @@ of private siblings behind the unchanged meshew_io::fem_reader paths.
    crate::-qualified intra-doc links after moves (lesson from #92).
 
 Scope: the convention applies to every crate in the workspace where
-module splits occur (meshew core and meshew-io).
+module splits occur (meshew core, meshew-io and meshew-capi).
 
 Candidate assessment (snapshot at 96d9d76; #66/#77 dispositions updated
 after they landed on main):
@@ -68,3 +68,18 @@ after they landed on main):
   impact.
 - Changing any convention point (including the depth cap) requires an
   amendment to this ADR, never a silent change.
+
+## Amendment (2027-01-02, issue #131): the capi crate is in scope
+
+Issue #131 applies the convention to the meshew-capi crate: ffi.rs
+(1,083 lines) becomes the facade of a private module group, the mxcsr,
+sinks, result and inner siblings behind the unchanged four extern "C"
+entry points. The depth cap (point 3) holds for the introduced nesting:
+the group sits exactly two levels below the crate root
+(crate::ffi::<child>). The pre-existing inner mod mxcsr (platform
+read/write) and MxcsrGuard moved verbatim into the mxcsr sibling and now
+sit at crate::ffi::mxcsr::mxcsr (level 3) as a mechanical pure-move
+consequence; the cap's rationale (diffability, pure-move verification)
+is unaffected. The C ABI surface is
+unchanged; the corpus gate, the compat tests and the normalized line
+comparison arbitrate the pure movement.

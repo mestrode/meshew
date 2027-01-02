@@ -10,8 +10,9 @@
 //! - abi: the #[repr(C)] struct mirrors of the headers.
 //! - switches: the switch-string check of the C interface (checkSwitches).
 //! - convert: the safe array conversion layer (buildMesh/exportMesh).
-//! - ffi: the single unsafe module: extern "C" entry points, the MXCSR
-//!   guard (ADR 0005), the global call lock and the raw-pointer conversion.
+//! - ffi: the unsafe module group (ADR 0030, issue #131): the extern "C"
+//!   entry-point facade plus the private mxcsr, sinks, result and inner
+//!   siblings.
 //!
 //! The headers under include/ are the contract: tangle_c.h is a byte-identical
 //! copy of vendor/tangle/tangle_c.h (a permanent test compares them), and

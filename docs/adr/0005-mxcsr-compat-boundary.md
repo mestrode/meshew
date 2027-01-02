@@ -19,7 +19,7 @@ An external capi-like prototype exercised the Rust reader, option processing, pi
 
 ### Guarded capi boundary
 
-- Later `meshew-capi` owns the guard in its single unsafe `ffi` module.
+- Later `meshew-capi` owns the guard in its unsafe `ffi` module group, in the `mxcsr` sibling (ADR 0030).
 - The guard uses `asm!` with `stmxcsr`/`ldmxcsr`. The pinned state is established at the outermost FFI entry and is active before every Rust floating-point operation, including readers, option processing, and dump formatting.
 - The guard restores the exact host word after the last Rust floating-point operation on every return and error path.
 - Guarded capi results are intentionally invariant under the tested nondefault states. This is deterministic Rust behavior, not bug-for-bug parity with C++ reader behavior.
