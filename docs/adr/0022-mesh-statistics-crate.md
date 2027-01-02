@@ -1,6 +1,6 @@
 # ADR 0022: mesh statistics in an own crate behind the -s switch
 
-Status: accepted
+Status: accepted (amended 2027-01-02, issue #120)
 
 ## Context
 
@@ -67,3 +67,27 @@ one run without `-s`, and the usage pins are meshew-owned.
   derivation; the in-memory CLI path keeps its exact, unlabeled counts.
 - Tests are hand-computed unit fixtures plus process-level CLI tests;
   no oracle is involved.
+
+## Amendment (2027-01-02, issue #120): one report-assembly seam
+
+The count-provenance policy and the violations gate moved out of the
+adapters into the stats crate. The new flat module `assemble` (peer
+of `render` and `weak_spots`, ADR 0030) exposes
+`assemble(mesh, &ReportContext) -> StatsReport`; `ReportContext`
+carries the raw provenance facts (`InPipeline { n_input_vertices, opts }`
+or `PostHoc { original_input }`), and the seam derives the policy from
+them:
+
+- `InPipeline` keeps the Decision bullet above unchanged: steiner exact
+  only while no pipeline stage removed or merged input vertices,
+  jettisoned n/a, nothing labeled reconstructed, violations following the
+  options.
+- `PostHoc` reconstructs both counts when the original input exists
+  (labeled "(reconstructed)"), keeps them n/a without it, and never emits
+  a violations section.
+
+The computation blocks (`from_mesh`, `violations_from_options`,
+`reconstruct_counts`, `write_report`) are unchanged; the CLI `-s`
+block and the post-hoc binary are now thin adapters that only choose the
+stream and handle write failures. Characterization tests pin the seam
+matrix; the process pins stay byte-identical.

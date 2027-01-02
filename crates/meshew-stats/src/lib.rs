@@ -9,8 +9,11 @@
 //! path: the parity corpus never passes `-s` and never compares
 //! stderr.
 //!
-//! [`from_mesh`] is the single computation path. The report is a plain
-//! data type with `Option` sections, so the post-hoc path can report
+//! [`from_mesh`] is the single computation path, [`assemble`] the one
+//! assembly seam over it (issue #120): the count-provenance policy and
+//! the violations gate are derived from a [`ReportContext`], so the CLI
+//! and post-hoc adapters stay thin. The report is a plain data type
+//! with `Option` sections, so the post-hoc path can report
 //! `n/a` for what result files cannot reconstruct. Issue #86 adds the
 //! degenerate-count, size-gradation and vertex-valence sections and
 //! the composite quality score (ADR 0023); issue #88 aligns the
@@ -81,9 +84,11 @@ pub struct Violations {
     pub area_spots: Vec<AreaViolator>,
 }
 
+mod assemble;
 mod render;
 mod weak_spots;
 
+pub use assemble::{ReportContext, assemble};
 pub use render::write_report;
 pub use weak_spots::{
     AngleViolator, AreaViolator, DegenerateSpot, GradationSpot, Location, WeakSpots,
