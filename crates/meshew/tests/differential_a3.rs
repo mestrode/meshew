@@ -282,11 +282,14 @@ fn live_cpp_a3_reader_oracle_matches_rust_field_by_field() {
 
     // Arc records are function-local in the oracle. Their generated points and
     // chord segments are compared in the full mesh dump without editing vendor/.
-    let compile = Command::new("g++")
+    let mut compiler = Command::new("g++");
+    compiler
         .arg("-O3")
         .arg("-ffp-contract=off")
-        .arg("-std=c++17")
-        .arg("-static")
+        .arg("-std=c++17");
+    #[cfg(target_os = "linux")]
+    compiler.arg("-static");
+    let compile = compiler
         .arg("-I")
         .arg(root.join("vendor/tangle"))
         .arg("-o")

@@ -19,11 +19,14 @@ fn live_cpp_a2_oracle_matches_golden_and_rust() {
     let binary = work.join("number_test");
 
     // Disable host-specific FMA contraction so the oracle keeps C++ operation order.
-    let compile = Command::new("g++")
+    let mut compiler = Command::new("g++");
+    compiler
         .arg("-O3")
         .arg("-ffp-contract=off")
-        .arg("-std=c++17")
-        .arg("-static")
+        .arg("-std=c++17");
+    #[cfg(target_os = "linux")]
+    compiler.arg("-static");
+    let compile = compiler
         .arg("-I")
         .arg(repo_root.join("vendor/tangle"))
         .arg("-o")

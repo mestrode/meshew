@@ -40,13 +40,13 @@ fn oracle_binary() -> &'static Path {
     ORACLE.get_or_init(|| {
         let root = repo_root();
         let binary = root.join("target/a4-pipeline-oracle");
-        let output = Command::new("g++")
+        let mut compiler = Command::new("g++");
+        compiler.args(["-O3", "-ffp-contract=off", "-std=c++17"]);
+        #[cfg(target_os = "linux")]
+        compiler.arg("-static");
+        let output = compiler
             .current_dir(&root)
             .args([
-                "-O3",
-                "-ffp-contract=off",
-                "-std=c++17",
-                "-static",
                 "-I",
                 "vendor/tangle",
                 "-I",
