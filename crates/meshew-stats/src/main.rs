@@ -11,7 +11,6 @@
 use std::process::ExitCode;
 
 use meshew_io::mesh::{Mesh, Options, TangleError};
-use meshew_stats::from_mesh;
 
 const USAGE: &str = "Usage: meshew-stats <mesh>.node [original input]\n\nReads the .node file and its .ele sibling (same base) and prints the mesh\nstatistics report on stdout: the same block the meshew CLI's -s switch\nprints after meshing. With an original input file (.node or .poly), the\nSteiner and jettisoned counts are reconstructed by bit-exact coordinate\nmatching and labeled (reconstructed); after a -C clean PSLG run they are\nestimates only.\n";
 
@@ -35,7 +34,8 @@ fn main() -> ExitCode {
     if let Err(error) = meshew_io::ele_reader::read_ele_file(&ele, &mut mesh) {
         return fail(&error);
     }
-    let mut report = from_mesh(&mesh);
+    // The original input, when given.
+    let mut original_input = None;
     if let Some(input_path) = args.get(1) {
         // The intake seam derives the format itself (ADR 0018); pslg only
         // selects the .poly branch (and its default extension), anything
@@ -57,11 +57,17 @@ fn main() -> ExitCode {
         ) {
             return fail(&error);
         }
-        let (steiner, jettisoned) = meshew_stats::reconstruct_counts(&mesh, &input_mesh);
-        report.steiner = Some(steiner);
-        report.jettisoned = Some(jettisoned);
-        report.reconstructed = true;
+        original_input = Some(input_mesh);
     }
+    // Report assembly (issue #120): the count-provenance policy lives in
+    // meshew-stats behind one seam; this adapter only reads inputs and
+    // chooses the stream.
+    let report = meshew_stats::assemble(
+        &mesh,
+        &meshew_stats::ReportContext::PostHoc {
+            original_input: original_input.as_ref(),
+        },
+    );
     // The styled block (ADR 0024): anstream strips the palette when
     // stdout is piped, redirected or NO_COLOR is set, so the plain
     // block and every captured consumer stay byte-identical.

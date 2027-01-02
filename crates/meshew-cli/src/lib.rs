@@ -153,16 +153,16 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
     // -sQ reports only the block. -g exits before meshing, so -sg never
     // reaches this point. The block has no oracle path.
     if stats_requested {
-        let mut report = meshew_stats::from_mesh(&mesh);
-        // Exact only while no pipeline stage removed or merged input
-        // vertices: -j jettison drops unused ones, -C clean PSLG merges
-        // near-duplicates. Otherwise the count stays n/a.
-        if !opts.jettison && !opts.clean_pslg {
-            // saturating_sub: the guard makes a shrink impossible on the
-            // known pipeline stages; this is the belt for unknown ones.
-            report.steiner = Some(mesh.vertices.len().saturating_sub(n_input_vertices));
-        }
-        report.violations = meshew_stats::violations_from_options(&mesh, &opts);
+        // Report assembly (issue #120): the count-provenance policy and
+        // the violations gate live in meshew-stats behind one seam;
+        // this adapter only chooses the stream and calls write_report.
+        let report = meshew_stats::assemble(
+            &mesh,
+            &meshew_stats::ReportContext::InPipeline {
+                n_input_vertices,
+                opts: &opts,
+            },
+        );
         // The styled block (ADR 0024): anstream strips the palette when
         // stderr is piped, redirected or NO_COLOR is set, so the plain
         // block and every captured consumer stay byte-identical. A write
