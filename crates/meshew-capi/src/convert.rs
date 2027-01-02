@@ -489,12 +489,18 @@ pub fn export_femm_arrays(mesh: &Mesh) -> Result<FemmArrays, ApiError> {
     Ok(out)
 }
 
+/// The upstream fallback message line when a call fails without any
+/// console output (the vendor returns it when its capture buffer is
+/// empty). Single owner of the text; reason_line and the capi
+/// pipeline_failure_message both use it (issue #128 review).
+pub const MESHING_FAILED_FALLBACK: &str = "Error: meshing failed.\n";
+
 /// The message-buffer text of a failure: the stable reason text with the
 /// trailing newline the C++ console stream carries, or the upstream fallback
 /// line when the original fails silently.
 pub fn reason_line(reason: &str) -> String {
     if reason.is_empty() {
-        "Error: meshing failed.\n".to_string()
+        MESHING_FAILED_FALLBACK.to_string()
     } else if reason.ends_with('\n') {
         reason.to_string()
     } else {

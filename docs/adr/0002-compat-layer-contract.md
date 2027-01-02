@@ -61,3 +61,24 @@ The design is fixed now; implementation follows after CLI parity per ADR 0001, i
 - femm-qt compiles unmodified against meshew; only its build changes. Host-visible behavior is preserved except the documented success-path console notes.
 - Host code must not start reading the not-guaranteed Mesh fields without a new decision; the shim leaves them empty, not wrong.
 - Inputs to the next tickets: the parity corpus must cover conductor-carrying models, AGE and PBC (issue #8); CI runs upstream's C tests against the capi, and the Windows build-and-smoke job compiles capi and shim (issue #9).
+
+
+## Amendment (issue #128, capi console capture)
+
+The triangulate failure message now mirrors the vendor ConsoleCapture
+semantics (vendor/tangle/tangle_c.cpp): console lines emitted during
+the call (warnings, and the quality-limit reason the pipeline reports
+at its failure site) collect in a CaptureSink buffer. On a pipeline
+failure the message is the captured lines plus the reason line,
+unless the error is pre-reported (TangleError::reported_at_source),
+in which case the capture already carries the reason text and the
+message is the buffer alone; when nothing was captured the upstream
+fallback "Error: meshing failed.\n" applies. Success discards the
+buffer (empty message, host silent), and every ApiError path (usage,
+option, stod, input validation, buildMesh, exportMesh) discards it
+unread, mirroring catch(ApiError). The femm path is unchanged:
+tangle_mesh_fem does not capture, so its pass-through stderr sink
+stays byte-identical. This supersedes, for the triangulate path, the
+earlier decision that success-path console notes are not reproduced:
+they are now captured and discarded exactly like the vendor does, and
+on a pipeline failure they prefix the message.

@@ -24,13 +24,16 @@
 //!
 //! # Console
 //!
-//! The C++ interface captures std::cerr/std::cout for the duration of a call
-//! (ConsoleCapture in vendor/tangle/tangle_c.cpp); this port does not redirect
-//! the process console. Advisory notes and warnings of the Rust core may
-//! appear on the host's stderr where the C++ interface would have swallowed
-//! them. The message buffer carries the failure reason text exactly, with
-//! the "Error:" lines included, which is the load-bearing part of the
-//! contract (R14); success-path console notes are not part of any gate.
+//! The C++ interface captures std::cerr/std::cout for the duration of a
+//! tangle_triangulate call (ConsoleCapture in vendor/tangle/tangle_c.cpp).
+//! The triangulate path mirrors that with CaptureSink (issue #128, ADR 0031
+//! amendment): event lines collect in a buffer that is discarded on success
+//! and on the ApiError paths, and that prefixes the reason line in the
+//! failure message on a pipeline failure. The femm path keeps the
+//! pass-through HostStderrSink because tangle_mesh_fem does not capture.
+//! The message buffer carries the failure reason text exactly, with the
+//! "Error:" lines included, which is the load-bearing part of the contract
+//! (R14).
 
 use crate::abi::TANGLE_ERR_INTERNAL;
 use crate::abi::TANGLE_ERR_NO_FILE;
@@ -43,10 +46,12 @@ use crate::abi::c_int;
 use crate::convert::ApiError;
 use crate::convert::FemmArrays;
 use crate::convert::InputData;
+use crate::convert::MESHING_FAILED_FALLBACK;
 use crate::convert::ResultArrays;
 use crate::convert::build_mesh;
 use crate::convert::export_femm_arrays;
 use crate::convert::export_mesh;
+use crate::convert::reason_line;
 use crate::switches::check_switches;
 use meshew::{parse_options, run_mesh_pipeline};
 use meshew_io::console::{ConsoleSink, LineEvent, render_line};
@@ -54,6 +59,7 @@ use meshew_io::fem_reader::read_fem_file;
 use meshew_io::fem_reader::resolve_fem_input;
 use meshew_io::mesh::Mesh;
 use meshew_io::mesh::Options;
+use meshew_io::mesh::TangleError;
 use std::ffi::CStr;
 use std::ffi::CString;
 use std::ffi::c_char;
@@ -65,15 +71,34 @@ use std::ptr::null_mut;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 
-/// The capi console sink for this rung (issue #124, ADR 0031): a
-/// pass-through that renders each event and writes it to the host
-/// stderr, exactly where the core's eprintln! wrote before. The
-/// vendor-matching capture/null behavior is a separate compat rung.
+/// The capi pass-through console sink (issue #124, ADR 0031): renders
+/// each event and writes it to the host stderr, exactly where the core's
+/// eprintln! wrote before. This is the femm path sink (issue #128):
+/// tangle_mesh_fem sets quiet but does not capture, so pass-through is
+/// byte-identical there. The triangulate path uses CaptureSink.
 struct HostStderrSink;
 
 impl ConsoleSink for HostStderrSink {
     fn emit(&mut self, event: LineEvent<'_>) {
         eprintln!("{}", render_line(&event));
+    }
+}
+
+/// The capi console sink for the triangulate path (issue #128, ADR 0031
+/// amendment): captures every event line into a buffer, mirroring the
+/// ConsoleCapture rdbuf redirect in vendor/tangle/tangle_c.cpp. The buffer
+/// is discarded on success and on the ApiError paths (the vendor
+/// catch(ApiError) discards the capture too); on a pipeline failure it
+/// prefixes the reason line in the failure message.
+#[derive(Default)]
+struct CaptureSink {
+    buffer: String,
+}
+
+impl ConsoleSink for CaptureSink {
+    fn emit(&mut self, event: LineEvent<'_>) {
+        self.buffer.push_str(&render_line(&event));
+        self.buffer.push('\n');
     }
 }
 
@@ -413,6 +438,24 @@ fn fill_femm_result(result: &mut TangleFemmResult, arrays: FemmArrays) {
     result.ageringoffsets = into_raw(arrays.ageringoffsets);
 }
 
+/// Assembles the triangulate failure message the way tangle_triangulate
+/// assembles it from its ConsoleCapture buffer (issue #128): the captured
+/// console lines, then the reason line unless the pipeline already reported
+/// the reason at the failure site (reported_at_source, the quality-limit
+/// case whose text the capture already carries), and the upstream fallback
+/// when nothing was captured at all. A silent failure after warnings keeps
+/// the warnings only, like the vendor capture.
+fn pipeline_failure_message(captured: String, error: &TangleError) -> String {
+    let mut message = captured;
+    if !error.reported_at_source() && !error.message().is_empty() {
+        message.push_str(&reason_line(error.message()));
+    }
+    if message.is_empty() {
+        message.push_str(MESHING_FAILED_FALLBACK);
+    }
+    message
+}
+
 /// The tangle_triangulate call body, mirroring the try block of
 /// tangle_triangulate in vendor/tangle/tangle_c.cpp. Failures are reported
 /// as ApiError; the extern wrapper assembles the CallOutcome once.
@@ -442,7 +485,11 @@ fn triangulate_inner(
         unsafe { CStr::from_ptr(options) }.to_bytes()
     };
     let filtered = check_switches(options_bytes)?;
-    let mut opts = match parse_options(&filtered, &mut HostStderrSink) {
+    // One capture buffer for the whole call, like the vendor ConsoleCapture
+    // around the entire tangle_triangulate body. Every ApiError return below
+    // drops it unread, mirroring catch(ApiError).
+    let mut sink = CaptureSink::default();
+    let mut opts = match parse_options(&filtered, &mut sink) {
         Ok(opts) => opts,
         // std::stod throws out_of_range/invalid_argument; the C++ call site
         // catches std::exception and reports the internal error.
@@ -462,7 +509,14 @@ fn triangulate_inner(
     }
     let data = unsafe { input_data(input) }?;
     let mut mesh = build_mesh(&data, &opts)?;
-    run_mesh_pipeline(&mut mesh, &opts, &mut HostStderrSink)?;
+    if let Err(error) = run_mesh_pipeline(&mut mesh, &opts, &mut sink) {
+        // A pipeline failure returns the captured console lines with the
+        // reason line, where the vendor returns its capture buffer.
+        return Err(ApiError::new(
+            error.status() as c_int,
+            pipeline_failure_message(std::mem::take(&mut sink.buffer), &error),
+        ));
+    }
     export_mesh(&mesh, &opts, data.npointattributes)
 }
 
@@ -652,6 +706,60 @@ pub unsafe extern "C" fn tangle_femm_free_result(out: *mut TangleFemmResult) {
     let dst: *mut u8 = (out as *mut TangleFemmResult).cast();
     // SAFETY: raw copy of the freed local struct back to the caller.
     unsafe { copy_nonoverlapping(src, dst, bytes) };
+}
+
+#[cfg(test)]
+mod console_capture_tests {
+    //! The compat-rung console capture (issue #128, ADR 0031 amendment):
+    //! the triangulate path captures every event line like the vendor
+    //! ConsoleCapture, and the failure message assembles from the buffer.
+
+    use super::*;
+
+    #[test]
+    fn capture_sink_buffers_rendered_lines_in_order() {
+        let mut sink = CaptureSink::default();
+        sink.emit(LineEvent::MinAngleClamped {
+            requested: 61.0,
+            limit: 33.8,
+        });
+        sink.emit(LineEvent::PointsNotInserted { count: 1 });
+        assert_eq!(
+            sink.buffer,
+            "Warning: requested minimum angle 61 exceeds the 33.8 deg termination limit; clamping to 33.8.\nWarning: 1 point could not be inserted (duplicate or unlocatable); left unconnected.\n"
+        );
+    }
+
+    #[test]
+    fn failure_message_prefixes_the_captured_lines() {
+        let error = TangleError::Mesh("Error: no mesh was generated.".to_string());
+        assert_eq!(
+            pipeline_failure_message("Warning: x.\n".to_string(), &error),
+            "Warning: x.\nError: no mesh was generated.\n"
+        );
+    }
+
+    #[test]
+    fn failure_message_does_not_duplicate_a_pre_reported_reason() {
+        let error = TangleError::QualityLimit("Error: quality refinement stopped.".to_string());
+        assert_eq!(
+            pipeline_failure_message("Error: quality refinement stopped.\n".to_string(), &error),
+            "Error: quality refinement stopped.\n"
+        );
+    }
+
+    #[test]
+    fn failure_message_falls_back_only_when_nothing_was_captured() {
+        let silent = TangleError::Mesh(String::new());
+        assert_eq!(
+            pipeline_failure_message(String::new(), &silent),
+            "Error: meshing failed.\n"
+        );
+        assert_eq!(
+            pipeline_failure_message("Warning: x.\n".to_string(), &silent),
+            "Warning: x.\n"
+        );
+    }
 }
 
 #[cfg(all(test, target_arch = "x86_64"))]

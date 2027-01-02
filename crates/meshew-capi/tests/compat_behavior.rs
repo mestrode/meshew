@@ -435,3 +435,67 @@ fn triangulate_refusals_and_usage_errors() {
     free_result(&mut out);
     assert_eq!(message_of(&out), "");
 }
+
+// ---- ConsoleCapture parity (issue #128) -------------------------------------
+
+#[test]
+fn triangulate_failure_message_prefixes_captured_warnings() {
+    // q61 clamps with a non-gated warning inside parse_options; the vendor
+    // capture carries it into the failure message ahead of the reason line.
+    let mut two = square_input();
+    two.npoints = 2;
+    two.nsegments = 0;
+    let (rc, message, mut out) = triangulate(&two, "q61");
+    assert_eq!(rc, 4);
+    assert_eq!(
+        message,
+        "Warning: requested minimum angle 61 exceeds the 33.8 deg termination limit; clamping to 33.8.\nError: nothing to mesh - the input has 2 point(s); at least 3 are needed to form a triangle.\n"
+    );
+    free_result(&mut out);
+
+    // Coincident points: the build_delaunay warning precedes the multi-line
+    // no-mesh reason.
+    let dup_pts: [f64; 6] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0];
+    let mut dup = square_input();
+    dup.pointlist = dup_pts.as_ptr();
+    dup.npoints = 3;
+    dup.nsegments = 0;
+    let (rc, message, mut out) = triangulate(&dup, "");
+    assert_eq!(rc, 4);
+    assert_eq!(
+        message,
+        "Warning: 1 point could not be inserted (duplicate or unlocatable); left unconnected.\nError: no mesh was generated - the input encloses no area.\nCheck for points that are all collinear or coincident, or for\nboundary segments that do not enclose a region.\n"
+    );
+    free_result(&mut out);
+
+    // Both warnings together: emission order spans parse_options (q61)
+    // and the pipeline (duplicate point).
+    let (rc, message, mut out) = triangulate(&dup, "q61");
+    assert_eq!(rc, 4);
+    assert_eq!(
+        message,
+        "Warning: requested minimum angle 61 exceeds the 33.8 deg termination limit; clamping to 33.8.\nWarning: 1 point could not be inserted (duplicate or unlocatable); left unconnected.\nError: no mesh was generated - the input encloses no area.\nCheck for points that are all collinear or coincident, or for\nboundary segments that do not enclose a region.\n"
+    );
+    free_result(&mut out);
+}
+
+#[test]
+fn triangulate_success_discards_the_capture() {
+    // Warnings on the success path never reach the message, like the
+    // vendor clearing its capture buffer.
+    let input = square_input();
+    let (rc, message, mut out) = triangulate(&input, "q61");
+    assert_eq!(rc, TANGLE_OK);
+    assert_eq!(message, "");
+    free_result(&mut out);
+
+    // Duplicate points on a valid square: warning captured, then discarded.
+    let dup_pts: [f64; 12] = [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.5, 0.5, 0.5, 0.5];
+    let mut dup = square_input();
+    dup.pointlist = dup_pts.as_ptr();
+    dup.npoints = 6;
+    let (rc, message, mut out) = triangulate(&dup, "");
+    assert_eq!(rc, TANGLE_OK);
+    assert_eq!(message, "");
+    free_result(&mut out);
+}
