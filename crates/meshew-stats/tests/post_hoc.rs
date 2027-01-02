@@ -7,6 +7,7 @@
 
 use std::process::Command;
 
+use meshew_io::console::NullSink;
 use meshew_io::mesh::{Mesh, Options};
 use meshew_stats::from_mesh;
 
@@ -144,7 +145,7 @@ fn post_hoc_report_matches_the_in_memory_report() {
         &mut n_markers,
     )
     .expect("read fixture");
-    meshew::run_mesh_pipeline(&mut mesh, &opts).expect("pipeline");
+    meshew::run_mesh_pipeline(&mut mesh, &opts, &mut NullSink).expect("pipeline");
     let in_memory = from_mesh(&mesh);
     meshew_io::outputs::write_outputs(&resolved.base, &mesh, &opts, n_attribs, n_markers);
 

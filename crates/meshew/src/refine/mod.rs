@@ -19,6 +19,7 @@ mod quality;
 use std::collections::{HashMap, HashSet};
 
 use crate::geometry::PipelineState;
+use meshew_io::console::ConsoleSink;
 use meshew_io::mesh::{Mesh, Options, TangleError};
 
 use self::encroach::{SegBounds, SegCellKey, SegLevel};
@@ -71,6 +72,7 @@ struct Refiner<'a> {
     mesh: &'a mut Mesh,
     opts: &'a Options,
     state: &'a PipelineState,
+    sink: &'a mut dyn ConsoleSink,
     quality: QualityParams,
     steiner: SteinerBudget,
     encroach: EncroachGrid,
@@ -83,6 +85,7 @@ impl<'a> Refiner<'a> {
         opts: &'a Options,
         state: &'a PipelineState,
         n_input_verts: i32,
+        sink: &'a mut dyn ConsoleSink,
     ) -> Self {
         let min_ang = if opts.quality { opts.min_angle } else { 0.0 };
         let cos_min_ang = if min_ang > 0.0 {
@@ -99,6 +102,7 @@ impl<'a> Refiner<'a> {
             mesh,
             opts,
             state,
+            sink,
             quality: QualityParams {
                 min_ang,
                 cos_min_ang,
@@ -159,9 +163,10 @@ pub fn refine_quality(
     opts: &Options,
     n_input_verts: i32,
     state: &PipelineState,
+    sink: &mut dyn ConsoleSink,
 ) -> Result<(), TangleError> {
     if !opts.quality && !opts.area_limit {
         return Ok(());
     }
-    Refiner::new(mesh, opts, state, n_input_verts).run()
+    Refiner::new(mesh, opts, state, n_input_verts, sink).run()
 }

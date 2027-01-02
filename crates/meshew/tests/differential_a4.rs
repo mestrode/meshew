@@ -6,6 +6,7 @@ mod a4_common;
 
 use a3_common::repo_root;
 use a4_common::compare_delaunay;
+use meshew_io::console::NullSink;
 
 #[test]
 fn delaunay_matches_live_cpp_field_by_field() {
@@ -386,7 +387,7 @@ fn repeated_serial_runs_are_bit_identical() {
         let mut mesh = input.mesh;
         let mut options = input.options;
         a4_common::apply_overrides(&mut options, &overrides);
-        let status = match meshew::run_mesh_pipeline(&mut mesh, &options) {
+        let status = match meshew::run_mesh_pipeline(&mut mesh, &options, &mut NullSink) {
             Ok(()) => 0,
             Err(error) => error.status() as i32,
         };

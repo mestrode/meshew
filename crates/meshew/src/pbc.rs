@@ -8,6 +8,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::v2t::V2t;
+use meshew_io::console::{ConsoleSink, LineEvent};
 use meshew_io::mesh::{Mesh, PBCNodePair, TangleError};
 use meshew_io::topology::edge_key;
 
@@ -88,7 +89,7 @@ struct BdryPair {
 }
 
 #[doc(hidden)]
-pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh) {
+pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh, sink: &mut dyn ConsoleSink) {
     let mut has_pbc = false;
     for s in &mesh.segments {
         if s.pbc_type >= 0 {
@@ -178,28 +179,24 @@ pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh) {
             }
         }
         if untagged > 0 {
-            eprintln!(
-                "Warning: PBC boundary (marker {}) has {} segment(s) without a declared side; pairing skipped.",
-                marker, untagged
-            );
+            sink.emit(LineEvent::PbcUntaggedSegments {
+                marker,
+                count: untagged,
+            });
             continue;
         }
         if sl1.is_empty() || sl2.is_empty() {
-            eprintln!(
-                "Warning: PBC boundary (marker {}) is missing one side; pairing skipped.",
-                marker
-            );
+            sink.emit(LineEvent::PbcMissingSide { marker });
             continue;
         }
         let chain1 = build_directed_chain(mesh, &sl1);
         let chain2 = build_directed_chain(mesh, &sl2);
         if chain1.is_empty() || chain2.is_empty() || chain1.len() != chain2.len() {
-            eprintln!(
-                "Warning: PBC boundary (marker {}) sides have {} vs {} nodes; pairing skipped.",
+            sink.emit(LineEvent::PbcSideNodeMismatch {
                 marker,
-                chain1.len(),
-                chain2.len()
-            );
+                side_a: chain1.len(),
+                side_b: chain2.len(),
+            });
             continue;
         }
         bdry_pairs.push(BdryPair {
@@ -304,15 +301,13 @@ pub fn build_pbc_twin_from_cdt(mesh: &mut Mesh) {
                 let ia = pbc_edge_seg.get(&edge_key(c1[i], c1[i + 1]));
                 let ib = pbc_edge_seg.get(&edge_key(c2[i], c2[i + 1]));
                 let (Some(&sa), Some(&sb)) = (ia, ib) else {
-                    eprintln!("Warning: PBC chain edge has no segment; partner not recorded");
+                    sink.emit(LineEvent::PbcChainEdgeNoSegment);
                     continue;
                 };
                 if (mesh.segments[sa as usize].v0 == c1[i])
                     == (mesh.segments[sb as usize].v0 == c2[i])
                 {
-                    eprintln!(
-                        "Warning: paired PBC segments run the same direction; the two sides will not stay synchronized"
-                    );
+                    sink.emit(LineEvent::PbcSameDirection);
                 }
                 mesh.segments[sa as usize].pbc_partner = sb;
                 mesh.segments[sb as usize].pbc_partner = sa;

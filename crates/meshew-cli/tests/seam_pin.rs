@@ -29,6 +29,7 @@ use std::fs;
 
 use meshew::run_mesh_pipeline;
 use meshew_cli::{parse_options, tangle_main};
+use meshew_io::console::NullSink;
 use meshew_io::fem_reader::read_fem_file;
 use meshew_io::mesh::{AGEDef, Mesh, Options, TangleStatus};
 use meshew_io::outputs::write_outputs;
@@ -202,7 +203,7 @@ fn meshed_upstream_my_example() -> (Mesh, Options, i32) {
     )
     .expect("read_poly_file must accept the upstream baseline fixture");
     let opts = parse_options("pq30enQ");
-    run_mesh_pipeline(&mut mesh, &opts).expect("run_mesh_pipeline must succeed");
+    run_mesh_pipeline(&mut mesh, &opts, &mut NullSink).expect("run_mesh_pipeline must succeed");
     (mesh, opts, n_attribs)
 }
 
@@ -325,7 +326,7 @@ fn seam_pin_writer_pbc_file() {
     let mut opts = parse_options("");
     read_fem_file(fixture.to_string_lossy().as_ref(), &mut mesh, &mut opts)
         .expect("read_fem_file must accept the femm-qt baseline fixture");
-    run_mesh_pipeline(&mut mesh, &opts).expect("run_mesh_pipeline must succeed");
+    run_mesh_pipeline(&mut mesh, &opts, &mut NullSink).expect("run_mesh_pipeline must succeed");
     let dir = ScratchDir::new("seam-pin-writer-pbc");
     write_pbc_file(&dir.join("out.pbc"), &mesh, &opts);
     assert_matches_manifest_entry(
@@ -416,7 +417,8 @@ fn seam_pin_outputs_module_option_matrix() {
         &mut femm_opts,
     )
     .expect("read_fem_file must accept the femm-qt baseline fixture");
-    run_mesh_pipeline(&mut femm_mesh, &femm_opts).expect("run_mesh_pipeline must succeed");
+    run_mesh_pipeline(&mut femm_mesh, &femm_opts, &mut NullSink)
+        .expect("run_mesh_pipeline must succeed");
     let base = dir.join("femm");
     let outputs = write_outputs(&base, &femm_mesh, &femm_opts, 0, 0);
     assert_eq!(outputs.pbc, Some(format!("{base}.pbc")));

@@ -7,8 +7,8 @@ use super::Refiner;
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::tri_area;
 use crate::v2t::V2t;
+use meshew_io::console::LineEvent;
 use meshew_io::mesh::{Point, cpp_int_cast, cpp_max, cpp_min};
-use meshew_io::number_format::defaultfloat6;
 use meshew_io::topology::edge_key;
 
 impl<'a> Refiner<'a> {
@@ -244,21 +244,23 @@ impl<'a> Refiner<'a> {
             cpp_max(10000.0, (est_total_tris + est_gaps) * 5.0),
         ));
         if !self.opts.quiet {
-            // The vendor prints totalArea through std::cerr's default
-            // formatting (6 significant digits); Rust f64 Display would
-            // emit the shortest round-trip repr instead (issue #74).
-            eprintln!(
-                "  CDT: {} tris ({} bad), area={}, seeds: {}",
-                n_cdt,
-                n_bad_cdt,
-                defaultfloat6(total_area),
-                n_seeds
-            );
-            eprint!("  Est triangles: {}", cpp_int_cast(est_total_tris));
-            if est_gaps > 0.0 {
-                eprint!(" + {} for thin gaps", est_gaps as i64);
-            }
-            eprintln!(", Steiner limit: {}", self.steiner.max_steiner);
+            // Byte-exact rendering (including the vendor's defaultfloat
+            // area formatting, issue #74) lives in render_line.
+            self.sink.emit(LineEvent::CdtEstimate {
+                tris: n_cdt,
+                bad: n_bad_cdt,
+                area: total_area,
+                seeds: n_seeds,
+            });
+            self.sink.emit(LineEvent::EstTriangles {
+                total: cpp_int_cast(est_total_tris),
+                thin_gaps: if est_gaps > 0.0 {
+                    Some(est_gaps as i64)
+                } else {
+                    None
+                },
+                steiner_limit: self.steiner.max_steiner,
+            });
         }
         self.steiner.steiner_count = 0;
 

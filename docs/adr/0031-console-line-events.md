@@ -1,0 +1,50 @@
+# ADR 0031: console line events instead of core printing
+
+Status: accepted (issue #124)
+
+## Context
+
+The transliterated core printed its progress and warning lines directly
+with eprintln!/eprint! (19 sites across options, pipeline, clean,
+constraints, delaunay, pbc, reorder and refine). That puts text
+formatting and the destination inside the meshing core: neither the CLI
+nor the capi compat layer owns its console behavior, and the vendor C
+interface captures console text on failure (tangle_c.cpp
+ConsoleCapture), which the Rust capi cannot reproduce without a seam.
+Issue #124 restructures console output so the core no longer prints
+texts itself. Behavior stays byte-identical in this rung; the known
+divergences (non-quiet-gated warnings escaping to the host stderr on
+the capi) are deliberately NOT fixed here.
+
+## Decision
+
+1. Semantic events, not text. The core emits LineEvent values
+   (meshew_io::console), one variant per logical vendor line, with raw
+   payloads only, never preformatted text. Multi-statement vendor
+   blocks (the estimator line) are one variant.
+2. One sink trait, explicit threading. ConsoleSink (single emit method)
+   lives in meshew-io, the zero-dependency crate where
+   number_format::defaultfloat6 already lives. The sink travels as an
+   explicit &mut dyn ConsoleSink parameter through the core call
+   cascade; the Refiner carries it as a struct field. No globals, no
+   new crate.
+3. Adapters own sinks and rendering. render_line in meshew-io maps an
+   event to the exact vendor bytes (defaultfloat6 wherever the vendor
+   used std::cerr's default formatting, issue #74). The cli's
+   StderrSink and the capi's pass-through HostStderrSink both render
+   through it and write to stderr, so no text is duplicated and the
+   capi needs no dependency on the cli. The capi's vendor-matching
+   capture/null sink is a separate compat rung with an ADR 0002
+   amendment.
+4. Gates stay at the site. Every if !quiet / if !opts.quiet condition
+   is preserved verbatim; only the print call becomes sink.emit(...).
+   outputs.rs and the error texts (TangleError/report_error) are out of
+   scope in every rung.
+5. Verification. Renderer unit tests pin every event text
+   byte-exactly; the existing cli process pins, seam pins and the
+   parity corpus stay unchanged and green.
+
+Rungs: rung 1 (this ADR) = the io console module + all meshew-core
+sites + the cli stderr sink + the capi pass-through sink. Rung 2 (own
+issue) = the meshew-io print sites (readers/writers/file_io). Compat
+rung (own issue) = the capi ConsoleCapture mirroring.

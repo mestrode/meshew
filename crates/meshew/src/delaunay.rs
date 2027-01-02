@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::{EPS_SCALE, PipelineState, locate_triangle};
 use crate::predicates::{in_circle, orient2d};
+use meshew_io::console::{ConsoleSink, LineEvent};
 use meshew_io::mesh::{Marker, Mesh, Point, Triangle, cpp_max, cpp_min};
 
 #[derive(Clone, Copy)]
@@ -33,7 +34,7 @@ pub(crate) fn dead_triangle() -> Triangle {
 }
 
 #[doc(hidden)]
-pub fn build_delaunay(mesh: &mut Mesh) -> PipelineState {
+pub fn build_delaunay(mesh: &mut Mesh, sink: &mut dyn ConsoleSink) -> PipelineState {
     let n = mesh.vertices.len() as i32;
     if n == 0 {
         mesh.triangles.clear();
@@ -328,11 +329,7 @@ pub fn build_delaunay(mesh: &mut Mesh) -> PipelineState {
             last_tri = slots[0];
         }
         if skipped_pts > 0 {
-            eprintln!(
-                "Warning: {} point{} could not be inserted (duplicate or unlocatable); left unconnected.",
-                skipped_pts,
-                if skipped_pts == 1 { "" } else { "s" }
-            );
+            sink.emit(LineEvent::PointsNotInserted { count: skipped_pts });
         }
 
         let mut keep = vec![false; tris.len()];
@@ -558,6 +555,7 @@ pub fn build_delaunay(mesh: &mut Mesh) -> PipelineState {
 mod tests {
     use super::*;
     use crate::v2t::V2t;
+    use meshew_io::console::NullSink;
 
     fn point(x: f64, y: f64, id: i32) -> Point {
         Point {
@@ -571,7 +569,7 @@ mod tests {
     #[test]
     fn empty_input_clears_triangles() {
         let mut mesh = Mesh::default();
-        build_delaunay(&mut mesh);
+        build_delaunay(&mut mesh, &mut NullSink);
         assert!(mesh.triangles.is_empty());
     }
 
@@ -586,7 +584,7 @@ mod tests {
             ],
             ..Mesh::default()
         };
-        let state = build_delaunay(&mut mesh);
+        let state = build_delaunay(&mut mesh, &mut NullSink);
         assert_eq!(mesh.vertices.len(), 4);
         assert_eq!(mesh.triangles.len(), 2);
         assert_eq!(state.eps, (2.0f64.sqrt()) * EPS_SCALE);
@@ -619,7 +617,7 @@ mod tests {
             ],
             ..Mesh::default()
         };
-        build_delaunay(&mut mesh);
+        build_delaunay(&mut mesh, &mut NullSink);
         assert_eq!(mesh.vertices.len(), 4);
         assert!(!mesh.triangles.iter().any(|t| t.v.contains(&3)));
     }

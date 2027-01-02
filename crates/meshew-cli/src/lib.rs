@@ -7,16 +7,28 @@
 #![allow(clippy::needless_range_loop)]
 
 use meshew::{OptionsNumberError, run_mesh_pipeline};
+use meshew_io::console::{ConsoleSink, LineEvent, render_line};
 use meshew_io::intake::{InputFormat, read_input, resolve_input};
 use meshew_io::mesh::{Mesh, Options, TangleStatus, report_error};
 use meshew_io::outputs::{write_outputs, write_pslg_dump};
+
+/// The CLI console sink (issue #124, ADR 0031): renders each semantic
+/// line event with the shared byte-exact renderer and writes it to
+/// stderr, where the vendor console wrote. The core never prints.
+pub struct StderrSink;
+
+impl ConsoleSink for StderrSink {
+    fn emit(&mut self, event: LineEvent<'_>) {
+        eprintln!("{}", render_line(&event));
+    }
+}
 
 /// The CLI boundary of the shared option parser (issue #42): the mapping
 /// itself lives in the meshew core, shared with the compat layer; this
 /// wrapper reproduces the C++ process termination when std::stod throws,
 /// which the CLI inherits from upstream main() (an uncaught exception).
 pub fn parse_options(switch_str: &str) -> Options {
-    match meshew::parse_options(switch_str) {
+    match meshew::parse_options(switch_str, &mut StderrSink) {
         Ok(opts) => opts,
         Err(error) => abort_stod(error),
     }
@@ -136,7 +148,8 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
         return TangleStatus::TangleOk;
     }
 
-    if let Err(error) = run_mesh_pipeline(&mut mesh, &opts) {
+    let mut sink = StderrSink;
+    if let Err(error) = run_mesh_pipeline(&mut mesh, &opts, &mut sink) {
         // The pipeline reports the quality-refinement limit reason at the
         // failure site, in the oracle's console order (before the step's
         // advisory summary); every other reason prints here.

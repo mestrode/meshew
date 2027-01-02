@@ -14,10 +14,11 @@
 )]
 
 use crate::cpp_sort::cpp_sort_by;
+use meshew_io::console::{ConsoleSink, LineEvent};
 use meshew_io::mesh::{Mesh, Triangle};
 
 #[doc(hidden)]
-pub fn reorder_rcm(mesh: &mut Mesh, quiet: bool) {
+pub fn reorder_rcm(mesh: &mut Mesh, quiet: bool, sink: &mut dyn ConsoleSink) {
     if mesh.vertices.is_empty() || mesh.triangles.is_empty() {
         return;
     }
@@ -193,17 +194,17 @@ pub fn reorder_rcm(mesh: &mut Mesh, quiet: bool) {
         for i in 0..nv as usize {
             profile += i as i64 - rowmin[i] as i64;
         }
-        eprintln!(
-            "  Reverse Cuthill-McKee: bandwidth={} profile={}",
-            bw + 1,
-            profile
-        );
+        sink.emit(LineEvent::RcmBandwidth {
+            bandwidth: bw + 1,
+            profile,
+        });
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use meshew_io::console::NullSink;
     use meshew_io::mesh::{Point, Triangle};
 
     fn point(x: f64, y: f64) -> Point {
@@ -242,7 +243,7 @@ mod tests {
     #[test]
     fn empty_mesh_is_returned_untouched() {
         let mut mesh = Mesh::default();
-        reorder_rcm(&mut mesh, true);
+        reorder_rcm(&mut mesh, true, &mut NullSink);
         assert!(mesh.vertices.is_empty());
         assert!(mesh.triangles.is_empty());
     }
@@ -263,7 +264,7 @@ mod tests {
                 c
             })
             .collect();
-        reorder_rcm(&mut mesh, true);
+        reorder_rcm(&mut mesh, true, &mut NullSink);
         assert_eq!(mesh.vertices.len(), 4);
         assert_eq!(mesh.triangles.len(), 2);
         // the vertex multiset survives as a permutation
@@ -303,7 +304,7 @@ mod tests {
         // numbering sends it last, and the element sort puts the lower-score
         // triangle first (score 3 before 6).
         let mut mesh = strip_mesh();
-        reorder_rcm(&mut mesh, true);
+        reorder_rcm(&mut mesh, true, &mut NullSink);
         let coords: Vec<(f64, f64)> = mesh.vertices.iter().map(|p| (p.x, p.y)).collect();
         assert_eq!(coords, vec![(1.5, 1.0), (0.5, 1.0), (1.0, 0.0), (0.0, 0.0)]);
         let tris: Vec<[i32; 3]> = mesh.triangles.iter().map(|t| t.v).collect();
