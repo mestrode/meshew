@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
+use meshew_io::console::NullSink;
 use meshew_io::fem_reader::read_fem_file;
 use meshew_io::mesh::{Mesh, Options};
 use meshew_io::poly_reader::{read_node_file, read_poly_file};
@@ -28,6 +29,7 @@ fn node_reader_loads_attributes_markers_and_optional_lfs() {
         &mut mesh,
         &mut n_attribs,
         &mut n_markers,
+        &mut NullSink,
     )
     .expect("read_node_file must succeed");
     let points = &mesh.vertices;
@@ -61,6 +63,7 @@ fn node_reader_reports_a_missing_file() {
             &mut mesh,
             &mut n_attribs,
             &mut n_markers,
+            &mut NullSink,
         )
         .is_err()
     );
@@ -80,6 +83,7 @@ fn poly_reader_loads_a_companion_node_file() {
         poly.to_str().expect("UTF-8 fixture path"),
         &mut mesh,
         &mut n_attribs,
+        &mut NullSink,
     )
     .expect("read_poly_file must succeed");
     assert_eq!(n_attribs, 1);
@@ -110,6 +114,7 @@ fn poly_reader_detects_one_based_indices_and_clamps_arcs() {
         path.to_str().expect("UTF-8 fixture path"),
         &mut mesh,
         &mut n_attribs,
+        &mut NullSink,
     )
     .expect("read_poly_file must succeed");
 
@@ -148,6 +153,7 @@ fn poly_reader_refuses_unequal_same_marker_arc_pairs() {
             path.to_str().expect("UTF-8 fixture path"),
             &mut mesh,
             &mut n_attribs,
+            &mut NullSink,
         )
         .is_err()
     );
@@ -162,6 +168,7 @@ fn read_fem(path: &Path) -> (bool, Mesh, Options) {
         path.to_str().expect("UTF-8 fixture path"),
         &mut mesh,
         &mut options,
+        &mut NullSink,
     )
     .is_ok();
     (ok, mesh, options)

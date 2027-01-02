@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 mestrode
 
+use meshew_io::console::NullSink;
 pub use meshew_io::intake::InputFormat;
 use meshew_io::intake::read_input;
 use meshew_io::mesh::{
@@ -282,7 +283,7 @@ fn read_through_intake(
     n_attribs: &mut i32,
     n_markers: &mut i32,
 ) -> i32 {
-    match read_input(filename, mesh, options, n_attribs, n_markers) {
+    match read_input(filename, mesh, options, n_attribs, n_markers, &mut NullSink) {
         Ok(format) => {
             assert_eq!(format, kind, "{filename}: intake format drift");
             0

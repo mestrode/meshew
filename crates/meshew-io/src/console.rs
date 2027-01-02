@@ -91,6 +91,12 @@ pub enum LineEvent<'a> {
         skipped: i32,
         failed: i32,
     },
+    /// poly_reader.rs: arc angle outside \[1,180\] clamped.
+    ArcAngleClamped { idx: i32, angle: f64 },
+    /// file_io.rs: a locked file opened successfully on retry.
+    OpenRetrySucceeded { filename: &'a str },
+    /// writers.rs: an output file could not be opened.
+    CannotOpenOutput { filename: &'a str },
 }
 
 /// The destination of console line events. Implementations live in the
@@ -201,6 +207,18 @@ pub fn render_line(event: &LineEvent<'_>) -> String {
             format!(
                 "Quality refinement: {inserted} Steiner points, {splits} segment splits, {skipped} skipped, {failed} failed insertions"
             )
+        }
+        LineEvent::ArcAngleClamped { idx, angle } => {
+            format!(
+                "Warning: arc {idx} angle {} deg clamped to [1,180]",
+                defaultfloat6(*angle)
+            )
+        }
+        LineEvent::OpenRetrySucceeded { filename } => {
+            format!("note: '{filename}' was locked; open succeeded on retry")
+        }
+        LineEvent::CannotOpenOutput { filename } => {
+            format!("Cannot open output file {filename}")
         }
     }
 }
@@ -387,6 +405,29 @@ mod tests {
                 failed: 0
             }),
             "Quality refinement: 10 Steiner points, 2 segment splits, 1 skipped, 0 failed insertions"
+        );
+    }
+
+    #[test]
+    fn io_lines_match() {
+        assert_eq!(
+            render_line(&LineEvent::ArcAngleClamped {
+                idx: 3,
+                angle: 270.0
+            }),
+            "Warning: arc 3 angle 270 deg clamped to [1,180]"
+        );
+        assert_eq!(
+            render_line(&LineEvent::OpenRetrySucceeded {
+                filename: "out.node"
+            }),
+            "note: 'out.node' was locked; open succeeded on retry"
+        );
+        assert_eq!(
+            render_line(&LineEvent::CannotOpenOutput {
+                filename: "out.node"
+            }),
+            "Cannot open output file out.node"
         );
     }
 }

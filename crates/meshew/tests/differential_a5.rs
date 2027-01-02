@@ -9,6 +9,7 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use a3_common::repo_root;
+use meshew_io::console::NullSink;
 use meshew_io::mesh::{AGEDef, Marker, Mesh, Options, PBCNodePair, Point, Segment, Triangle};
 use meshew_io::writers::{
     write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
@@ -197,12 +198,19 @@ fn writers_and_tied_age_rings_match_live_cpp_byte_for_byte() {
             };
             let base = actual_dir.join("mesh");
             let base = base.to_string_lossy();
-            write_node_file(&format!("{base}.node"), &mesh.vertices, 2, true, &options);
-            write_ele_file(&format!("{base}.ele"), &mesh, true, &options);
-            write_edge_file(&format!("{base}.edge"), &mesh, &options);
-            write_neigh_file(&format!("{base}.neigh"), &mesh, &options);
-            write_poly_file(&format!("{base}.poly"), &mesh, &options);
-            write_pbc_file(&format!("{base}.pbc"), &mesh, &options);
+            write_node_file(
+                &format!("{base}.node"),
+                &mesh.vertices,
+                2,
+                true,
+                &options,
+                &mut NullSink,
+            );
+            write_ele_file(&format!("{base}.ele"), &mesh, true, &options, &mut NullSink);
+            write_edge_file(&format!("{base}.edge"), &mesh, &options, &mut NullSink);
+            write_neigh_file(&format!("{base}.neigh"), &mesh, &options, &mut NullSink);
+            write_poly_file(&format!("{base}.poly"), &mesh, &options, &mut NullSink);
+            write_pbc_file(&format!("{base}.pbc"), &mesh, &options, &mut NullSink);
 
             for extension in ["node", "ele", "edge", "neigh", "poly", "pbc"] {
                 let name = format!("mesh.{extension}");

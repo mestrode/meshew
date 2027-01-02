@@ -143,11 +143,19 @@ fn post_hoc_report_matches_the_in_memory_report() {
         &mut opts,
         &mut n_attribs,
         &mut n_markers,
+        &mut NullSink,
     )
     .expect("read fixture");
     meshew::run_mesh_pipeline(&mut mesh, &opts, &mut NullSink).expect("pipeline");
     let in_memory = from_mesh(&mesh);
-    meshew_io::outputs::write_outputs(&resolved.base, &mesh, &opts, n_attribs, n_markers);
+    meshew_io::outputs::write_outputs(
+        &resolved.base,
+        &mesh,
+        &opts,
+        n_attribs,
+        n_markers,
+        &mut NullSink,
+    );
 
     let mut remesh = Mesh::default();
     let mut na = 0;
@@ -157,6 +165,7 @@ fn post_hoc_report_matches_the_in_memory_report() {
         &mut remesh,
         &mut na,
         &mut nm,
+        &mut NullSink,
     )
     .expect("re-read node");
     meshew_io::ele_reader::read_ele_file(&format!("{}.1.ele", resolved.base), &mut remesh)

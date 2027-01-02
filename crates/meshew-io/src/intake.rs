@@ -11,6 +11,7 @@
 //! reader dispatch. The CLI driver and the reader test harness are thin
 //! adapters over this module.
 
+use crate::console::ConsoleSink;
 use crate::fem_reader::{probe_fem_input, read_fem_file};
 use crate::file_io::{OpenMode, file_exists, open_with_retry};
 use crate::mesh::{Mesh, Options, TangleError};
@@ -112,22 +113,23 @@ pub fn read_input(
     opts: &mut Options,
     n_attribs: &mut i32,
     n_markers: &mut i32,
+    sink: &mut dyn ConsoleSink,
 ) -> Result<InputFormat, TangleError> {
-    if open_with_retry(filename, OpenMode::Input, true).is_none() {
+    if open_with_retry(filename, OpenMode::Input, true, sink).is_none() {
         return Err(TangleError::NoFile(format!("Cannot open {filename}")));
     }
     match input_format(filename, opts) {
         InputFormat::Fem => {
-            read_fem_file(filename, mesh, opts)?;
+            read_fem_file(filename, mesh, opts, sink)?;
             Ok(InputFormat::Fem)
         }
         InputFormat::Poly => {
             opts.pslg = true;
-            read_poly_file(filename, mesh, n_attribs)?;
+            read_poly_file(filename, mesh, n_attribs, sink)?;
             Ok(InputFormat::Poly)
         }
         InputFormat::Node => {
-            read_node_file(filename, mesh, n_attribs, n_markers)?;
+            read_node_file(filename, mesh, n_attribs, n_markers, sink)?;
             Ok(InputFormat::Node)
         }
     }

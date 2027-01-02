@@ -200,6 +200,7 @@ fn meshed_upstream_my_example() -> (Mesh, Options, i32) {
         fixture.to_string_lossy().as_ref(),
         &mut mesh,
         &mut n_attribs,
+        &mut NullSink,
     )
     .expect("read_poly_file must accept the upstream baseline fixture");
     let opts = parse_options("pq30enQ");
@@ -246,6 +247,7 @@ fn seam_pin_writer_node_file() {
         n_attribs,
         opts.pslg,
         &opts,
+        &mut NullSink,
     );
     assert_matches_manifest_entry(
         &dir,
@@ -261,7 +263,13 @@ fn seam_pin_writer_node_file() {
 fn seam_pin_writer_ele_file() {
     let (mesh, opts, _) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-ele");
-    write_ele_file(&dir.join("out.ele"), &mesh, opts.regions, &opts);
+    write_ele_file(
+        &dir.join("out.ele"),
+        &mesh,
+        opts.regions,
+        &opts,
+        &mut NullSink,
+    );
     assert_matches_manifest_entry(
         &dir,
         "out.ele",
@@ -276,7 +284,7 @@ fn seam_pin_writer_ele_file() {
 fn seam_pin_writer_edge_file() {
     let (mesh, opts, _) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-edge");
-    write_edge_file(&dir.join("out.edge"), &mesh, &opts);
+    write_edge_file(&dir.join("out.edge"), &mesh, &opts, &mut NullSink);
     assert_matches_manifest_entry(
         &dir,
         "out.edge",
@@ -291,7 +299,7 @@ fn seam_pin_writer_edge_file() {
 fn seam_pin_writer_neigh_file() {
     let (mesh, opts, _) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-neigh");
-    write_neigh_file(&dir.join("out.neigh"), &mesh, &opts);
+    write_neigh_file(&dir.join("out.neigh"), &mesh, &opts, &mut NullSink);
     assert_matches_manifest_entry(
         &dir,
         "out.neigh",
@@ -306,7 +314,7 @@ fn seam_pin_writer_neigh_file() {
 fn seam_pin_writer_poly_file() {
     let (mesh, opts, _) = meshed_upstream_my_example();
     let dir = ScratchDir::new("seam-pin-writer-poly");
-    write_poly_file(&dir.join("out.poly"), &mesh, &opts);
+    write_poly_file(&dir.join("out.poly"), &mesh, &opts, &mut NullSink);
     assert_matches_manifest_entry(
         &dir,
         "out.poly",
@@ -324,11 +332,16 @@ fn seam_pin_writer_pbc_file() {
     // The femm-qt baseline case passes no switches, exactly like the
     // oracle invocation; read_fem_file then forces the FEMM option matrix.
     let mut opts = parse_options("");
-    read_fem_file(fixture.to_string_lossy().as_ref(), &mut mesh, &mut opts)
-        .expect("read_fem_file must accept the femm-qt baseline fixture");
+    read_fem_file(
+        fixture.to_string_lossy().as_ref(),
+        &mut mesh,
+        &mut opts,
+        &mut NullSink,
+    )
+    .expect("read_fem_file must accept the femm-qt baseline fixture");
     run_mesh_pipeline(&mut mesh, &opts, &mut NullSink).expect("run_mesh_pipeline must succeed");
     let dir = ScratchDir::new("seam-pin-writer-pbc");
-    write_pbc_file(&dir.join("out.pbc"), &mesh, &opts);
+    write_pbc_file(&dir.join("out.pbc"), &mesh, &opts, &mut NullSink);
     assert_matches_manifest_entry(
         &dir,
         "out.pbc",
@@ -348,7 +361,7 @@ fn seam_pin_outputs_module_upstream_my_example() {
     let dir = ScratchDir::new("seam-pin-outputs-module");
     let base = dir.join("myExample");
     // The .poly path leaves n_markers at 0; has_markers is opts.pslg.
-    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0);
+    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0, &mut NullSink);
 
     assert_eq!(outputs.node, format!("{base}.1.node"));
     assert_eq!(outputs.ele, format!("{base}.1.ele"));
@@ -382,7 +395,7 @@ fn seam_pin_outputs_module_option_matrix() {
     // named with the .1 iteration suffix.
     let opts = parse_options("Q");
     let base = dir.join("plain");
-    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0);
+    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0, &mut NullSink);
     assert_eq!(outputs.node, format!("{base}.1.node"));
     assert_eq!(outputs.ele, format!("{base}.1.ele"));
     assert_eq!(outputs.edge, None);
@@ -395,7 +408,7 @@ fn seam_pin_outputs_module_option_matrix() {
     // even with the pslg switch.
     let opts = parse_options("pIPQ");
     let base = dir.join("noiter");
-    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0);
+    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0, &mut NullSink);
     assert_eq!(outputs.node, format!("{base}.node"));
     assert_eq!(outputs.ele, format!("{base}.ele"));
     assert_eq!(outputs.poly, None);
@@ -403,7 +416,7 @@ fn seam_pin_outputs_module_option_matrix() {
     // The stamp output is named from the bare base, not out_base.
     let opts = parse_options("xQ");
     let base = dir.join("stamp");
-    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0);
+    let outputs = write_outputs(&base, &mesh, &opts, n_attribs, 0, &mut NullSink);
     assert_eq!(outputs.tstamp, Some(format!("{base}.tstamp")));
 
     // A mesh with PBC pairs produces the .pbc output; the FEMM option
@@ -415,12 +428,13 @@ fn seam_pin_outputs_module_option_matrix() {
         fixture.to_string_lossy().as_ref(),
         &mut femm_mesh,
         &mut femm_opts,
+        &mut NullSink,
     )
     .expect("read_fem_file must accept the femm-qt baseline fixture");
     run_mesh_pipeline(&mut femm_mesh, &femm_opts, &mut NullSink)
         .expect("run_mesh_pipeline must succeed");
     let base = dir.join("femm");
-    let outputs = write_outputs(&base, &femm_mesh, &femm_opts, 0, 0);
+    let outputs = write_outputs(&base, &femm_mesh, &femm_opts, 0, 0, &mut NullSink);
     assert_eq!(outputs.pbc, Some(format!("{base}.pbc")));
 
     // The write side of the transliterated asymmetry: an AGE-only mesh
@@ -434,7 +448,7 @@ fn seam_pin_outputs_module_option_matrix() {
     });
     let opts = parse_options("Q");
     let base = dir.join("ageonly");
-    let outputs = write_outputs(&base, &age_mesh, &opts, 0, 0);
+    let outputs = write_outputs(&base, &age_mesh, &opts, 0, 0, &mut NullSink);
     assert_eq!(outputs.pbc, Some(format!("{base}.1.pbc")));
 }
 

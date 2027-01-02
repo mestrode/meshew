@@ -14,6 +14,7 @@
 
 #![allow(clippy::if_same_then_else, clippy::manual_pattern_char_comparison)]
 
+use crate::console::ConsoleSink;
 use crate::file_io::{OpenMode, file_exists, open_with_retry};
 use crate::mesh::{MINANGLE_MAX_VAL, Marker, Mesh, Options, TangleError, cpp_min};
 use std::io::Read;
@@ -159,6 +160,7 @@ pub fn read_fem_file(
     filename: &str,
     mesh: &mut Mesh,
     opts: &mut Options,
+    sink: &mut dyn ConsoleSink,
 ) -> Result<(), TangleError> {
     let Mesh {
         vertices: pts,
@@ -168,7 +170,7 @@ pub fn read_fem_file(
         age_defs,
         ..
     } = mesh;
-    let Some(mut file) = open_with_retry(filename, OpenMode::Input, true) else {
+    let Some(mut file) = open_with_retry(filename, OpenMode::Input, true, sink) else {
         return Err(TangleError::Parse(format!("Cannot open {filename}")));
     };
     let mut data = Vec::new();

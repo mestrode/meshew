@@ -8,6 +8,7 @@
 //! seam (issue #52) stay untouched behind this module; writers are
 //! nonfatal by design, so neither entry point returns a Result.
 
+use crate::console::ConsoleSink;
 use crate::mesh::{Mesh, Options};
 use crate::writers::{
     write_edge_file, write_ele_file, write_neigh_file, write_node_file, write_pbc_file,
@@ -39,6 +40,7 @@ pub fn write_outputs(
     opts: &Options,
     n_attribs: i32,
     n_markers: i32,
+    sink: &mut dyn ConsoleSink,
 ) -> OutputSet {
     let out_base = format!("{base}{}", if opts.suppress_iter { "" } else { ".1" });
 
@@ -49,34 +51,35 @@ pub fn write_outputs(
         n_attribs,
         n_markers > 0 || opts.pslg,
         opts,
+        sink,
     );
     let ele = format!("{out_base}.ele");
-    write_ele_file(&ele, mesh, opts.regions, opts);
+    write_ele_file(&ele, mesh, opts.regions, opts, sink);
 
     let edge = if opts.edges {
         let name = format!("{out_base}.edge");
-        write_edge_file(&name, mesh, opts);
+        write_edge_file(&name, mesh, opts, sink);
         Some(name)
     } else {
         None
     };
     let neigh = if opts.neighbors {
         let name = format!("{out_base}.neigh");
-        write_neigh_file(&name, mesh, opts);
+        write_neigh_file(&name, mesh, opts, sink);
         Some(name)
     } else {
         None
     };
     let poly = if opts.pslg && !opts.no_poly_out {
         let name = format!("{out_base}.poly");
-        write_poly_file(&name, mesh, opts);
+        write_poly_file(&name, mesh, opts, sink);
         Some(name)
     } else {
         None
     };
     let pbc = if !mesh.pbc_pairs.is_empty() || !mesh.age_defs.is_empty() {
         let name = format!("{out_base}.pbc");
-        write_pbc_file(&name, mesh, opts);
+        write_pbc_file(&name, mesh, opts, sink);
         Some(name)
     } else {
         None
@@ -84,7 +87,7 @@ pub fn write_outputs(
 
     let tstamp = if opts.stamp {
         let name = format!("{base}.tstamp");
-        let stamp_edges = write_stamp_file(&name, mesh);
+        let stamp_edges = write_stamp_file(&name, mesh, sink);
         if !opts.quiet {
             let nv = mesh.vertices.len() as i32;
             eprintln!("Stamp: {nv} nodes, {stamp_edges} non-segment edges -> {name}");
@@ -135,9 +138,14 @@ pub fn write_outputs(
 /// Writes the standalone PSLG dump of the -g switch and reports it on the
 /// console; returns the {base}_pslg.poly filename (vendor anchor: the
 /// dump branch of main(), vendor/tangle/tangle.cpp).
-pub fn write_pslg_dump(base: &str, mesh: &Mesh, opts: &Options) -> String {
+pub fn write_pslg_dump(
+    base: &str,
+    mesh: &Mesh,
+    opts: &Options,
+    sink: &mut dyn ConsoleSink,
+) -> String {
     let filename = format!("{base}_pslg.poly");
-    write_pslg_dump_file(&filename, mesh, opts);
+    write_pslg_dump_file(&filename, mesh, opts, sink);
     if !opts.quiet {
         eprintln!(
             "Wrote PSLG to {filename} ({} verts, {} segs, {} holes, {} regions)",

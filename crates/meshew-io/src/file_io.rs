@@ -8,6 +8,8 @@ use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::Duration;
 
+use crate::console::{ConsoleSink, LineEvent};
+
 /// Builds a path from UTF-8. Rust paths already use the native wide API on
 /// Windows and UTF-8 bytes on POSIX.
 pub fn fs_path(path: &str) -> PathBuf {
@@ -27,7 +29,12 @@ pub enum OpenMode {
 
 /// Opens a stream with the C++ bounded lock retry policy. Output mode has the
 /// same create/truncate behavior as std::ios::out.
-pub fn open_with_retry(filename: &str, mode: OpenMode, must_exist: bool) -> Option<File> {
+pub fn open_with_retry(
+    filename: &str,
+    mode: OpenMode,
+    must_exist: bool,
+    sink: &mut dyn ConsoleSink,
+) -> Option<File> {
     let mut delay_ms = 25_u64;
     for attempt in 0..8 {
         let opened = match mode {
@@ -40,7 +47,7 @@ pub fn open_with_retry(filename: &str, mode: OpenMode, must_exist: bool) -> Opti
         };
         if let Ok(file) = opened {
             if attempt > 0 {
-                eprintln!("note: '{filename}' was locked; open succeeded on retry");
+                sink.emit(LineEvent::OpenRetrySucceeded { filename });
             }
             return Some(file);
         }
