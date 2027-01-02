@@ -6,7 +6,7 @@ use crate::cpp_sort::cpp_sort_by;
 use crate::insertion::insert_point_lawson;
 use crate::metric::{TriMetricResult, tri_metric};
 use meshew_io::console::LineEvent;
-use meshew_io::mesh::{Marker, Point, TangleError, cpp_int_cast, cpp_min, report_error};
+use meshew_io::mesh::{Marker, Point, TangleError, cpp_int_cast, cpp_min};
 use meshew_io::topology::edge_key;
 
 pub(super) const NBUCK: i32 = 2048;
@@ -377,17 +377,21 @@ impl<'a> Refiner<'a> {
                 }
             }
             if left > 0 {
-                let error = TangleError::QualityLimit(format!(
-                    "Error: quality refinement stopped at its limit of {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
-                    self.steiner.max_steiner, left
-                ));
+                let error =
+                    TangleError::QualityLimit(quality_limit_reason(self.steiner.max_steiner, left));
                 // The C++ original prints this reason inside the refinement
                 // step, before the advisory summary below (refineQuality in
-                // vendor/tangle/tangle.cpp). Report it at the failure site so
-                // the console order matches the oracle; the CLI boundary
-                // recognizes the pre-reported variant
-                // (TangleError::reported_at_source) and does not print it twice.
-                report_error(&error);
+                // vendor/tangle/tangle.cpp). Emit it as a console event at
+                // the failure site so the console order matches the oracle;
+                // the adapters decide the destination (the cli prints it,
+                // the capi triangulate path captures it into the failure
+                // message). The CLI boundary recognizes the pre-reported
+                // variant (TangleError::reported_at_source) and does not
+                // print it twice.
+                self.sink.emit(LineEvent::QualityLimitReached {
+                    max_steiner: self.steiner.max_steiner,
+                    left,
+                });
                 stopped_short = Some(error);
             }
         }
@@ -406,7 +410,36 @@ impl<'a> Refiner<'a> {
     }
 }
 
+/// The quality-limit reason text, owned at this site like every other
+/// TangleError reason (ADR 0002). The console event
+/// LineEvent::QualityLimitReached renders the same bytes; the unit test
+/// at the bottom pins the two against drift (issue #128).
+fn quality_limit_reason(max_steiner: i32, left: i64) -> String {
+    format!(
+        "Error: quality refinement stopped at its limit of {} added points with {} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended.",
+        max_steiner, left
+    )
+}
+
 fn prio_key(mr: &TriMetricResult) -> f64 {
     let min_edge2 = cpp_min(mr.la2, cpp_min(mr.lb2, mr.lc2));
     -min_edge2
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use meshew_io::console::render_line;
+
+    #[test]
+    fn quality_limit_reason_matches_the_console_event_text() {
+        // Drift pin (issue #128): the vendor prints one text that both
+        // the TangleError reason and the console event carry, so the two
+        // must stay byte-identical.
+        let event = LineEvent::QualityLimitReached {
+            max_steiner: 10000,
+            left: 3,
+        };
+        assert_eq!(quality_limit_reason(10000, 3), render_line(&event));
+    }
 }

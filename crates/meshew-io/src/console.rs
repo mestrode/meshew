@@ -91,6 +91,11 @@ pub enum LineEvent<'a> {
         skipped: i32,
         failed: i32,
     },
+    /// refine/quality.rs: quality refinement stopped at its steiner
+    /// limit. The one error text that travels as a console event
+    /// (issue #128): the vendor prints it at the failure site, so the
+    /// capi capture picks it up and the cli prints it there.
+    QualityLimitReached { max_steiner: i32, left: i64 },
     /// poly_reader.rs: arc angle outside \[1,180\] clamped.
     ArcAngleClamped { idx: i32, angle: f64 },
     /// file_io.rs: a locked file opened successfully on retry.
@@ -206,6 +211,11 @@ pub fn render_line(event: &LineEvent<'_>) -> String {
         LineEvent::QualityRefinement { inserted, splits, skipped, failed } => {
             format!(
                 "Quality refinement: {inserted} Steiner points, {splits} segment splits, {skipped} skipped, {failed} failed insertions"
+            )
+        }
+        LineEvent::QualityLimitReached { max_steiner, left } => {
+            format!(
+                "Error: quality refinement stopped at its limit of {max_steiner} added points with {left} triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended."
             )
         }
         LineEvent::ArcAngleClamped { idx, angle } => {
@@ -405,6 +415,17 @@ mod tests {
                 failed: 0
             }),
             "Quality refinement: 10 Steiner points, 2 segment splits, 1 skipped, 0 failed insertions"
+        );
+    }
+
+    #[test]
+    fn quality_limit_reached_text_matches_the_vendor_block() {
+        assert_eq!(
+            render_line(&LineEvent::QualityLimitReached {
+                max_steiner: 10000,
+                left: 3
+            }),
+            "Error: quality refinement stopped at its limit of 10000 added points with 3 triangle(s) still below the minimum\nangle or above the area limit. The mesh would not meet the quality\nrequested, so no output is written. Check the geometry for very small\nfeatures (points or lines almost touching) that are not intended."
         );
     }
 

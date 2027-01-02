@@ -65,3 +65,28 @@ own pass-through stderr sink, because reader notes reached its stderr
 via the old io eprintln! and must stay byte-identical. The capi keeps
 the rung-1 pass-through sink; the known capi divergences remain for the
 compat rung.
+
+
+## Amendment (issue #128, compat rung)
+
+The compat rung mirrors the vendor ConsoleCapture on the capi
+triangulate path. A CaptureSink in meshew-capi collects every event
+line (render_line plus newline) into one buffer for the whole
+tangle_triangulate call, replacing the pass-through sink at the two
+emission sites (parse_options, run_mesh_pipeline). The buffer is
+discarded on success (the vendor clears its capture) and on every
+ApiError path (the vendor catch(ApiError) discards it too); on a
+pipeline failure the failure message assembles from the buffer plus
+the reason line, with the upstream fallback when nothing was
+captured. The femm path keeps the pass-through HostStderrSink because
+tangle_mesh_fem does not capture. Decision point 4 of this ADR is
+amended at exactly one site: the quality-limit reason
+(refine/quality.rs) now travels as the LineEvent variant
+QualityLimitReached { max_steiner, left } instead of a direct
+report_error print, because the vendor prints that reason inside the
+refinement step and the capture must pick it up. The TangleError
+reason text stays owned at the emitting site, and a unit test pins it
+byte-identical to the rendered event. The other report_error sites
+(cli boundary, poly_reader companion-node) stay direct prints on
+paths where the vendor also prints without capture. ADR 0002 carries
+the message-assembly amendment.
