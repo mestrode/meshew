@@ -1,6 +1,6 @@
 # ADR 0029: fem_reader module split
 
-Status: accepted (amends ADR 0007)
+Status: accepted (amends ADR 0007; amended 2027-01-02, issue #132)
 
 ## Context
 
@@ -67,3 +67,12 @@ ranges, is not emission) have no honest home in a two-way cut.
   pub use lines, the redistributed lint allows, rustfmt reflows of edited
   signatures); the proof obligation for future rungs continues from the
   split tree.
+
+## Amendment (2027-01-02, issue #132): ring validation moved to AGEDef::ring_problem
+
+The ring-validation function `age_ring_problem` moved out of `age.rs`
+into `crates/meshew-io/src/mesh.rs` as the inherent method
+`AGEDef::ring_problem` (ADR 0032). The module map and the stable-path
+list above describe the split tree as settled by this ADR: `age.rs` no
+longer contains `age_ring_problem`, and `mod.rs` no longer re-exports
+it. All other entries are unchanged.

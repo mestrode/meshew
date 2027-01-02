@@ -3,7 +3,6 @@
 // SPDX-FileCopyrightText: 2026 mestrode
 
 //! The FEMM reader's air-gap-element (AGE) machinery.
-#![allow(clippy::neg_cmp_op_on_partial_ord)]
 
 use super::{FemState, bdry_prop_index};
 use crate::mesh::{AGEDef, Point, Segment, TangleError, cpp_int_cast, cpp_max};
@@ -11,40 +10,6 @@ use crate::number_format::defaultfloat6;
 use crate::strtod_impl::strtod;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
-
-fn cpp_lround(value: f64) -> i64 {
-    let rounded = value.round();
-    if !rounded.is_finite()
-        || rounded < -9_223_372_036_854_775_808.0
-        || rounded >= 9_223_372_036_854_775_808.0
-    {
-        i64::MIN
-    } else {
-        rounded as i64
-    }
-}
-
-pub fn age_ring_problem(age: &AGEDef) -> String {
-    let ni = age.inner_nodes.len();
-    let no = age.outer_nodes.len();
-    if ni < 1 || ni != no || age.n != ni as i32 {
-        return format!("its inner and outer arcs carry different numbers of nodes ({ni} vs {no})");
-    }
-    if !(age.total_arc_length > 0.0) {
-        return "it spans no angle".to_string();
-    }
-    let n = age.n;
-    let dtta = age.total_arc_length / n as f64;
-    let n0 = cpp_lround(360.0 / dtta);
-    let n1 = cpp_lround(360.0 / age.total_arc_length);
-    if n1 < 1 || n1.wrapping_mul(i64::from(n)) != n0 {
-        return format!(
-            "it spans {} degrees, which does not tile a full circle (360 / span must be a whole number of copies)",
-            defaultfloat6(age.total_arc_length)
-        );
-    }
-    String::new()
-}
 
 fn percent1e_round_trip(value: f64) -> f64 {
     let text = format!("{value:.1e}");
@@ -301,7 +266,7 @@ pub(super) fn build_age_defs(
         }
         let mut ring = String::new();
         if why.is_none() {
-            ring = age_ring_problem(&age);
+            ring = age.ring_problem();
             if !ring.is_empty() {
                 why = Some("cannot form a sliding band:");
             }
