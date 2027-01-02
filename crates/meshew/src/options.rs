@@ -12,8 +12,8 @@
 //! boundary maps them to TANGLE_ERR_INTERNAL, exactly as the C++ call sites
 //! behave (terminate in main, caught in tangle_triangulate).
 
+use meshew_io::console::{ConsoleSink, LineEvent};
 use meshew_io::mesh::{MINANGLE_MAX_VAL, Options};
-use meshew_io::number_format::defaultfloat6;
 use meshew_io::strtod_impl::strtod;
 
 /// The std::stod failure kinds the option parser can hit (libstdc++ throws
@@ -48,7 +48,10 @@ fn parse_switch_number(num: &str) -> Result<f64, OptionsNumberError> {
 /// vendor/tangle/tangle.cpp. Unknown switches are ignored, as upstream does;
 /// the compat layer refuses them before calling this (checkSwitches in
 /// vendor/tangle/tangle_c.cpp).
-pub fn parse_options(switch_str: &str) -> Result<Options, OptionsNumberError> {
+pub fn parse_options(
+    switch_str: &str,
+    sink: &mut dyn ConsoleSink,
+) -> Result<Options, OptionsNumberError> {
     let mut opts = Options::default();
     let bytes = switch_str.as_bytes();
     let mut i = 0_usize;
@@ -69,11 +72,10 @@ pub fn parse_options(switch_str: &str) -> Result<Options, OptionsNumberError> {
                     }
                     let mut req = parse_switch_number(&switch_str[start..i])?;
                     if req > MINANGLE_MAX_VAL {
-                        let limit = defaultfloat6(MINANGLE_MAX_VAL);
-                        eprintln!(
-                            "Warning: requested minimum angle {} exceeds the {limit} deg termination limit; clamping to {limit}.",
-                            defaultfloat6(req)
-                        );
+                        sink.emit(LineEvent::MinAngleClamped {
+                            requested: req,
+                            limit: MINANGLE_MAX_VAL,
+                        });
                         req = MINANGLE_MAX_VAL;
                     }
                     opts.min_angle = req;
@@ -120,15 +122,19 @@ pub fn parse_options(switch_str: &str) -> Result<Options, OptionsNumberError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use meshew_io::console::NullSink;
 
     #[test]
     fn parse_options_default_on_empty() {
-        assert_eq!(parse_options("").unwrap(), Options::default());
+        assert_eq!(
+            parse_options("", &mut NullSink).unwrap(),
+            Options::default()
+        );
     }
 
     #[test]
     fn parse_options_fields() {
-        let opts = parse_options("pq30eAn").unwrap();
+        let opts = parse_options("pq30eAn", &mut NullSink).unwrap();
         assert!(opts.pslg && opts.quality && opts.edges && opts.regions && opts.neighbors);
         assert_eq!(opts.min_angle, 30.0);
     }
@@ -138,13 +144,13 @@ mod tests {
         // Overflow to infinity: std::stod throws out_of_range.
         let overflow = format!("q{}", "9".repeat(400));
         assert_eq!(
-            parse_options(&overflow),
+            parse_options(&overflow, &mut NullSink),
             Err(OptionsNumberError::OutOfRange)
         );
         // Underflow to zero with nonzero digits: out_of_range.
         let underflow = format!("q0.{}1", "0".repeat(400));
         assert_eq!(
-            parse_options(&underflow),
+            parse_options(&underflow, &mut NullSink),
             Err(OptionsNumberError::OutOfRange)
         );
     }

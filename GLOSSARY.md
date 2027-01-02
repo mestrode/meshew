@@ -140,6 +140,10 @@ _Avoid_: triangle pruning, dead-triangle cleanup, garbage collection
 The one seam that turns a mesh plus its provenance context into a finished statistics report (issue #120, ADR 0022 amendment): `meshew_stats::assemble` behind `ReportContext` owns the count-provenance policy (exact, n/a, or reconstructed steiner/jettisoned counts) and the violations gate, so the CLI -s block and the post-hoc binary stay thin adapters that only choose the stream and handle write failures. Distinct from Mesh statistics (the report content) and Post-hoc assessment (one of its contexts).
 _Avoid_: report building, stats formatting
 
+**Console line event**:
+One semantic progress or warning line the meshing core emits as a LineEvent over the ConsoleSink trait instead of printing it itself (issue #124, ADR 0031): raw payloads only, never preformatted text; the quiet gate stays at the emitting site, and the adapters own the sinks plus the byte-exact rendering (render_line in meshew-io, defaultfloat6 where the vendor used std::cerr default formatting). Distinct from the error texts (TangleError/report_error), which are not events and stay out of scope.
+_Avoid_: log record, tracing event, print statement
+
 **Mesh statistics**:
 The -s switch's quality report over a finished mesh (meshew-stats crate, ADR 0022): counts, areas, angles with a nine-bin histogram through 180 degrees (issue #95, ADR 0027), shape metrics and edge lengths, plus constraint violations recounted through the core's own quality detector. One report type with optional sections, computed from the interchange Mesh and assembled through the Report assembly seam (issue #120); the CLI prints it after meshing, the post-hoc binary (Rung 2) produces it from result files. The summary lines print as a right-aligned min/max/mean grid; on a color terminal the block renders cargo-styled (anstyle/anstream), byte-identical to the plain block when piped or NO_COLOR (ADR 0024).
 _Avoid_: quality report, mesh metrics

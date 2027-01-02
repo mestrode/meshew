@@ -5,6 +5,7 @@ use super::Refiner;
 use crate::cpp_sort::cpp_sort_by;
 use crate::insertion::insert_point_lawson;
 use crate::metric::{TriMetricResult, tri_metric};
+use meshew_io::console::LineEvent;
 use meshew_io::mesh::{Marker, Point, TangleError, cpp_int_cast, cpp_min, report_error};
 use meshew_io::topology::edge_key;
 
@@ -391,10 +392,12 @@ impl<'a> Refiner<'a> {
             }
         }
         if !self.opts.quiet {
-            eprintln!(
-                "Quality refinement: {} Steiner points, {} segment splits, {} skipped, {} failed insertions",
-                dbg_insert, dbg_encroach, dbg_skip, dbg_fail
-            );
+            self.sink.emit(LineEvent::QualityRefinement {
+                inserted: dbg_insert,
+                splits: dbg_encroach,
+                skipped: dbg_skip,
+                failed: dbg_fail,
+            });
         }
         match stopped_short {
             Some(error) => Err(error),

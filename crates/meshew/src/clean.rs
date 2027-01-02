@@ -10,6 +10,7 @@ use std::collections::HashSet;
 
 use crate::cpp_sort::cpp_sort_by;
 use crate::geometry::CLOSE_ENOUGH;
+use meshew_io::console::{ConsoleSink, LineEvent};
 use meshew_io::mesh::{Marker, Mesh, Point, cpp_max, cpp_min};
 use meshew_io::topology::edge_key;
 
@@ -152,7 +153,12 @@ impl Grid {
     }
 }
 
-pub fn clean_pslg(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
+pub fn clean_pslg(
+    mesh: &mut Mesh,
+    tol: &mut f64,
+    quiet: bool,
+    sink: &mut dyn ConsoleSink,
+) -> CleanStats {
     let nv = mesh.vertices.len();
     let mut stats = CleanStats::default();
 
@@ -479,22 +485,22 @@ pub fn clean_pslg(mesh: &mut Mesh, tol: &mut f64, quiet: bool) -> CleanStats {
             }
             age.n = age.inner_nodes.len() as i32;
             if age.outer_nodes.len() != age.inner_nodes.len() {
-                eprintln!(
-                    "Warning: AGE '{}' inner/outer node counts differ after merging near-duplicate nodes ({} vs {})",
-                    age.name,
-                    age.inner_nodes.len(),
-                    age.outer_nodes.len()
-                );
+                sink.emit(LineEvent::AgeNodeCountMismatch {
+                    name: &age.name,
+                    inner: age.inner_nodes.len(),
+                    outer: age.outer_nodes.len(),
+                });
             }
         }
         mesh.vertices = new_pts;
     }
 
     if !quiet && (stats.merged_nodes > 0 || stats.split_segs > 0 || stats.removed_segs > 0) {
-        eprintln!(
-            "  PSLG cleanup: merged {} nodes, split {} segments, removed {} duplicates",
-            stats.merged_nodes, stats.split_segs, stats.removed_segs
-        );
+        sink.emit(LineEvent::PslgCleanup {
+            merged: stats.merged_nodes,
+            split: stats.split_segs,
+            removed: stats.removed_segs,
+        });
     }
     stats
 }

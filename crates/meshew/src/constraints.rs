@@ -14,8 +14,8 @@ use crate::geometry::{EPS_SCALE, PipelineState, lower_bound, segs_cross, upper_b
 use crate::insertion::insert_point_lawson;
 use crate::predicates::orient2d;
 use crate::v2t::V2t;
+use meshew_io::console::{ConsoleSink, LineEvent};
 use meshew_io::mesh::{Mesh, Options, Point, Segment, cpp_max, cpp_min};
-use meshew_io::number_format::defaultfloat6;
 use meshew_io::topology::edge_key;
 
 fn consider(
@@ -50,20 +50,30 @@ struct BndEdge {
 }
 
 #[doc(hidden)]
-pub fn enforce_constraints(mesh: &mut Mesh, quiet: bool, state: &PipelineState) -> i32 {
+pub fn enforce_constraints(
+    mesh: &mut Mesh,
+    quiet: bool,
+    state: &PipelineState,
+    sink: &mut dyn ConsoleSink,
+) -> i32 {
     if mesh.segments.is_empty() {
         return 0;
     }
 
     let mut v2t = V2t::build(mesh);
 
-    presplit_collinear_vertices(mesh, quiet, state);
+    presplit_collinear_vertices(mesh, quiet, state, sink);
     flip_enforcement_passes(mesh, &mut v2t);
     repair_crossed_segments(mesh, &mut v2t);
-    finish_enforcement(mesh, quiet, &mut v2t)
+    finish_enforcement(mesh, quiet, &mut v2t, sink)
 }
 
-fn presplit_collinear_vertices(mesh: &mut Mesh, quiet: bool, state: &PipelineState) {
+fn presplit_collinear_vertices(
+    mesh: &mut Mesh,
+    quiet: bool,
+    state: &PipelineState,
+    sink: &mut dyn ConsoleSink,
+) {
     let mut xorder: Vec<i32> = (0..mesh.vertices.len() as i32).collect();
     cpp_sort_by(&mut xorder, |a, b| {
         mesh.vertices[*a as usize].x < mesh.vertices[*b as usize].x
@@ -147,11 +157,10 @@ fn presplit_collinear_vertices(mesh: &mut Mesh, quiet: bool, state: &PipelineSta
     }
     if new_segs.len() != mesh.segments.len() {
         if !quiet {
-            eprintln!(
-                "  Split {} segments into {} sub-segments (collinear vertices)",
-                mesh.segments.len(),
-                new_segs.len()
-            );
+            sink.emit(LineEvent::CollinearSplit {
+                before: mesh.segments.len(),
+                after: new_segs.len(),
+            });
         }
         mesh.segments = new_segs;
     }
@@ -634,7 +643,12 @@ fn repair_crossed_segments(mesh: &mut Mesh, v2t: &mut V2t) {
     }
 }
 
-fn finish_enforcement(mesh: &mut Mesh, quiet: bool, v2t: &mut V2t) -> i32 {
+fn finish_enforcement(
+    mesh: &mut Mesh,
+    quiet: bool,
+    v2t: &mut V2t,
+    sink: &mut dyn ConsoleSink,
+) -> i32 {
     let mut miss = 0;
     *v2t = V2t::build(mesh);
     for s in &mesh.segments {
@@ -643,28 +657,24 @@ fn finish_enforcement(mesh: &mut Mesh, quiet: bool, v2t: &mut V2t) -> i32 {
             if !quiet {
                 let v0p = &mesh.vertices[s.v0 as usize];
                 let v1p = &mesh.vertices[s.v1 as usize];
-                eprintln!(
-                    "  UNENFORCED: v{} ({},{})->v{} ({},{}) len={}",
-                    s.v0,
-                    defaultfloat6(v0p.x),
-                    defaultfloat6(v0p.y),
-                    s.v1,
-                    defaultfloat6(v1p.x),
-                    defaultfloat6(v1p.y),
-                    defaultfloat6(
-                        ((v1p.x - v0p.x) * (v1p.x - v0p.x) + (v1p.y - v0p.y) * (v1p.y - v0p.y))
-                            .sqrt(),
-                    )
-                );
+                sink.emit(LineEvent::UnenforcedSegment {
+                    v0: s.v0,
+                    x0: v0p.x,
+                    y0: v0p.y,
+                    v1: s.v1,
+                    x1: v1p.x,
+                    y1: v1p.y,
+                    len: ((v1p.x - v0p.x) * (v1p.x - v0p.x) + (v1p.y - v0p.y) * (v1p.y - v0p.y))
+                        .sqrt(),
+                });
             }
         }
     }
     if !quiet && miss > 0 {
-        eprintln!(
-            "Warning: {} of {} segments could not be enforced.",
-            miss,
-            mesh.segments.len()
-        );
+        sink.emit(LineEvent::UnenforcedCount {
+            missed: miss,
+            total: mesh.segments.len(),
+        });
     }
     miss
 }
@@ -674,6 +684,7 @@ pub(crate) fn split_unenforced_segments(
     opts: &Options,
     miss: &mut i32,
     state: &mut PipelineState,
+    sink: &mut dyn ConsoleSink,
 ) {
     for _split_round in 0..10 {
         if *miss <= 0 {
@@ -770,22 +781,17 @@ pub(crate) fn split_unenforced_segments(
             seg_edges.insert(edge_key(mid_idx, v1));
         }
         if !opts.quiet {
-            eprintln!(
-                "  Split {} unenforced segments, {}",
-                to_split.len(),
-                if full_rebuild {
-                    "rebuilding..."
-                } else {
-                    "re-enforcing..."
-                }
-            );
+            sink.emit(LineEvent::UnenforcedSplit {
+                count: to_split.len(),
+                full_rebuild,
+            });
         }
 
         if full_rebuild {
             mesh.triangles.clear();
-            *state = build_delaunay(mesh);
+            *state = build_delaunay(mesh, sink);
             mesh.rebuild_adjacency();
         }
-        *miss = enforce_constraints(mesh, opts.quiet, state);
+        *miss = enforce_constraints(mesh, opts.quiet, state, sink);
     }
 }

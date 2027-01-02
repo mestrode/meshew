@@ -49,6 +49,7 @@ use crate::convert::export_femm_arrays;
 use crate::convert::export_mesh;
 use crate::switches::check_switches;
 use meshew::{parse_options, run_mesh_pipeline};
+use meshew_io::console::{ConsoleSink, LineEvent, render_line};
 use meshew_io::fem_reader::read_fem_file;
 use meshew_io::fem_reader::resolve_fem_input;
 use meshew_io::mesh::Mesh;
@@ -63,6 +64,18 @@ use std::ptr::copy_nonoverlapping;
 use std::ptr::null_mut;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
+
+/// The capi console sink for this rung (issue #124, ADR 0031): a
+/// pass-through that renders each event and writes it to the host
+/// stderr, exactly where the core's eprintln! wrote before. The
+/// vendor-matching capture/null behavior is a separate compat rung.
+struct HostStderrSink;
+
+impl ConsoleSink for HostStderrSink {
+    fn emit(&mut self, event: LineEvent<'_>) {
+        eprintln!("{}", render_line(&event));
+    }
+}
 
 /// The pinned x86-64 Default MXCSR word (ADR 0005).
 #[cfg(target_arch = "x86_64")]
@@ -429,7 +442,7 @@ fn triangulate_inner(
         unsafe { CStr::from_ptr(options) }.to_bytes()
     };
     let filtered = check_switches(options_bytes)?;
-    let mut opts = match parse_options(&filtered) {
+    let mut opts = match parse_options(&filtered, &mut HostStderrSink) {
         Ok(opts) => opts,
         // std::stod throws out_of_range/invalid_argument; the C++ call site
         // catches std::exception and reports the internal error.
@@ -449,7 +462,7 @@ fn triangulate_inner(
     }
     let data = unsafe { input_data(input) }?;
     let mut mesh = build_mesh(&data, &opts)?;
-    run_mesh_pipeline(&mut mesh, &opts)?;
+    run_mesh_pipeline(&mut mesh, &opts, &mut HostStderrSink)?;
     export_mesh(&mesh, &opts, data.npointattributes)
 }
 
@@ -481,7 +494,7 @@ fn femm_inner(filename: *const c_char) -> Result<FemmArrays, ApiError> {
     let mut opts = Options::default();
     read_fem_file(&input_file, &mut mesh, &mut opts)?;
     opts.quiet = true; // suppress meshing diagnostics when called as library
-    run_mesh_pipeline(&mut mesh, &opts)?;
+    run_mesh_pipeline(&mut mesh, &opts, &mut HostStderrSink)?;
     export_femm_arrays(&mesh)
 }
 

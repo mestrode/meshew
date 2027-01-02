@@ -10,6 +10,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod console;
 pub mod ele_reader;
 pub mod fem_reader;
 pub mod file_io;
