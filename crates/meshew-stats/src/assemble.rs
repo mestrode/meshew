@@ -4,9 +4,9 @@
 //! Report assembly (issue #120, ADR 0022 amendment): the one seam that
 //! turns a mesh plus its provenance context into a finished
 //! `StatsReport`. The computation blocks (`from_mesh`,
-//! `violations_from_options`, `reconstruct_counts`) stay
-//! unchanged; this module owns the assembly policy that used to live in
-//! the adapters: when the steiner and jettisoned counts are exact, when
+//! `violations_from_options`, `reconstruct_counts`) stay unchanged;
+//! this module owns the assembly policy that used to live in the
+//! adapters: when the steiner and jettisoned counts are exact, when
 //! they are n/a, when they are reconstructed, and when the violations
 //! section exists.
 

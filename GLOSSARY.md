@@ -136,7 +136,6 @@ _Avoid_: centering, normalization, coordinate transform
 The pipeline's post-refinement stage (Rust `compact_triangles` in the meshew core, ADR 0021 amendment): drops the dead triangles constraint enforcement left behind and squeezes the live ones to the front, remapping neighbor references. Not Jettison: it removes triangles, not unused vertices.
 _Avoid_: triangle pruning, dead-triangle cleanup, garbage collection
 
-
 **Report assembly**:
 The one seam that turns a mesh plus its provenance context into a finished statistics report (issue #120, ADR 0022 amendment): `meshew_stats::assemble` behind `ReportContext` owns the count-provenance policy (exact, n/a, or reconstructed steiner/jettisoned counts) and the violations gate, so the CLI -s block and the post-hoc binary stay thin adapters that only choose the stream and handle write failures. Distinct from Mesh statistics (the report content) and Post-hoc assessment (one of its contexts).
 _Avoid_: report building, stats formatting
