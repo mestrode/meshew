@@ -15,6 +15,7 @@
 
 use std::path::PathBuf;
 
+use meshew_io::console::NullSink;
 use meshew_io::fem_reader::read_fem_file;
 use meshew_io::mesh::{Mesh, Options};
 use meshew_io::poly_reader::{read_node_file, read_poly_file};
@@ -38,6 +39,7 @@ fn seam_pin_read_poly_file() {
         fixture.to_string_lossy().as_ref(),
         &mut mesh,
         &mut n_attribs,
+        &mut NullSink,
     )
     .expect("read_poly_file must accept the upstream baseline fixture");
     assert_eq!(mesh.vertices.len(), 24);
@@ -60,6 +62,7 @@ fn seam_pin_read_node_file() {
         &mut mesh,
         &mut n_attribs,
         &mut n_markers,
+        &mut NullSink,
     )
     .expect("read_node_file must accept the active-manifest companion fixture");
     let points = &mesh.vertices;
@@ -94,8 +97,13 @@ fn seam_pin_read_fem_file() {
     // parse_options("") is Options::default() (pinned in meshew-cli's
     // unit_a5.rs), so the default keeps this reader pin in the lib crate.
     let mut opts = Options::default();
-    read_fem_file(fixture.to_string_lossy().as_ref(), &mut mesh, &mut opts)
-        .expect("read_fem_file must accept the femm-qt baseline fixture");
+    read_fem_file(
+        fixture.to_string_lossy().as_ref(),
+        &mut mesh,
+        &mut opts,
+        &mut NullSink,
+    )
+    .expect("read_fem_file must accept the femm-qt baseline fixture");
     assert_eq!(mesh.vertices.len(), 364);
     assert_eq!(mesh.segments.len(), 364);
     assert!(mesh.holes.is_empty());

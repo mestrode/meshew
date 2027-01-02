@@ -6,12 +6,12 @@
 // Stage 0 keeps the C++ index loops and cursor structure for source diffing.
 #![allow(clippy::needless_range_loop, clippy::collapsible_if)]
 
+use crate::console::{ConsoleSink, LineEvent};
 use crate::file_io::{OpenMode, open_with_retry};
 use crate::mesh::{
     Hole, Marker, Mesh, PBCDef, Point, Region, Segment, TangleError, cpp_int_cast, cpp_max,
     cpp_min, report_error,
 };
-use crate::number_format::defaultfloat6;
 use crate::strtod_impl::strtod;
 use std::io::Read;
 
@@ -71,8 +71,8 @@ pub struct TokScan {
 }
 
 impl TokScan {
-    pub fn load(&mut self, filename: &str) -> bool {
-        let Some(mut file) = open_with_retry(filename, OpenMode::Input, true) else {
+    pub fn load(&mut self, filename: &str, sink: &mut dyn ConsoleSink) -> bool {
+        let Some(mut file) = open_with_retry(filename, OpenMode::Input, true, sink) else {
             return false;
         };
         self.buf.clear();
@@ -164,9 +164,10 @@ pub fn read_node_file(
     mesh: &mut Mesh,
     n_attribs: &mut i32,
     n_markers: &mut i32,
+    sink: &mut dyn ConsoleSink,
 ) -> Result<(), TangleError> {
     let Mesh { vertices: pts, .. } = mesh;
-    read_node_points(filename, pts, n_attribs, n_markers)
+    read_node_points(filename, pts, n_attribs, n_markers, sink)
 }
 
 /// The .node body over a bare point vector: the public reader fills the
@@ -177,9 +178,10 @@ fn read_node_points(
     pts: &mut Vec<Point>,
     n_attribs: &mut i32,
     n_markers: &mut i32,
+    sink: &mut dyn ConsoleSink,
 ) -> Result<(), TangleError> {
     let mut scanner = TokScan::default();
-    if !scanner.load(filename) {
+    if !scanner.load(filename, sink) {
         return Err(TangleError::Parse(format!("Cannot open {filename}")));
     }
     scanner.skip_comments();
@@ -226,6 +228,7 @@ pub fn read_poly_file(
     filename: &str,
     mesh: &mut Mesh,
     n_attribs: &mut i32,
+    sink: &mut dyn ConsoleSink,
 ) -> Result<(), TangleError> {
     let Mesh {
         vertices: pts,
@@ -237,7 +240,7 @@ pub fn read_poly_file(
     } = mesh;
 
     let mut scanner = TokScan::default();
-    if !scanner.load(filename) {
+    if !scanner.load(filename, sink) {
         return Err(TangleError::Parse(format!("Cannot open {filename}")));
     }
     scanner.skip_comments();
@@ -256,7 +259,7 @@ pub fn read_poly_file(
             node_file = format!("{}.node", &node_file[..pos]);
         }
         let mut nm2 = 0;
-        if let Err(error) = read_node_points(&node_file, pts, n_attribs, &mut nm2) {
+        if let Err(error) = read_node_points(&node_file, pts, n_attribs, &mut nm2, sink) {
             report_error(&error);
             return Err(TangleError::Parse(format!(
                 "Poly file declares 0 nodes but companion .node ({node_file}) could not be read"
@@ -421,10 +424,7 @@ pub fn read_poly_file(
 
             angle = angle.abs();
             if angle < 1.0 || angle > 180.0 {
-                eprintln!(
-                    "Warning: arc {idx} angle {} deg clamped to [1,180]",
-                    defaultfloat6(angle)
-                );
+                sink.emit(LineEvent::ArcAngleClamped { idx, angle });
                 angle = cpp_max(1.0, cpp_min(180.0, angle));
             }
             if max_seg_angle > 10.0 || max_seg_angle <= 0.01 {

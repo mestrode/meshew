@@ -4,6 +4,7 @@
 //! Unit fixtures for the meshew-native .ele result-file reader
 //! (issue #82, ADR 0022).
 
+use meshew_io::console::NullSink;
 use meshew_io::ele_reader::read_ele_file;
 use meshew_io::mesh::{Mesh, TangleError};
 use meshew_io::poly_reader::read_node_file;
@@ -26,6 +27,7 @@ fn mesh_from_node(dir: &std::path::Path, node_body: &str) -> Mesh {
         &mut mesh,
         &mut n_attribs,
         &mut n_markers,
+        &mut NullSink,
     )
     .expect("read node fixture");
     mesh

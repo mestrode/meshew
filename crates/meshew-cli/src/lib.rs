@@ -107,12 +107,14 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
+    let mut sink = StderrSink;
     let input_format = match read_input(
         &input_file,
         &mut mesh,
         &mut opts,
         &mut n_attribs,
         &mut n_markers,
+        &mut sink,
     ) {
         Ok(input_format) => input_format,
         Err(error) => {
@@ -144,11 +146,10 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
             );
             return TangleStatus::TangleErrOption;
         }
-        write_pslg_dump(&base, &mesh, &opts);
+        write_pslg_dump(&base, &mesh, &opts, &mut sink);
         return TangleStatus::TangleOk;
     }
 
-    let mut sink = StderrSink;
     if let Err(error) = run_mesh_pipeline(&mut mesh, &opts, &mut sink) {
         // The pipeline reports the quality-refinement limit reason at the
         // failure site, in the oracle's console order (before the step's
@@ -159,7 +160,7 @@ pub fn tangle_main(args: &[String]) -> TangleStatus {
         return error.status();
     }
 
-    write_outputs(&base, &mesh, &opts, n_attribs, n_markers);
+    write_outputs(&base, &mesh, &opts, n_attribs, n_markers, &mut sink);
 
     // The -s statistics block (ADR 0022): a modifier on the normal run,
     // printed after the Wrote line and deliberately exempt from -Q, so

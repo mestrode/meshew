@@ -141,7 +141,7 @@ The one seam that turns a mesh plus its provenance context into a finished stati
 _Avoid_: report building, stats formatting
 
 **Console line event**:
-One semantic progress or warning line the meshing core emits as a LineEvent over the ConsoleSink trait instead of printing it itself (issue #124, ADR 0031): raw payloads only, never preformatted text; the quiet gate stays at the emitting site, and the adapters own the sinks plus the byte-exact rendering (render_line in meshew-io, defaultfloat6 where the vendor used std::cerr default formatting). Distinct from the error texts (TangleError/report_error), which are not events and stay out of scope.
+One semantic progress or warning line the meshing core or the interchange readers/writers (meshew-io: poly_reader, file_io, writers) emit as a LineEvent over the ConsoleSink trait instead of printing it themselves (issue #124 rung 1, issue #126 rung 2, ADR 0031): raw payloads only, never preformatted text; the quiet gate stays at the emitting site, and the adapters own the sinks plus the byte-exact rendering (render_line in meshew-io, defaultfloat6 where the vendor used std::cerr default formatting). The outputs.rs Stamp/Wrote lines and the error texts (TangleError/report_error) are not events and stay direct prints by design.
 _Avoid_: log record, tracing event, print statement
 
 **Mesh statistics**:

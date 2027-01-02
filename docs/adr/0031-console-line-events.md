@@ -48,3 +48,20 @@ Rungs: rung 1 (this ADR) = the io console module + all meshew-core
 sites + the cli stderr sink + the capi pass-through sink. Rung 2 (own
 issue) = the meshew-io print sites (readers/writers/file_io). Compat
 rung (own issue) = the capi ConsoleCapture mirroring.
+
+## Amendment (issue #126, rung 2)
+
+Rung 2 converted the three in-scope meshew-io print sites: the
+poly_reader.rs arc-angle clamp, the file_io.rs lock-retry note and the
+writers.rs cannot-open note now emit the LineEvent variants
+ArcAngleClamped, OpenRetrySucceeded and CannotOpenOutput over the same
+ConsoleSink trait, with render_line arms and byte-exact pins. The sink
+threads through the io call cascade (open_with_retry, open_output and
+every write_* function, read_node_file/read_poly_file, read_fem_file,
+intake::read_input); outputs.rs signatures thread it as well, but its
+own print sites and texts stay unchanged, as do the error texts
+(TangleError/report_error). The meshew-stats post-hoc binary gained its
+own pass-through stderr sink, because reader notes reached its stderr
+via the old io eprintln! and must stay byte-identical. The capi keeps
+the rung-1 pass-through sink; the known capi divergences remain for the
+compat rung.

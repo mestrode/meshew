@@ -10,7 +10,19 @@
 
 use std::process::ExitCode;
 
+use meshew_io::console::{ConsoleSink, LineEvent, render_line};
 use meshew_io::mesh::{Mesh, Options, TangleError};
+
+/// The post-hoc console sink (issue #126, ADR 0031 amendment): reader
+/// notes reached this binary's stderr via the old io eprintln!, so this
+/// pass-through keeps them byte-identical. Adapters own their sinks.
+struct StderrSink;
+
+impl ConsoleSink for StderrSink {
+    fn emit(&mut self, event: LineEvent<'_>) {
+        eprintln!("{}", render_line(&event));
+    }
+}
 
 const USAGE: &str = "Usage: meshew-stats <mesh>.node [original input]\n\nReads the .node file and its .ele sibling (same base) and prints the mesh\nstatistics report on stdout: the same block the meshew CLI's -s switch\nprints after meshing. With an original input file (.node or .poly), the\nSteiner and jettisoned counts are reconstructed by bit-exact coordinate\nmatching and labeled (reconstructed); after a -C clean PSLG run they are\nestimates only.\n";
 
@@ -26,9 +38,14 @@ fn main() -> ExitCode {
     let mut mesh = Mesh::default();
     let mut n_attribs = 0;
     let mut n_markers = 0;
-    if let Err(error) =
-        meshew_io::poly_reader::read_node_file(node, &mut mesh, &mut n_attribs, &mut n_markers)
-    {
+    let mut sink = StderrSink;
+    if let Err(error) = meshew_io::poly_reader::read_node_file(
+        node,
+        &mut mesh,
+        &mut n_attribs,
+        &mut n_markers,
+        &mut sink,
+    ) {
         return fail(&error);
     }
     if let Err(error) = meshew_io::ele_reader::read_ele_file(&ele, &mut mesh) {
@@ -54,6 +71,7 @@ fn main() -> ExitCode {
             &mut input_opts,
             &mut n_attribs,
             &mut n_markers,
+            &mut sink,
         ) {
             return fail(&error);
         }

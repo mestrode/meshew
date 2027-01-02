@@ -492,7 +492,7 @@ fn femm_inner(filename: *const c_char) -> Result<FemmArrays, ApiError> {
     };
     let mut mesh = Mesh::default();
     let mut opts = Options::default();
-    read_fem_file(&input_file, &mut mesh, &mut opts)?;
+    read_fem_file(&input_file, &mut mesh, &mut opts, &mut HostStderrSink)?;
     opts.quiet = true; // suppress meshing diagnostics when called as library
     run_mesh_pipeline(&mut mesh, &opts, &mut HostStderrSink)?;
     export_femm_arrays(&mesh)
@@ -918,6 +918,7 @@ mod tests {
             &fixture_path("reader-sticky-flags.fem"),
             &mut mesh,
             &mut opts,
+            &mut HostStderrSink,
         );
         assert!(result.is_ok());
         let after = mxcsr::read();
@@ -939,7 +940,13 @@ mod tests {
             mxcsr::write(state);
             let mut mesh = Mesh::default();
             let mut opts = Options::default();
-            read_fem_file(&fixture_path("wedge-reader.fem"), &mut mesh, &mut opts).unwrap();
+            read_fem_file(
+                &fixture_path("wedge-reader.fem"),
+                &mut mesh,
+                &mut opts,
+                &mut HostStderrSink,
+            )
+            .unwrap();
             let mut dump = Vec::new();
             for point in &mesh.vertices {
                 dump.extend_from_slice(&point.x.to_bits().to_le_bytes());
